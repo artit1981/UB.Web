@@ -7,21 +7,27 @@ public sealed class LegacyPasswordService
 {
     private const string Key = "&/?@*>:>";
 
-    private const string IV = "@#&*$%+?";
+    private static readonly byte[] IV =
+    [
+        0x12,
+        0x34,
+        0x56,
+        0x78,
+        0x90,
+        0xAB,
+        0xCD,
+        0xEF
+    ];
 
     public bool VerifyPassword(
         string? encryptedPassword,
         string password)
     {
         if (string.IsNullOrEmpty(encryptedPassword))
-        {
             return false;
-        }
 
         if (string.IsNullOrEmpty(password))
-        {
             return false;
-        }
 
         try
         {
@@ -29,8 +35,8 @@ public sealed class LegacyPasswordService
                 Decrypt(encryptedPassword);
 
             return string.Equals(
-                decryptedPassword,
-                password,
+                decryptedPassword.Trim(),
+                password.Trim(),
                 StringComparison.Ordinal);
         }
         catch
@@ -39,16 +45,13 @@ public sealed class LegacyPasswordService
         }
     }
 
-    public string Decrypt(
-        string encryptedText)
+    public string Decrypt(string encryptedText)
     {
         var keyBytes =
-            Encoding.UTF8.GetBytes(
-                Key[..8]);
+            Encoding.UTF8.GetBytes(Key[..8]);
 
         var encryptedBytes =
-            Convert.FromBase64String(
-                encryptedText);
+            Convert.FromBase64String(encryptedText);
 
         using var des = DES.Create();
 
@@ -60,7 +63,7 @@ public sealed class LegacyPasswordService
                 memoryStream,
                 des.CreateDecryptor(
                     keyBytes,
-                    Encoding.UTF8.GetBytes(IV)),
+                    IV),
                 CryptoStreamMode.Write);
 
         cryptoStream.Write(
@@ -71,6 +74,38 @@ public sealed class LegacyPasswordService
         cryptoStream.FlushFinalBlock();
 
         return Encoding.UTF8.GetString(
+            memoryStream.ToArray());
+    }
+
+    public string Encrypt(string plainText)
+    {
+        var keyBytes =
+            Encoding.UTF8.GetBytes(Key[..8]);
+
+        var plainBytes =
+            Encoding.UTF8.GetBytes(plainText);
+
+        using var des = DES.Create();
+
+        using var memoryStream =
+            new MemoryStream();
+
+        using var cryptoStream =
+            new CryptoStream(
+                memoryStream,
+                des.CreateEncryptor(
+                    keyBytes,
+                    IV),
+                CryptoStreamMode.Write);
+
+        cryptoStream.Write(
+            plainBytes,
+            0,
+            plainBytes.Length);
+
+        cryptoStream.FlushFinalBlock();
+
+        return Convert.ToBase64String(
             memoryStream.ToArray());
     }
 }
