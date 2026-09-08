@@ -27,12 +27,13 @@
         <div class="company-toolbar-actions">
             <button class="ub-btn ub-btn-primary"
                     type="button"
-                    @onclick="SaveAsync"
-                    disabled="@_saving">
-                @(_saving ? "กำลังบันทึก..." : "บันทึก")
+                    @onclick="SaveAsync">
+                บันทึก
             </button>
 
-            <button class="ub-btn" type="button" @onclick="Cancel">
+            <button class="ub-btn"
+                    type="button"
+                    @onclick="Cancel">
                 ยกเลิก
             </button>
         </div>
@@ -75,15 +76,17 @@
                         <label>สำนักงานใหญ่</label>
                         <div class="radio-row">
                             <label>
-                                <input type="radio" name="main-company"
+                                <input type="radio"
+                                       name="main-company"
                                        checked="@(_company.IsMainCompany == 1)"
-                                       @onclick="() => SetMainCompany(true)" />
+                                       @onchange="() => SetMainCompany(true)" />
                                 ใช่
                             </label>
                             <label>
-                                <input type="radio" name="main-company"
+                                <input type="radio"
+                                       name="main-company"
                                        checked="@(_company.IsMainCompany == 0)"
-                                       @onclick="() => SetMainCompany(false)" />
+                                       @onchange="() => SetMainCompany(false)" />
                                 ไม่ใช่
                             </label>
                         </div>
@@ -118,7 +121,9 @@
 
                     <div class="field">
                         <label>อัตราภาษี (%)</label>
-                        <input class="ub-input" type="number" step="0.01"
+                        <input class="ub-input"
+                               type="number"
+                               step="0.01"
                                @bind="_company.TaxRate" />
                     </div>
 
@@ -267,7 +272,8 @@
                 <div class="company-form-grid">
                     <div class="field">
                         <label>วันที่จดทะเบียน</label>
-                        <input class="ub-input" type="date"
+                        <input class="ub-input"
+                               type="date"
                                value="@FormatDateInput(_company.RegisterDate)"
                                @onchange="SetRegisterDate" />
                     </div>
@@ -279,25 +285,33 @@
 
                     <div class="field">
                         <label>ทุนจดทะเบียน</label>
-                        <input class="ub-input" type="number" step="0.01"
+                        <input class="ub-input"
+                               type="number"
+                               step="0.01"
                                @bind="_company.RegisterAsset" />
                     </div>
 
                     <div class="field">
                         <label>จำนวนหุ้น</label>
-                        <input class="ub-input" type="number" step="1"
+                        <input class="ub-input"
+                               type="number"
+                               step="1"
                                @bind="_company.RegisterNum" />
                     </div>
 
                     <div class="field">
                         <label>มูลค่าหุ้น/ทุน</label>
-                        <input class="ub-input" type="number" step="0.01"
+                        <input class="ub-input"
+                               type="number"
+                               step="0.01"
                                @bind="_company.RegisterCost" />
                     </div>
 
                     <div class="field">
                         <label>จำนวนกรรมการ</label>
-                        <input class="ub-input" type="number" step="1"
+                        <input class="ub-input"
+                               type="number"
+                               step="1"
                                @bind="_company.CommitteeNum" />
                     </div>
 
@@ -349,7 +363,9 @@
 
                     <div class="field">
                         <label>วงเงินขั้นต่ำ</label>
-                        <input class="ub-input" type="number" step="0.01"
+                        <input class="ub-input"
+                               type="number"
+                               step="0.01"
                                @bind="_company.UnderLimit" />
                     </div>
                 </div>
@@ -361,14 +377,61 @@
                 <h2>อนุมัติรายการ</h2>
 
                 <div class="approval-grid">
-                    <label><input type="checkbox" checked="@IsOn(_company.IsApproveQua)" @onclick="() => Toggle(ref _company.IsApproveQua)" /> Quotation</label>
-                    <label><input type="checkbox" checked="@IsOn(_company.IsApproveReserve)" @onclick="() => Toggle(ref _company.IsApproveReserve)" /> Reserve</label>
-                    <label><input type="checkbox" checked="@IsOn(_company.IsApproveSellOrder)" @onclick="() => Toggle(ref _company.IsApproveSellOrder)" /> Sell Order</label>
-                    <label><input type="checkbox" checked="@IsOn(_company.IsApproveOffer)" @onclick="() => Toggle(ref _company.IsApproveOffer)" /> Offer</label>
-                    <label><input type="checkbox" checked="@IsOn(_company.IsApproveBuyOrder)" @onclick="() => Toggle(ref _company.IsApproveBuyOrder)" /> Buy Order</label>
-                    <label><input type="checkbox" checked="@IsOn(_company.IsApproveInvoice)" @onclick="() => Toggle(ref _company.IsApproveInvoice)" /> Invoice</label>
-                    <label><input type="checkbox" checked="@IsOn(_company.IsApproveShiping)" @onclick="() => Toggle(ref _company.IsApproveShiping)" /> Shipping</label>
-                    <label><input type="checkbox" checked="@IsOn(_company.IsApproveBorrow)" @onclick="() => Toggle(ref _company.IsApproveBorrow)" /> Borrow</label>
+                    <label>
+                        <input type="checkbox"
+                               checked="@IsOn(_company.IsApproveQua)"
+                               @onchange="ToggleApproveQua" />
+                        Quotation
+                    </label>
+
+                    <label>
+                        <input type="checkbox"
+                               checked="@IsOn(_company.IsApproveReserve)"
+                               @onchange="ToggleApproveReserve" />
+                        Reserve
+                    </label>
+
+                    <label>
+                        <input type="checkbox"
+                               checked="@IsOn(_company.IsApproveSellOrder)"
+                               @onchange="ToggleApproveSellOrder" />
+                        Sell Order
+                    </label>
+
+                    <label>
+                        <input type="checkbox"
+                               checked="@IsOn(_company.IsApproveOffer)"
+                               @onchange="ToggleApproveOffer" />
+                        Offer
+                    </label>
+
+                    <label>
+                        <input type="checkbox"
+                               checked="@IsOn(_company.IsApproveBuyOrder)"
+                               @onchange="ToggleApproveBuyOrder" />
+                        Buy Order
+                    </label>
+
+                    <label>
+                        <input type="checkbox"
+                               checked="@IsOn(_company.IsApproveInvoice)"
+                               @onchange="ToggleApproveInvoice" />
+                        Invoice
+                    </label>
+
+                    <label>
+                        <input type="checkbox"
+                               checked="@IsOn(_company.IsApproveShiping)"
+                               @onchange="ToggleApproveShiping" />
+                        Shipping
+                    </label>
+
+                    <label>
+                        <input type="checkbox"
+                               checked="@IsOn(_company.IsApproveBorrow)"
+                               @onchange="ToggleApproveBorrow" />
+                        Borrow
+                    </label>
                 </div>
             </section>
         }
@@ -380,14 +443,16 @@
                 <div class="company-form-grid">
                     <div class="field">
                         <label>วันที่ไม่ Assign Shipping</label>
-                        <input class="ub-input" type="datetime-local"
+                        <input class="ub-input"
+                               type="datetime-local"
                                value="@FormatDateTimeInput(_company.ShippingNotAssign)"
                                @onchange="SetShippingNotAssign" />
                     </div>
 
                     <div class="field">
                         <label>วันที่ Shipping ไม่สำเร็จ</label>
-                        <input class="ub-input" type="datetime-local"
+                        <input class="ub-input"
+                               type="datetime-local"
                                value="@FormatDateTimeInput(_company.ShippingNotSuccess)"
                                @onchange="SetShippingNotSuccess" />
                     </div>
@@ -418,10 +483,22 @@
                 <h2>ผู้บันทึก</h2>
 
                 <div class="company-audit">
-                    <div><span>สร้างโดย</span> @(_company.CreateBy?.ToString() ?? "-")</div>
-                    <div><span>วันที่สร้าง</span> @FormatDate(_company.CreateTime)</div>
-                    <div><span>แก้ไขโดย</span> @(_company.ModifiedBy?.ToString() ?? "-")</div>
-                    <div><span>วันที่แก้ไข</span> @FormatDate(_company.ModifiedTime)</div>
+                    <div>
+                        <span>สร้างโดย</span>
+                        @(_company.CreateBy?.ToString() ?? "-")
+                    </div>
+                    <div>
+                        <span>วันที่สร้าง</span>
+                        @FormatDate(_company.CreateTime)
+                    </div>
+                    <div>
+                        <span>แก้ไขโดย</span>
+                        @(_company.ModifiedBy?.ToString() ?? "-")
+                    </div>
+                    <div>
+                        <span>วันที่แก้ไข</span>
+                        @FormatDate(_company.ModifiedTime)
+                    </div>
                 </div>
             </section>
         }
@@ -436,7 +513,6 @@
     private CompanyEntity _company = NewCompany();
     private List<Province> _provinces = [];
     private string _activeTab = "ข้อมูลทั่วไป";
-    private bool _saving;
     private string? _error;
 
     private static readonly string[] Tabs =
@@ -456,7 +532,9 @@
     {
         if (_companyId == CompanyId &&
             (_companyId != 0 || _company.CompanyId != 0))
+        {
             return;
+        }
 
         _companyId = CompanyId;
         _error = null;
@@ -519,14 +597,45 @@
         _company.IsMainCompany = value ? 1 : 0;
 
         if (value)
+        {
             _company.Branch = null;
+        }
     }
 
     private static bool IsOn(int? value)
         => (value ?? 0) != 0;
 
-    private static void Toggle(ref int? value)
-        => value = IsOn(value) ? 0 : 1;
+    private void ToggleApproveQua()
+        => _company.IsApproveQua =
+            IsOn(_company.IsApproveQua) ? 0 : 1;
+
+    private void ToggleApproveReserve()
+        => _company.IsApproveReserve =
+            IsOn(_company.IsApproveReserve) ? 0 : 1;
+
+    private void ToggleApproveSellOrder()
+        => _company.IsApproveSellOrder =
+            IsOn(_company.IsApproveSellOrder) ? 0 : 1;
+
+    private void ToggleApproveOffer()
+        => _company.IsApproveOffer =
+            IsOn(_company.IsApproveOffer) ? 0 : 1;
+
+    private void ToggleApproveBuyOrder()
+        => _company.IsApproveBuyOrder =
+            IsOn(_company.IsApproveBuyOrder) ? 0 : 1;
+
+    private void ToggleApproveInvoice()
+        => _company.IsApproveInvoice =
+            IsOn(_company.IsApproveInvoice) ? 0 : 1;
+
+    private void ToggleApproveShiping()
+        => _company.IsApproveShiping =
+            IsOn(_company.IsApproveShiping) ? 0 : 1;
+
+    private void ToggleApproveBorrow()
+        => _company.IsApproveBorrow =
+            IsOn(_company.IsApproveBorrow) ? 0 : 1;
 
     private void SetRegisterDate(ChangeEventArgs e)
         => _company.RegisterDate =
@@ -566,8 +675,6 @@
             return;
         }
 
-        _saving = true;
-
         try
         {
             await CompanyService.SaveAsync(_company);
@@ -576,10 +683,6 @@
         catch (Exception ex)
         {
             _error = ex.Message;
-        }
-        finally
-        {
-            _saving = false;
         }
     }
 
