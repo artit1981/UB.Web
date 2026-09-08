@@ -1,0 +1,228 @@
+html,
+body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 13px;
+}
+
+body {
+    background: #eef3f8;
+    color: #173c63;
+}
+
+button {
+    font-family: inherit;
+}
+
+/* ==============================
+   UB Layout
+   ============================== */
+
+.ub-layout {
+    min-height: 100vh;
+    background: #eef3f8;
+}
+
+/* ==============================
+   Header
+   ============================== */
+
+.ub-header {
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    box-sizing: border-box;
+    background: #dce8f5;
+    border-bottom: 1px solid #aebed0;
+}
+
+.ub-logo {
+    color: #173c63;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.ub-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ub-user-name {
+    color: #173c63;
+    font-size: 13px;
+}
+
+.ub-logout {
+    padding: 4px 10px;
+    border: 1px solid #9baabd;
+    background: #eef4fa;
+    color: #173c63;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+    .ub-logout:hover {
+        background: #d7e5f3;
+    }
+
+/* ==============================
+   Main Menu
+   ============================== */
+
+.ub-menu-bar {
+    display: flex;
+    align-items: stretch;
+    min-height: 40px;
+    background: #dce8f5;
+    border-bottom: 1px solid #aebed0;
+}
+
+.ub-menu-group {
+    position: relative;
+}
+
+.ub-menu-button {
+    height: 40px;
+    padding: 0 15px;
+    border: 0;
+    border-right: 1px solid #bdcad8;
+    background: transparent;
+    color: #173c63;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+    .ub-menu-button:hover {
+        background: #cbdced;
+    }
+
+/* ==============================
+   Dropdown
+   ============================== */
+
+.ub-menu-dropdown {
+    display: none;
+    position: absolute;
+    top: 40px;
+    left: 0;
+    min-width: 220px;
+    background: white;
+    border: 1px solid #b8c5d2;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+}
+
+.ub-menu-group:hover > .ub-menu-dropdown {
+    display: block;
+}
+
+/* ==============================
+   Menu Item
+   ============================== */
+
+.ub-menu-item {
+    display: block;
+    width: 100%;
+    padding: 8px 14px;
+    border: 0;
+    background: white;
+    color: #173c63;
+    text-align: left;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+    .ub-menu-item:hover:not(:disabled) {
+        background: #e8f1fa;
+    }
+
+    .ub-menu-item:disabled {
+        color: #999;
+        cursor: not-allowed;
+    }
+
+/* ==============================
+   Sub Menu
+   ============================== */
+
+.ub-submenu-group {
+    position: relative;
+}
+
+.ub-submenu-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 14px;
+    border: 0;
+    background: white;
+    color: #173c63;
+    text-align: left;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+    .ub-submenu-button:hover {
+        background: #e8f1fa;
+    }
+
+.ub-submenu-dropdown {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 100%;
+    min-width: 220px;
+    background: white;
+    border: 1px solid #b8c5d2;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+    z-index: 1001;
+}
+
+.ub-submenu-group:hover > .ub-submenu-dropdown {
+    display: block;
+}
+
+/* ==============================
+   Content
+   ============================== */
+
+.ub-content {
+    min-height: calc(100vh - 86px);
+    padding: 0;
+    background: #eef3f8;
+}
+
+.ub-main {
+    min-height: calc(100vh - 86px);
+}
+
+.ub-main-title {
+    padding: 10px 14px;
+    border-bottom: 1px solid #c5d1dd;
+    background: #edf3f8;
+    color: #173c63;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.ub-main-content {
+    padding: 20px;
+}
+
+.ub-welcome {
+    color: #555;
+    font-size: 14px;
+}
+
+.ub-menu-message {
+    margin: 12px;
+    padding: 10px 14px;
+    border: 1px solid #d6b656;
+    background: #fff8d8;
+    color: #735c00;
+}

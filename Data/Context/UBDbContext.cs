@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using UB.Web.Data.Entities;
+
+namespace UB.Web.Data.Context;
+
+public sealed class UBDbContext : DbContext
+{
+    public UBDbContext(DbContextOptions<UBDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<Menu> Menus => Set<Menu>();
+    public DbSet<Privilege> Privileges => Set<Privilege>();
+
+    public DbSet<Company> Companies => Set<Company>();
+    public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<Province> Provinces => Set<Province>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Do not use MySQL-only HasCharSet/UseCollation here.
+        // The same model must work with SQL Server and MySQL.
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(UBDbContext).Assembly);
+    }
+}

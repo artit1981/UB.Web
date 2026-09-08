@@ -1,0 +1,304 @@
+@page "/company/edit"
+@page "/company/edit/{CompanyId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Data.Entities
+@using UB.Web.Services.Company
+@using CompanyEntity = UB.Web.Data.Entities.Company
+
+@inject ICompanyService CompanyService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_companyId == 0 ? "เพิ่มบริษัท" : "แก้ไขบริษัท")</PageTitle>
+
+<div class="company-page">
+    <div class="company-toolbar">
+        <div>
+            <h1>@(_companyId == 0 ? "เพิ่มบริษัท" : "แก้ไขบริษัท")</h1>
+            <div class="company-subtitle">ข้อมูลบริษัท</div>
+        </div>
+
+        <div class="company-toolbar-actions">
+            <button class="ub-btn ub-btn-primary"
+                    type="button"
+                    disabled
+                    title="จะเปิดใช้งานหลังจาก map กฎ GenNewID และ DAO ที่เกี่ยวข้องครบ">
+                บันทึก
+            </button>
+
+            <button class="ub-btn" type="button" @onclick="Cancel">
+                ยกเลิก
+            </button>
+        </div>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="company-error">@_error</div>
+    }
+
+    <div class="company-tabs">
+        @foreach (var tab in Tabs)
+        {
+            <button class="company-tab @(tab == _activeTab ? "selected" : "")"
+                    type="button"
+                    @onclick="() => _activeTab = tab">
+                @tab
+            </button>
+        }
+    </div>
+
+    <div class="company-form">
+        @if (_activeTab == "ข้อมูลทั่วไป")
+        {
+            <section class="company-card">
+                <h2>ข้อมูลทั่วไป</h2>
+
+                <div class="company-form-grid">
+                    <div class="field field-wide">
+                        <label>ชื่อบริษัท <span>*</span></label>
+                        <input class="ub-input" @bind="_company.CompanyName" />
+                    </div>
+
+                    <div class="field field-wide">
+                        <label>ชื่อบริษัท (อังกฤษ)</label>
+                        <input class="ub-input" @bind="_company.CompanyNameEng" />
+                    </div>
+
+                    <div class="field">
+                        <label>สำนักงานใหญ่</label>
+                        <div class="radio-row">
+                            <label>
+                                <input type="radio"
+                                       name="main-company"
+                                       checked="@(_company.IsMainCompany == 1)"
+                                       @onclick="() => SetMainCompany(true)" />
+                                ใช่
+                            </label>
+                            <label>
+                                <input type="radio"
+                                       name="main-company"
+                                       checked="@(_company.IsMainCompany == 0)"
+                                       @onclick="() => SetMainCompany(false)" />
+                                ไม่ใช่
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>สาขา</label>
+                        <input class="ub-input"
+                               @bind="_company.Branch"
+                               disabled="@(_company.IsMainCompany == 1)" />
+                    </div>
+
+                    <div class="field">
+                        <label>ผู้ประกอบการ</label>
+                        <input class="ub-input" @bind="_company.Owner" />
+                    </div>
+
+                    <div class="field">
+                        <label>เลขประจำตัวผู้เสียภาษี</label>
+                        <input class="ub-input" @bind="_company.TaxId" />
+                    </div>
+
+                    <div class="field">
+                        <label>ประเภทภาษี</label>
+                        <select class="ub-input" @bind="_company.TaxType">
+                            <option value="">-- เลือก --</option>
+                            <option value="แยกนอก">แยกนอก</option>
+                            <option value="รวมใน">รวมใน</option>
+                            <option value="ยกเว้น">ยกเว้น</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label>อัตราภาษี (%)</label>
+                        <input class="ub-input" type="number" step="0.01" @bind="_company.TaxRate" />
+                    </div>
+
+                    <div class="field">
+                        <label>วันที่ก่อตั้ง</label>
+                        <input class="ub-input" type="date"
+                               value="@FormatDateInput(_company.RegisterDate)"
+                               @onchange="SetRegisterDate" />
+                    </div>
+
+                    <div class="field field-wide">
+                        <label>หมายเหตุ</label>
+                        <textarea class="ub-input ub-textarea" @bind="_company.Remark"></textarea>
+                    </div>
+                </div>
+            </section>
+        }
+        else if (_activeTab == "ที่อยู่")
+        {
+            <section class="company-card">
+                <h2>ที่อยู่</h2>
+
+                @if (_company.Address is null)
+                {
+                    <div class="company-state">ยังไม่มีข้อมูลที่อยู่</div>
+                }
+                else
+                {
+                    <div class="company-form-grid">
+                        <div class="field field-wide">
+                            <label>ชื่อที่อยู่</label>
+                            <input class="ub-input" @bind="_company.Address.AddressName" />
+                        </div>
+                        <div class="field">
+                            <label>เลขที่</label>
+                            <input class="ub-input" @bind="_company.Address.AddressNo" />
+                        </div>
+                        <div class="field">
+                            <label>หมู่</label>
+                            <input class="ub-input" @bind="_company.Address.GroupNo" />
+                        </div>
+                        <div class="field">
+                            <label>อาคาร</label>
+                            <input class="ub-input" @bind="_company.Address.Building" />
+                        </div>
+                        <div class="field">
+                            <label>ซอย</label>
+                            <input class="ub-input" @bind="_company.Address.Lane" />
+                        </div>
+                        <div class="field">
+                            <label>ถนน</label>
+                            <input class="ub-input" @bind="_company.Address.Street" />
+                        </div>
+                        <div class="field">
+                            <label>ตำบล</label>
+                            <input class="ub-input" @bind="_company.Address.District" />
+                        </div>
+                        <div class="field">
+                            <label>อำเภอ</label>
+                            <input class="ub-input" @bind="_company.Address.Amphur" />
+                        </div>
+                        <div class="field">
+                            <label>จังหวัด</label>
+                            <input class="ub-input" @bind="_company.Address.Province" />
+                        </div>
+                        <div class="field">
+                            <label>รหัสไปรษณีย์</label>
+                            <input class="ub-input" @bind="_company.Address.PostalCode" />
+                        </div>
+                        <div class="field">
+                            <label>ประเทศ</label>
+                            <input class="ub-input" @bind="_company.Address.Country" />
+                        </div>
+                        <div class="field">
+                            <label>ผู้ติดต่อ</label>
+                            <input class="ub-input" @bind="_company.Address.ContactName" />
+                        </div>
+                        <div class="field">
+                            <label>มือถือ</label>
+                            <input class="ub-input" @bind="_company.Address.MobilePhone" />
+                        </div>
+                        <div class="field">
+                            <label>โทรศัพท์</label>
+                            <input class="ub-input" @bind="_company.Address.Phone1" />
+                        </div>
+                        <div class="field">
+                            <label>Fax</label>
+                            <input class="ub-input" @bind="_company.Address.Fax" />
+                        </div>
+                        <div class="field field-wide">
+                            <label>Email</label>
+                            <input class="ub-input" @bind="_company.Address.Email1" />
+                        </div>
+                    </div>
+                }
+            </section>
+        }
+        else
+        {
+            <section class="company-card">
+                <h2>@_activeTab</h2>
+                <div class="company-placeholder">
+                    โครงสร้าง Tab นี้เตรียมไว้แล้ว และจะเติม Business Logic จาก Source เดิมในขั้นถัดไป
+                </div>
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public long CompanyId { get; set; }
+
+    private long _companyId;
+    private CompanyEntity _company = new();
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private string? _error;
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "ที่อยู่",
+        "ข้อมูลการจดทะเบียน",
+        "อนุมัติวงเงิน",
+        "อนุมัติรายการ",
+        "การแจ้งเตือน",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
+        "ผู้บันทึก"
+    ];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_companyId == CompanyId && (_companyId != 0 || _company.CompanyId != 0))
+            return;
+
+        _companyId = CompanyId;
+
+        try
+        {
+            if (_companyId == 0)
+            {
+                _company = new CompanyEntity
+                {
+                    IsMainCompany = 1,
+                    IsInActive = 0,
+                    IsDelete = 0,
+                    Address = new Address
+                    {
+                        Country = "ไทย"
+                    }
+                };
+                return;
+            }
+
+            _company = await CompanyService.GetByIdAsync(_companyId)
+                       ?? throw new InvalidOperationException("ไม่พบข้อมูลบริษัท");
+
+            _company.Address ??= new Address();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void SetMainCompany(bool value)
+    {
+        _company.IsMainCompany = value ? 1 : 0;
+
+        if (value)
+            _company.Branch = null;
+    }
+
+    private void SetRegisterDate(ChangeEventArgs e)
+    {
+        if (DateTime.TryParse(e.Value?.ToString(), out var value))
+            _company.RegisterDate = value;
+        else
+            _company.RegisterDate = null;
+    }
+
+    private static string FormatDateInput(DateTime? value)
+        => value?.ToString("yyyy-MM-dd") ?? string.Empty;
+
+    private void Cancel()
+        => Navigation.NavigateTo("/company");
+}

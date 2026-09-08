@@ -1,0 +1,414 @@
+@inherits LayoutComponentBase
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using UB.Web.Models.Authentication
+@using UB.Web.Models.Common
+@using UB.Web.Services.Common
+
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IMenuService MenuService
+@inject NavigationManager Navigation
+
+
+
+<div class="ub-layout">
+
+    <!-- =========================================
+         Header
+         ========================================= -->
+
+    <header class="ub-header">
+
+        <div class="ub-logo">
+            UB
+        </div>
+
+        <div class="ub-user">
+
+            @if (_currentUser is not null)
+            {
+                <span class="ub-user-name">
+                    @_currentUser.EmployeeName
+                </span>
+
+                <span class="ub-user-code">
+                    (@_currentUser.Username)
+                </span>
+
+                <button type="button"
+                        class="ub-logout"
+                        @onclick="Logout">
+                    ออกจากระบบ
+                </button>
+            }
+
+        </div>
+
+    </header>
+
+
+    <!-- =========================================
+         System Menu
+         ========================================= -->
+
+    <nav class="ub-menu-bar">
+
+        @foreach (var systemGroup in SystemGroups)
+        {
+            <div class="ub-menu-group">
+
+                <button type="button"
+                        class="ub-menu-button">
+                    @systemGroup.Key
+                </button>
+
+                <div class="ub-menu-dropdown">
+
+                    @foreach (var moduleGroup in GetModuleMenus(systemGroup))
+                    {
+                        @if (moduleGroup.Count() == 1)
+                        {
+                            var menu = moduleGroup.First();
+
+                            <button type="button"
+                                    class="ub-menu-item"
+                                    disabled="@(!menu.IsEnable)"
+                                    @onclick="() => OpenMenu(menu)">
+
+                                @menu.MenuDisplay
+
+                            </button>
+                        }
+                        else
+                        {
+                            <div class="ub-submenu-group">
+
+                                <button type="button"
+                                        class="ub-submenu-button">
+
+                                    <span>
+                                        @(string.IsNullOrWhiteSpace(moduleGroup.Key)
+                                            ? "ทั่วไป"
+                                            : moduleGroup.Key)
+                                    </span>
+
+                                    <span class="ub-submenu-arrow">
+                                        ›
+                                    </span>
+
+                                </button>
+
+                                <div class="ub-submenu-dropdown">
+
+                                    @foreach (var menu in moduleGroup)
+                                    {
+                                        <button type="button"
+                                                class="ub-menu-item"
+                                                disabled="@(!menu.IsEnable)"
+                                                @onclick="() => OpenMenu(menu)">
+
+                                            @menu.MenuDisplay
+
+                                        </button>
+                                    }
+
+                                </div>
+
+                            </div>
+                        }
+                    }
+
+                </div>
+
+            </div>
+        }
+
+    </nav>
+
+
+    <!-- =========================================
+         Workspace
+         ========================================= -->
+
+
+
+<main class="ub-content">
+    
+    @if (!string.IsNullOrWhiteSpace(_menuMessage))
+    {
+        <div class="ub-menu-message">
+            @_menuMessage
+        </div>
+    }
+
+    @Body
+
+</main>
+
+</div>
+
+
+@code {
+
+    private LoginUser? _currentUser;
+
+    private IReadOnlyList<MenuItemModel> _menus =
+        Array.Empty<MenuItemModel>();
+
+
+    /*
+     * System
+     *   └── Module
+     *        └── Menu
+     *
+     * ลำดับ Menu จะรักษาตามลำดับ
+     * ที่ MenuService คืนมาจาก Database
+     */
+    private string? _menuMessage;
+    private IEnumerable<
+        IGrouping<string, MenuItemModel>>
+        SystemGroups =>
+            _menus
+                .Where(x => x.IsVisible)
+                .GroupBy(x =>
+                    string.IsNullOrWhiteSpace(x.System)
+                        ? "ทั่วไป"
+                        : x.System!);
+
+
+    private IEnumerable<
+        IGrouping<string, MenuItemModel>>
+        GetModuleMenus(
+            IGrouping<string, MenuItemModel> systemGroup)
+    {
+        return systemGroup
+            .GroupBy(x =>
+                string.IsNullOrWhiteSpace(x.Module)
+                    ? string.Empty
+                    : x.Module!);
+    }
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState =
+            await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
+
+        var principal =
+            authenticationState.User;
+
+
+        if (principal.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+
+        // ========================================
+        // User Claims
+        // ========================================
+
+        var userId =
+            GetLongClaim(
+                principal,
+                "UserId",
+                ClaimTypes.NameIdentifier);
+
+        var username =
+            GetClaim(
+                principal,
+                "Username",
+                ClaimTypes.Name);
+
+        var employeeId =
+            GetLongClaim(
+                principal,
+                "EmployeeId");
+
+        var employeeName =
+            GetClaim(
+                principal,
+                "EmployeeName");
+
+        var privilegeId =
+            GetLongClaim(
+                principal,
+                "PrivilegeId");
+
+        var privilegeCode =
+            GetClaim(
+                principal,
+                "PrivilegeCode");
+
+        var viewLevel =
+            GetIntClaim(
+                principal,
+                "ViewLevel",
+                3);
+
+        var territoryId =
+            GetNullableLongClaim(
+                principal,
+                "TerritoryId");
+
+
+        // ========================================
+        // Current User
+        // ========================================
+
+        _currentUser = new LoginUser
+        {
+            UserId = userId,
+
+            Username = username,
+
+            EmployeeId = employeeId,
+
+            EmployeeName = employeeName,
+
+            PrivilegeId = privilegeId,
+
+            PrivilegeCode = privilegeCode,
+
+            TerritoryId = territoryId,
+
+            ViewLevel = viewLevel,
+
+            IsAuthenticated = true
+        };
+
+
+        // ========================================
+        // Load Menu
+        // ========================================
+
+        if (privilegeId > 0)
+        {
+            _menus =
+                await MenuService
+                    .GetUserMenusAsync(
+                        privilegeId);
+        }
+    }
+
+
+private Task OpenMenu(
+    MenuItemModel menu)
+{
+    if (!menu.IsEnable)
+    {
+        return Task.CompletedTask;
+    }
+
+    _menuMessage = null;
+
+    if (MenuRouteRegistry.TryGetRoute(
+            menu.MenuName,
+            out var route))
+    {
+        Navigation.NavigateTo(route);
+        return Task.CompletedTask;
+    }
+
+    _menuMessage =
+        $"ยังไม่ได้กำหนดหน้าจอสำหรับเมนู: {menu.MenuDisplay}";
+
+    return Task.CompletedTask;
+}
+
+
+    private void Logout()
+    {
+        Navigation.NavigateTo(
+            "/account/logout",
+            forceLoad: true);
+    }
+
+
+    // =========================================
+    // Claim Helpers
+    // =========================================
+
+    private static string GetClaim(
+        ClaimsPrincipal principal,
+        string claimType,
+        string? fallbackClaimType = null)
+    {
+        var value =
+            principal
+                .FindFirst(claimType)
+                ?.Value;
+
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(
+                fallbackClaimType))
+        {
+            return principal
+                .FindFirst(fallbackClaimType)
+                ?.Value
+                ?? string.Empty;
+        }
+
+        return string.Empty;
+    }
+
+
+    private static long GetLongClaim(
+        ClaimsPrincipal principal,
+        string claimType,
+        string? fallbackClaimType = null)
+    {
+        var value =
+            GetClaim(
+                principal,
+                claimType,
+                fallbackClaimType);
+
+        return long.TryParse(
+            value,
+            out var result)
+                ? result
+                : 0;
+    }
+
+
+    private static long? GetNullableLongClaim(
+        ClaimsPrincipal principal,
+        string claimType)
+    {
+        var value =
+            GetClaim(
+                principal,
+                claimType);
+
+        return long.TryParse(
+            value,
+            out var result)
+                ? result
+                : null;
+    }
+
+
+    private static int GetIntClaim(
+        ClaimsPrincipal principal,
+        string claimType,
+        int defaultValue)
+    {
+        var value =
+            GetClaim(
+                principal,
+                claimType);
+
+        return int.TryParse(
+            value,
+            out var result)
+                ? result
+                : defaultValue;
+    }
+}

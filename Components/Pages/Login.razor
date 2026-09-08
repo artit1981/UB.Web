@@ -1,0 +1,51 @@
+﻿@page "/login"
+
+<PageTitle>Login</PageTitle>
+
+<div class="login-page">
+
+    <div class="login-card">
+
+        <h2>UB</h2>
+
+        <form method="post" action="/account/login">
+
+            <AntiforgeryToken />
+
+            <div class="mb-3">
+                <label>ชื่อเข้าระบบ</label>
+
+                <input type="text"
+                       name="Username"
+                       class="form-control"
+                       autocomplete="username" />
+            </div>
+
+            <div class="mb-3">
+                <label>รหัสผ่าน</label>
+
+                <input type="password"
+                       name="Password"
+                       class="form-control"
+                       autocomplete="current-password" />
+            </div>
+
+            <div class="mb-3">
+                <label>
+                    <input type="checkbox"
+                           name="RememberMe"
+                           value="true" />
+                    จดจำการเข้าสู่ระบบ
+                </label>
+            </div>
+
+            <button type="submit"
+                    class="btn btn-primary w-100">
+                เข้าสู่ระบบ
+            </button>
+
+        </form>
+
+    </div>
+
+</div>

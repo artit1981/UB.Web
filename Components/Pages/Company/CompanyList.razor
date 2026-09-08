@@ -1,0 +1,182 @@
+@page "/company"
+@rendermode InteractiveServer
+
+@using UB.Web.Data.Entities
+@using UB.Web.Services.Company
+@using CompanyEntity = UB.Web.Data.Entities.Company
+
+@inject ICompanyService CompanyService
+@inject NavigationManager Navigation
+
+<PageTitle>บริษัท</PageTitle>
+
+<div class="company-page">
+    <div class="company-toolbar">
+        <div>
+            <h1>บริษัท</h1>
+            <div class="company-subtitle">ข้อมูลบริษัท</div>
+        </div>
+
+        <button class="ub-btn ub-btn-primary" type="button" @onclick="NewCompany">
+            + เพิ่มบริษัท
+        </button>
+    </div>
+
+    <div class="company-search">
+        <input class="ub-input"
+               placeholder="ค้นหาชื่อบริษัท / ชื่ออังกฤษ / สาขา"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleKeyDown" />
+
+        <button class="ub-btn" type="button" @onclick="LoadAsync">ค้นหา</button>
+        <button class="ub-btn ub-btn-light" type="button" @onclick="ClearAsync">ล้าง</button>
+    </div>
+
+    @if (_loading)
+    {
+        <div class="company-state">กำลังโหลดข้อมูล...</div>
+    }
+    else if (_error is not null)
+    {
+        <div class="company-error">@_error</div>
+    }
+    else
+    {
+        <div class="company-grid-wrap">
+            <table class="company-grid">
+                <thead>
+                    <tr>
+                        <th>ชื่อบริษัท</th>
+                        <th>สาขา</th>
+                        <th>สถานะ</th>
+                        <th>แก้ไขล่าสุด</th>
+                        <th class="company-actions">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td>@item.CompanyName</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Branch) ? "-" : item.Branch)</td>
+                            <td>
+                                @if ((item.IsInActive ?? 0) == 0)
+                                {
+                                    <span class="company-status active">ใช้งาน</span>
+                                }
+                                else
+                                {
+                                    <span class="company-status inactive">ไม่ใช้งาน</span>
+                                }
+                            </td>
+                            <td>@FormatDate(item.ModifiedTime)</td>
+                            <td class="company-actions">
+                                <button class="ub-link-btn"
+                                        type="button"
+                                        @onclick="() => EditCompany(item.CompanyId)">
+                                    แก้ไข
+                                </button>
+                                <button class="ub-link-btn danger"
+                                        type="button"
+                                        @onclick="() => AskDelete(item)">
+                                    ลบ
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @if (_items.Count == 0)
+            {
+                <div class="company-empty">ไม่พบข้อมูลบริษัท</div>
+            }
+        </div>
+    }
+
+    @if (_deleteTarget is not null)
+    {
+        <div class="company-dialog-backdrop">
+            <div class="company-dialog">
+                <h2>ยืนยันการลบ</h2>
+                <p>ต้องการลบบริษัท "@_deleteTarget.CompanyName" หรือไม่?</p>
+                <div class="company-dialog-actions">
+                    <button class="ub-btn ub-btn-danger" type="button" @onclick="ConfirmDeleteAsync">
+                        ลบ
+                    </button>
+                    <button class="ub-btn" type="button" @onclick="CancelDelete">
+                        ยกเลิก
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<CompanyEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private string? _error;
+    private CompanyEntity? _deleteTarget;
+
+    protected override async Task OnInitializedAsync()
+        => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _items = (await CompanyService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ClearAsync()
+    {
+        _searchText = string.Empty;
+        await LoadAsync();
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await LoadAsync();
+    }
+
+    private void NewCompany()
+        => Navigation.NavigateTo("/company/edit");
+
+    private void EditCompany(long id)
+        => Navigation.NavigateTo($"/company/edit/{id}");
+
+    private void AskDelete(CompanyEntity item)
+        => _deleteTarget = item;
+
+    private void CancelDelete()
+        => _deleteTarget = null;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleteTarget is null)
+            return;
+
+        await CompanyService.DeleteAsync(_deleteTarget.CompanyId, null);
+        _deleteTarget = null;
+        await LoadAsync();
+    }
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}
