@@ -459,6 +459,24 @@
                 </div>
             </section>
         }
+        else if (_activeTab == "ข้อมูลธนาคาร")
+        {
+            <section class="company-card">
+                <h2>ข้อมูลธนาคาร</h2>
+
+                <div class="company-form-grid">
+                    <div class="field field-wide">
+                        <label>บัญชีธนาคาร 1</label>
+                        <input class="ub-input" @bind="_company.BankAccount" />
+                    </div>
+
+                    <div class="field field-wide">
+                        <label>บัญชีธนาคาร 2</label>
+                        <input class="ub-input" @bind="_company.BankAccount2" />
+                    </div>
+                </div>
+            </section>
+        }
         else if (_activeTab == "บันทึกข้อความ")
         {
             <section class="company-card">
@@ -523,6 +541,7 @@
         "อนุมัติวงเงิน",
         "อนุมัติรายการ",
         "การแจ้งเตือน",
+        "ข้อมูลธนาคาร",
         "บันทึกข้อความ",
         "ไฟล์แนบ",
         "ผู้บันทึก"
