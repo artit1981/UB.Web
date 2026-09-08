@@ -29,34 +29,41 @@
     gap: 8px;
 }
 
-.company-toolbar-actions .ub-btn:disabled {
-    opacity: .55;
-    cursor: not-allowed;
-}
-
 .ub-btn {
     min-height: 38px;
     padding: 7px 14px;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
+    border: 1px solid #b8c5d2;
+    border-radius: 5px;
     background: #fff;
+    color: #173c63;
     cursor: pointer;
 }
 
 .ub-btn-primary {
-    border-color: #2563eb;
-    background: #2563eb;
+    border-color: #2c6aa0;
+    background: #2c6aa0;
     color: #fff;
+}
+
+.ub-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
 }
 
 .ub-input {
     width: 100%;
-    min-height: 38px;
-    padding: 7px 10px;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
+    min-height: 36px;
+    padding: 6px 9px;
+    border: 1px solid #b8c5d2;
+    border-radius: 4px;
     background: #fff;
+    color: #333;
     box-sizing: border-box;
+}
+
+.ub-input:focus {
+    outline: none;
+    border-color: #4b82b4;
 }
 
 .ub-textarea {
@@ -65,54 +72,64 @@
 }
 
 .company-error {
-    padding: 14px;
-    margin-bottom: 16px;
-    border: 1px solid #fecaca;
-    border-radius: 8px;
-    background: #fef2f2;
-    color: #991b1b;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    border: 1px solid #e2aaaa;
+    border-radius: 5px;
+    background: #fff2f2;
+    color: #9b2222;
 }
 
 .company-tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    padding: 6px;
-    margin-bottom: 16px;
-    background: #f3f4f6;
-    border-radius: 8px;
+    gap: 2px;
+    padding: 5px;
+    margin-bottom: 14px;
+    background: #dce8f5;
+    border: 1px solid #b8c5d2;
+    border-radius: 5px;
 }
 
 .company-tab {
-    padding: 9px 14px;
-    border: 0;
-    border-radius: 6px;
+    padding: 8px 13px;
+    border: 1px solid transparent;
+    border-radius: 4px;
     background: transparent;
+    color: #173c63;
     cursor: pointer;
+    font-size: 13px;
+}
+
+.company-tab:hover {
+    background: #cbdced;
 }
 
 .company-tab.selected {
     background: #fff;
-    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    border-color: #b8c5d2;
     font-weight: 600;
 }
 
 .company-card {
-    padding: 20px;
+    padding: 18px;
     background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
+    border: 1px solid #c5d1dd;
+    border-radius: 5px;
 }
 
 .company-card h2 {
     margin: 0 0 18px;
-    font-size: 19px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #dce4ec;
+    color: #173c63;
+    font-size: 17px;
 }
 
 .company-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 14px 18px;
 }
 
 .field {
@@ -125,29 +142,60 @@
 
 .field label {
     display: block;
-    margin-bottom: 6px;
-    font-size: 14px;
+    margin-bottom: 5px;
+    color: #3d4d5d;
+    font-size: 13px;
     font-weight: 600;
 }
 
 .field label span {
-    color: #dc2626;
+    color: #c62828;
 }
 
 .radio-row {
     display: flex;
-    gap: 18px;
     align-items: center;
-    min-height: 38px;
+    gap: 20px;
+    min-height: 36px;
 }
 
-.company-placeholder,
-.company-state {
-    padding: 40px 20px;
-    border: 1px dashed #d1d5db;
-    border-radius: 8px;
+.approval-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 30px;
+}
+
+.approval-grid label {
+    padding: 9px 10px;
+    border: 1px solid #d7e0e8;
+    border-radius: 4px;
+    background: #f8fafc;
+}
+
+.company-placeholder {
+    padding: 42px 20px;
+    border: 1px dashed #b8c5d2;
+    border-radius: 5px;
     color: #6b7280;
     text-align: center;
+}
+
+.company-audit {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.company-audit div {
+    padding: 10px;
+    border: 1px solid #d7e0e8;
+    background: #f8fafc;
+}
+
+.company-audit span {
+    display: inline-block;
+    width: 100px;
+    color: #6b7280;
 }
 
 @media (max-width: 800px) {
@@ -160,7 +208,9 @@
         align-items: stretch;
     }
 
-    .company-form-grid {
+    .company-form-grid,
+    .approval-grid,
+    .company-audit {
         grid-template-columns: 1fr;
     }
 
