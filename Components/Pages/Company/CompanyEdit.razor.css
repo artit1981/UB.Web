@@ -306,3 +306,19 @@
         flex-direction: column;
     }
 }
+
+/* Notification time controls: show/select time only, matching the legacy screen. */
+.notification-time-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ub-time-input {
+    width: 180px;
+    max-width: 100%;
+}
+
+@media (max-width: 800px) {
+    .notification-time-grid {
+        grid-template-columns: 1fr;
+    }
+}

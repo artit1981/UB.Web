@@ -449,20 +449,22 @@
             <section class="company-card">
                 <h2>การแจ้งเตือน</h2>
 
-                <div class="company-form-grid">
+                <div class="company-form-grid notification-time-grid">
                     <div class="field">
-                        <label>วันที่ไม่ Assign Shipping</label>
-                        <input class="ub-input"
-                               type="datetime-local"
-                               value="@FormatDateTimeInput(_company.ShippingNotAssign)"
+                        <label>กรณีไม่มีการ Assign</label>
+                        <input class="ub-input ub-time-input"
+                               type="time"
+                               step="60"
+                               value="@FormatTimeInput(_company.ShippingNotAssign)"
                                @onchange="SetShippingNotAssign" />
                     </div>
 
                     <div class="field">
-                        <label>วันที่ Shipping ไม่สำเร็จ</label>
-                        <input class="ub-input"
-                               type="datetime-local"
-                               value="@FormatDateTimeInput(_company.ShippingNotSuccess)"
+                        <label>กรณีสถานะไม่สำเร็จ</label>
+                        <input class="ub-input ub-time-input"
+                               type="time"
+                               step="60"
+                               value="@FormatTimeInput(_company.ShippingNotSuccess)"
                                @onchange="SetShippingNotSuccess" />
                     </div>
                 </div>
@@ -753,18 +755,36 @@
 
     private void SetShippingNotAssign(ChangeEventArgs e)
         => _company.ShippingNotAssign =
-            DateTime.TryParse(e.Value?.ToString(), out var value)
-                ? value
-                : null;
+            SetTimeOnly(_company.ShippingNotAssign, e.Value?.ToString());
 
     private void SetShippingNotSuccess(ChangeEventArgs e)
         => _company.ShippingNotSuccess =
-            DateTime.TryParse(e.Value?.ToString(), out var value)
-                ? value
-                : null;
+            SetTimeOnly(_company.ShippingNotSuccess, e.Value?.ToString());
+
+    private static DateTime? SetTimeOnly(
+        DateTime? currentValue,
+        string? timeText)
+    {
+        if (!TimeSpan.TryParse(
+                timeText,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var time))
+        {
+            return null;
+        }
+
+        // Keep the existing database date, but change only the time.
+        // For a new record with no date yet, use today's date.
+        var date = currentValue?.Date ?? DateTime.Today;
+
+        return date.Add(time);
+    }
 
     private static string FormatDateInput(DateTime? value)
         => value?.ToString("yyyy-MM-dd") ?? string.Empty;
+
+    private static string FormatTimeInput(DateTime? value)
+        => value?.ToString("HH:mm") ?? string.Empty;
 
     private static string FormatDateTimeInput(DateTime? value)
         => value?.ToString("yyyy-MM-ddTHH:mm") ?? string.Empty;
