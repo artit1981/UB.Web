@@ -1,51 +1,89 @@
-﻿@page "/login"
+@page "/login"
+@layout LoginLayout
 
-<PageTitle>Login</PageTitle>
+@using Microsoft.AspNetCore.Components
 
-<div class="login-page">
+<PageTitle>UB - เข้าสู่ระบบ</PageTitle>
 
-    <div class="login-card">
+<div class="ub-login-page">
+    <div class="ub-login-shell">
 
-        <h2>UB</h2>
-
-        <form method="post" action="/account/login">
-
-            <AntiforgeryToken />
-
-            <div class="mb-3">
-                <label>ชื่อเข้าระบบ</label>
-
-                <input type="text"
-                       name="Username"
-                       class="form-control"
-                       autocomplete="username" />
+        <section class="ub-login-brand">
+            <div class="ub-login-logo">UB</div>
+            <div class="ub-login-brand-title">Business System</div>
+            <div class="ub-login-brand-subtitle">
+                ระบบจัดการซื้อ-ขายสินค้า
             </div>
 
-            <div class="mb-3">
-                <label>รหัสผ่าน</label>
+            <div class="ub-login-feature-list">
+                <div>จัดการข้อมูลหลัก</div>
+                <div>ขายและจัดการลูกค้า</div>
+                <div>จัดซื้อและคลังสินค้า</div>
+                <div>รายงานและการวิเคราะห์</div>
+            </div>
+        </section>
 
-                <input type="password"
-                       name="Password"
-                       class="form-control"
-                       autocomplete="current-password" />
+        <section class="ub-login-card">
+            <div class="ub-login-heading">
+                <h1>เข้าสู่ระบบ</h1>
+                <p>กรุณาระบุชื่อผู้ใช้และรหัสผ่าน</p>
             </div>
 
-            <div class="mb-3">
-                <label>
+            @if (IsInvalidLogin)
+            {
+                <div class="ub-login-error" role="alert">
+                    ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง
+                </div>
+            }
+
+            <form method="post" action="/account/login" class="ub-login-form">
+                <AntiforgeryToken />
+
+                <div class="ub-login-field">
+                    <label for="Username">ชื่อผู้ใช้</label>
+                    <input id="Username"
+                           type="text"
+                           name="Username"
+                           class="ub-login-input"
+                           autocomplete="username"
+                           placeholder="กรุณาระบุชื่อผู้ใช้"
+                           autofocus />
+                </div>
+
+                <div class="ub-login-field">
+                    <label for="Password">รหัสผ่าน</label>
+                    <input id="Password"
+                           type="password"
+                           name="Password"
+                           class="ub-login-input"
+                           autocomplete="current-password"
+                           placeholder="กรุณาระบุรหัสผ่าน" />
+                </div>
+
+                <label class="ub-login-remember">
                     <input type="checkbox"
                            name="RememberMe"
                            value="true" />
-                    จดจำการเข้าสู่ระบบ
+                    <span>จดจำการเข้าสู่ระบบ</span>
                 </label>
+
+                <button type="submit" class="ub-login-submit">
+                    เข้าสู่ระบบ
+                </button>
+            </form>
+
+            <div class="ub-login-footer">
+                UB Business System
             </div>
-
-            <button type="submit"
-                    class="btn btn-primary w-100">
-                เข้าสู่ระบบ
-            </button>
-
-        </form>
+        </section>
 
     </div>
-
 </div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    private bool IsInvalidLogin =>
+        string.Equals(Error, "invalid", StringComparison.OrdinalIgnoreCase);
+}

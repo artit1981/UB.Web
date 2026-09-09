@@ -1,20 +1,45 @@
-﻿@page "/main"
+@page "/main"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 
 <PageTitle>UB - Main</PageTitle>
 
-<div class="ub-main">
+<div class="ub-dashboard">
 
-    <div class="ub-main-title">
-        ระบบจัดการซื้อ-ขายสินค้า
+    <div class="ub-dashboard-header">
+        <div>
+            <h1>Dashboard</h1>
+            <p>ภาพรวมระบบจัดการซื้อ-ขายสินค้า</p>
+        </div>
     </div>
 
-    <div class="ub-main-content">
-
-        <div class="ub-welcome">
-            ยินดีต้อนรับเข้าสู่ระบบ UB
+    <div class="ub-dashboard-grid">
+        <div class="ub-dashboard-card">
+            <div class="ub-dashboard-card-title">ข้อมูลหลัก</div>
+            <div class="ub-dashboard-card-text">
+                จัดการข้อมูลบริษัท พนักงาน และข้อมูลพื้นฐานของระบบ
+            </div>
         </div>
 
+        <div class="ub-dashboard-card">
+            <div class="ub-dashboard-card-title">งานขาย</div>
+            <div class="ub-dashboard-card-text">
+                จัดการลูกค้า ใบเสนอราคา ใบสั่งขาย และเอกสารที่เกี่ยวข้อง
+            </div>
+        </div>
+
+        <div class="ub-dashboard-card">
+            <div class="ub-dashboard-card-title">งานจัดซื้อ</div>
+            <div class="ub-dashboard-card-text">
+                จัดการผู้ขาย ใบสั่งซื้อ และกระบวนการจัดซื้อ
+            </div>
+        </div>
+
+        <div class="ub-dashboard-card">
+            <div class="ub-dashboard-card-title">คลังสินค้า</div>
+            <div class="ub-dashboard-card-text">
+                ติดตามสินค้า สต็อก และรายการเคลื่อนไหว
+            </div>
+        </div>
     </div>
 
 </div>

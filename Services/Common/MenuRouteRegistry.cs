@@ -1,28 +1,27 @@
-﻿namespace UB.Web.Services.Common;
+namespace UB.Web.Services.Common;
 
 public static class MenuRouteRegistry
 {
-    private static readonly IReadOnlyDictionary<string, string>
-        Routes =
-            new Dictionary<string, string>(
-                StringComparer.OrdinalIgnoreCase)
-            {
-                // ========================================
-                // Master
-                // ========================================
+    private static readonly IReadOnlyDictionary<string, string> Routes =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            // ========================================
+            // Main / Dashboard
+            // ========================================
+            ["Dashboard"] = "/main",
+            ["Main"] = "/main",
 
-                // ตัวอย่างสำหรับหน้าจอที่จะสร้าง
-                // ["<MenuName จาก Database>"] = "/master/company",
+            // ========================================
+            // Master
+            // ========================================
+            ["Company"] = "/company",
+            ["บริษัท"] = "/company",
 
-                // ========================================
-                // Authentication / System
-                // ========================================
-
-                // เพิ่มเมื่อสร้างหน้าจอจริง
-                // ["<MenuName>"] = "/system/users",
-                // ["<MenuName>"] = "/system/privilege",
-            };
-
+            // ========================================
+            // เพิ่ม Route ของ Master/Transaction
+            // เมื่อสร้างหน้าจอจริง
+            // ========================================
+        };
 
     public static bool TryGetRoute(
         string? menuName,
@@ -35,8 +34,6 @@ public static class MenuRouteRegistry
             return false;
         }
 
-        return Routes.TryGetValue(
-            menuName.Trim(),
-            out route!);
+        return Routes.TryGetValue(menuName.Trim(), out route!);
     }
 }
