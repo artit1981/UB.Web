@@ -1,15 +1,16 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using UB.Web.Components;
 using UB.Web.Configuration;
 using UB.Web.Data.Context;
 using UB.Web.Models.Authentication;
 using UB.Web.Services.Authentication;
 using UB.Web.Services.Common;
-using UB.Web.Services.Permission;
 using UB.Web.Services.Company;
+using UB.Web.Services.FileAttachment;
 using UB.Web.Services.Note;
+using UB.Web.Services.Permission;
 using UB.Web.State;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -156,6 +157,8 @@ builder.Services.AddScoped<
     INoteService,
     NoteService>();
 
+builder.Services.AddScoped<IFileAttachmentService, FileAttachmentService>();
+
 // ============================================================
 // Build
 // ============================================================
@@ -226,5 +229,38 @@ app.MapPost(
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+app.MapGet("/api/files/{fileId:long}", async (
+       long fileId,
+       IFileAttachmentService service,
+       CancellationToken cancellationToken) =>
+{
+    var file = await service.GetFileAsync(fileId, cancellationToken);
+
+    if (file?.FileData is null || file.FileData.Length == 0)
+        return Results.NotFound();
+
+    var extension = file.FileType?.ToLowerInvariant();
+    var contentType = extension switch
+    {
+        "jpg" or "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "pdf" => "application/pdf",
+        "txt" => "text/plain",
+        "doc" => "application/msword",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        _ => "application/octet-stream"
+    };
+
+    var downloadName = string.IsNullOrWhiteSpace(file.FileName)
+        ? $"file.{extension}"
+        : $"{file.FileName}.{extension}";
+
+    return Results.File(
+        file.FileData,
+        contentType,
+        downloadName);
+});
 
 app.Run();

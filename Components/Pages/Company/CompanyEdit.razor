@@ -4,8 +4,10 @@
 
 @using UB.Web.Data.Entities
 @using UB.Web.Services.Company
+@using UB.Web.Components.Shared
 @using CompanyEntity = UB.Web.Data.Entities.Company
 @using NoteEntity = UB.Web.Data.Entities.Note
+
 
 @inject ICompanyService CompanyService
 @inject UB.Web.Services.Note.INoteService NoteService
@@ -556,12 +558,8 @@
         }
         else if (_activeTab == "ไฟล์แนบ")
         {
-            <section class="company-card">
-                <h2>ไฟล์แนบ</h2>
-                <div class="company-placeholder">
-                    จะเชื่อม FileAttachDAO ของระบบเดิมในขั้นถัดไป
-                </div>
-            </section>
+            <CompanyFileAttachments RefId="_company.CompanyId"
+                                    RefTable="Company" />
         }
         else
         {

@@ -19,6 +19,7 @@ public sealed class UBDbContext : DbContext
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<Note> Notes => Set<Note>();
+    public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
