@@ -5,6 +5,7 @@ using UB.Web.Data.Context;
 using UB.Web.Data.Entities;
 
 using CompanyEntity = UB.Web.Data.Entities.Company;
+using FileAttachmentEntity = UB.Web.Data.Entities.FileAttachment;
 
 namespace UB.Web.Services.Company;
 
@@ -66,9 +67,9 @@ public sealed class CompanyService : ICompanyService
         if (company is null)
             return null;
 
-        // SQL Server 2012 compatible:
-        // Avoid collection.Contains() here because EF Core 9 can translate
-        // it to OPENJSON(), which is not available in SQL Server 2012.
+        // SQL Server 2012 compatible: avoid collection.Contains() because
+        // EF Core 9 may translate it to OPENJSON(), which SQL Server 2012
+        // does not support.
         if (company.CreateBy.HasValue || company.ModifiedBy.HasValue)
         {
             var users = await db.AdminUsers
@@ -85,7 +86,6 @@ public sealed class CompanyService : ICompanyService
             {
                 var createUser = users.FirstOrDefault(
                     x => x.UserId == company.CreateBy.Value);
-
                 company.CreateByUserName = createUser?.UserName;
             }
 
@@ -93,10 +93,25 @@ public sealed class CompanyService : ICompanyService
             {
                 var modifiedUser = users.FirstOrDefault(
                     x => x.UserId == company.ModifiedBy.Value);
-
                 company.ModifiedByUserName = modifiedUser?.UserName;
             }
         }
+
+        // History has no primary key declared in the legacy schema, so it is
+        // mapped as keyless and loaded explicitly.
+        if (company.HistoryId.HasValue && company.HistoryId.Value > 0)
+        {
+            company.History = await db.Set<History>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    x => x.HistoryId == company.HistoryId.Value &&
+                         (x.IsDelete ?? 0) == 0,
+                    cancellationToken);
+        }
+
+        // A legacy database can contain a Company.HistoryID that has no
+        // matching History row. Return a usable model for the edit screen.
+        company.History ??= new History();
 
         return company;
     }
@@ -155,6 +170,111 @@ public sealed class CompanyService : ICompanyService
             Normalize(company);
 
             var now = DateTime.Now;
+
+            // Legacy CompanyDAO saves History in the same transaction as Company.
+            // History has no declared PK in the legacy database, therefore use
+            // provider-neutral SQL for INSERT/UPDATE while keeping the transaction.
+            var history = company.History ?? new History();
+
+            if (history.HistoryId == 0)
+            {
+                history.HistoryId =
+                    (await db.Set<History>()
+                        .MaxAsync(
+                            x => (long?)x.HistoryId,
+                            cancellationToken) ?? 0) + 1;
+
+                history.IsDelete = 0;
+
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO History
+                    (HistoryID, ImageID, IdentityCard, IdentityCardIssueAt,
+                     IdentityCardDate, IdentityCardExpire, Gender, BirthDate,
+                     Height, Weight, BloodGroups, Race, Nationality, Religion,
+                     TaxID, MaritalStatus, MaritalName, MilitaryStatus, IsDelete)
+                    VALUES
+                    ({history.HistoryId}, {history.ImageId}, {history.IdentityCard},
+                     {history.IdentityCardIssueAt}, {history.IdentityCardDate},
+                     {history.IdentityCardExpire}, {history.Gender}, {history.BirthDate},
+                     {history.Height}, {history.Weight}, {history.BloodGroups},
+                     {history.Race}, {history.Nationality}, {history.Religion},
+                     {history.TaxId}, {history.MaritalStatus}, {history.MaritalName},
+                     {history.MilitaryStatus}, {history.IsDelete})
+                    """, cancellationToken);
+            }
+            else
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE History SET
+                        ImageID = {history.ImageId},
+                        IdentityCard = {history.IdentityCard},
+                        IdentityCardIssueAt = {history.IdentityCardIssueAt},
+                        IdentityCardDate = {history.IdentityCardDate},
+                        IdentityCardExpire = {history.IdentityCardExpire},
+                        Gender = {history.Gender},
+                        BirthDate = {history.BirthDate},
+                        Height = {history.Height},
+                        Weight = {history.Weight},
+                        BloodGroups = {history.BloodGroups},
+                        Race = {history.Race},
+                        Nationality = {history.Nationality},
+                        Religion = {history.Religion},
+                        TaxID = {history.TaxId},
+                        MaritalStatus = {history.MaritalStatus},
+                        MaritalName = {history.MaritalName},
+                        MilitaryStatus = {history.MilitaryStatus}
+                    WHERE HistoryID = {history.HistoryId}
+                    """, cancellationToken);
+            }
+
+            // Keep Company.HistoryID synchronized with the saved History row.
+            company.HistoryId = history.HistoryId;
+            company.History = history;
+
+            // Save a newly selected/replaced photo in AttachFile using the same transaction.
+            if (history.RemoveImage && history.ImageId.HasValue && history.ImageId.Value > 0)
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"DELETE FROM AttachFile WHERE FileID = {history.ImageId.Value}",
+                    cancellationToken);
+                history.ImageId = null;
+            }
+
+            if (history.PendingImageData is { Length: > 0 })
+            {
+                if (history.ImageId.HasValue && history.ImageId.Value > 0)
+                {
+                    await db.Database.ExecuteSqlInterpolatedAsync(
+                        $"DELETE FROM AttachFile WHERE FileID = {history.ImageId.Value}",
+                        cancellationToken);
+                }
+
+                var imageFileId =
+                    (await db.FileAttachments
+                        .MaxAsync(x => (long?)x.FileId, cancellationToken) ?? 0) + 1;
+
+                db.FileAttachments.Add(new FileAttachmentEntity
+                {
+                    FileId = imageFileId,
+                    RefId = history.HistoryId,
+                    RefTable = "History",
+                    FileName = history.PendingImageName ?? "history-photo",
+                    FileType = history.PendingImageType ?? "jpg",
+                    FileSize = history.PendingImageSize ??
+                               Math.Round(history.PendingImageData.Length / 1024m, 2),
+                    FilePath = string.Empty,
+                    FileData = history.PendingImageData,
+                    CreateBy = currentUserId,
+                    CreateTime = now
+                });
+
+                history.ImageId = imageFileId;
+
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE History SET ImageID = {history.ImageId}
+                    WHERE HistoryID = {history.HistoryId}
+                    """, cancellationToken);
+            }
 
             if (company.CompanyId == 0)
             {

@@ -7,6 +7,7 @@
 @using UB.Web.Components.Shared
 @using CompanyEntity = UB.Web.Data.Entities.Company
 @using NoteEntity = UB.Web.Data.Entities.Note
+@using HistoryEntity = UB.Web.Data.Entities.History
 
 
 @inject ICompanyService CompanyService
@@ -146,6 +147,10 @@
                     </div>
                 </div>
             </section>
+        }
+        else if (_activeTab == "ข้อมูลบริษัท")
+        {
+            <CompanyHistory Model="_company.History!" />
         }
         else if (_activeTab == "ที่อยู่")
         {
@@ -603,6 +608,7 @@
     private static readonly string[] Tabs =
     [
         "ข้อมูลทั่วไป",
+        "ข้อมูลบริษัท",
         "ที่อยู่",
         "ข้อมูลการจดทะเบียน",
         "อนุมัติวงเงิน",
@@ -642,6 +648,11 @@
                     ?? throw new InvalidOperationException(
                         "ไม่พบข้อมูลบริษัท");
 
+                // Legacy database may have Company.HistoryID without a
+                // corresponding History row. Always provide a model for
+                // the History tab so the child component never receives null.
+                _company.History ??= new History();
+
                 _company.Address ??= new Address
                 {
                     Country = "ไทย"
@@ -680,6 +691,12 @@
             Address = new Address
             {
                 Country = "ไทย"
+            },
+            History = new History
+            {
+                IdentityCardDate = DateTime.Now,
+                IdentityCardExpire = DateTime.Now,
+                BirthDate = DateTime.Now
             }
         };
 

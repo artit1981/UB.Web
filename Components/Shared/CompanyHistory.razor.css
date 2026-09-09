@@ -1,0 +1,151 @@
+.history-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 24px;
+}
+
+.history-photo-panel {
+    min-width: 0;
+}
+
+.history-photo {
+    width: 200px;
+    height: 240px;
+    border: 1px solid #c5d1dd;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.history-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.history-photo-empty,
+.history-photo-pending {
+    padding: 16px;
+    color: #6b7280;
+    text-align: center;
+    font-size: 13px;
+}
+
+.history-photo-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.history-photo-actions label {
+    position: relative;
+    overflow: hidden;
+}
+
+.history-photo-actions input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.history-photo-help {
+    margin-top: 8px;
+    color: #6b7280;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.history-form {
+    min-width: 0;
+}
+
+.history-group-title {
+    margin: 0 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #dce4ec;
+    color: #173c63;
+    font-weight: 600;
+}
+
+.history-group-title:not(:first-child) {
+    margin-top: 22px;
+}
+
+@media (max-width: 800px) {
+    .history-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* The History component is CSS-isolated, so it cannot inherit
+   .company-form-grid/.field/.ub-input from CompanyEdit.razor.css. */
+.history-form .company-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+}
+
+.history-form .field {
+    min-width: 0;
+}
+
+.history-form .field-wide {
+    grid-column: 1 / -1;
+}
+
+.history-form .field label {
+    display: block;
+    margin-bottom: 5px;
+    color: #3d4d5d;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.history-form .ub-input {
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 9px;
+    border: 1px solid #b8c5d2;
+    border-radius: 4px;
+    background: #fff;
+    color: #333;
+    box-sizing: border-box;
+}
+
+.history-form .ub-input:focus {
+    outline: none;
+    border-color: #4b82b4;
+}
+
+.history-photo-actions .ub-btn {
+    min-height: 38px;
+    padding: 7px 14px;
+    border: 1px solid #b8c5d2;
+    border-radius: 5px;
+    background: #fff;
+    color: #173c63;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.history-photo-actions .ub-btn-danger {
+    color: #b91c1c;
+}
+
+.history-photo-actions .ub-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 800px) {
+    .history-form .company-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .history-form .field-wide {
+        grid-column: auto;
+    }
+}

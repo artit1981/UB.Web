@@ -56,6 +56,9 @@ public sealed class Company
     public Address? Address { get; set; }
 
     [NotMapped]
+    public History? History { get; set; }
+
+    [NotMapped]
     public string? CreateByUserName { get; set; }
 
     [NotMapped]
