@@ -1,5 +1,6 @@
 namespace UB.Web.Data.Entities;
 
+using System.ComponentModel.DataAnnotations.Schema;
 public sealed class Company
 {
     public long CompanyId { get; set; }
@@ -53,4 +54,10 @@ public sealed class Company
     public DateTime? ShippingNotSuccess { get; set; }
 
     public Address? Address { get; set; }
+
+    [NotMapped]
+    public string? CreateByUserName { get; set; }
+
+    [NotMapped]
+    public string? ModifiedByUserName { get; set; }
 }

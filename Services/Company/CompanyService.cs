@@ -55,13 +55,50 @@ public sealed class CompanyService : ICompanyService
         await using var db =
             await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-        return await db.Companies
+        var company = await db.Companies
             .AsNoTracking()
             .Include(x => x.Address)
             .FirstOrDefaultAsync(
                 x => x.CompanyId == companyId &&
                      (x.IsDelete ?? 0) == 0,
                 cancellationToken);
+
+        if (company is null)
+            return null;
+
+        // SQL Server 2012 compatible:
+        // Avoid collection.Contains() here because EF Core 9 can translate
+        // it to OPENJSON(), which is not available in SQL Server 2012.
+        if (company.CreateBy.HasValue || company.ModifiedBy.HasValue)
+        {
+            var users = await db.AdminUsers
+                .AsNoTracking()
+                .Where(x =>
+                    (company.CreateBy.HasValue &&
+                     x.UserId == company.CreateBy.Value)
+                    ||
+                    (company.ModifiedBy.HasValue &&
+                     x.UserId == company.ModifiedBy.Value))
+                .ToListAsync(cancellationToken);
+
+            if (company.CreateBy.HasValue)
+            {
+                var createUser = users.FirstOrDefault(
+                    x => x.UserId == company.CreateBy.Value);
+
+                company.CreateByUserName = createUser?.UserName;
+            }
+
+            if (company.ModifiedBy.HasValue)
+            {
+                var modifiedUser = users.FirstOrDefault(
+                    x => x.UserId == company.ModifiedBy.Value);
+
+                company.ModifiedByUserName = modifiedUser?.UserName;
+            }
+        }
+
+        return company;
     }
 
     public async Task<IReadOnlyList<Province>> GetProvincesAsync(

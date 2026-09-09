@@ -571,7 +571,7 @@
                 <div class="company-audit">
                     <div>
                         <span>สร้างโดย</span>
-                        @(_company.CreateBy?.ToString() ?? "-")
+                        @(_company.CreateByUserName ?? "-")
                     </div>
                     <div>
                         <span>วันที่สร้าง</span>
@@ -579,7 +579,7 @@
                     </div>
                     <div>
                         <span>แก้ไขโดย</span>
-                        @(_company.ModifiedBy?.ToString() ?? "-")
+                        @(_company.ModifiedByUserName ?? "-")
                     </div>
                     <div>
                         <span>วันที่แก้ไข</span>
