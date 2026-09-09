@@ -5,8 +5,10 @@
 @using UB.Web.Data.Entities
 @using UB.Web.Services.Company
 @using CompanyEntity = UB.Web.Data.Entities.Company
+@using NoteEntity = UB.Web.Data.Entities.Note
 
 @inject ICompanyService CompanyService
+@inject UB.Web.Services.Note.INoteService NoteService
 @inject NavigationManager Navigation
 
 <PageTitle>@(_companyId == 0 ? "เพิ่มบริษัท" : "แก้ไขบริษัท")</PageTitle>
@@ -480,10 +482,76 @@
         else if (_activeTab == "บันทึกข้อความ")
         {
             <section class="company-card">
-                <h2>บันทึกข้อความ</h2>
-                <div class="company-placeholder">
-                    จะเชื่อม NoteDAO ของระบบเดิมในขั้นถัดไป
+                <div class="company-section-header">
+                    <div>
+                        <h2>บันทึกข้อความ</h2>
+                        <div class="company-section-help">
+                            บันทึกข้อความที่เกี่ยวข้องกับบริษัทนี้
+                        </div>
+                    </div>
+
+                    <button class="ub-btn ub-btn-primary"
+                            type="button"
+                            @onclick="AddNote">
+                        + เพิ่มบันทึก
+                    </button>
                 </div>
+
+                @if (_notes.Count == 0)
+                {
+                    <div class="company-empty">
+                        ยังไม่มีบันทึกข้อความ
+                    </div>
+                }
+                else
+                {
+                    <div class="company-note-list">
+                        @for (var i = 0; i < _notes.Count; i++)
+                        {
+                            var index = i;
+                            var note = _notes[index];
+
+                            <div class="company-note-row">
+                                <div class="company-note-seq">
+                                    @(index + 1)
+                                </div>
+
+                                <div class="company-note-main">
+                                    <textarea class="ub-input ub-textarea company-note-input"
+                                              @bind="note.Description"></textarea>
+
+                                    @if (note.NoteId > 0)
+                                    {
+                                        <div class="company-note-meta">
+                                            <span>@(note.CreateByName ?? note.CreateBy?.ToString() ?? "-")</span>
+                                            <span>@FormatDate(note.CreateTime)</span>
+                                        </div>
+                                    }
+                                </div>
+
+                                <div class="company-note-actions">
+                                    <button class="ub-btn ub-btn-small"
+                                            type="button"
+                                            disabled="@(index == 0)"
+                                            @onclick="() => MoveNote(index, -1)">
+                                        ↑
+                                    </button>
+                                    <button class="ub-btn ub-btn-small"
+                                            type="button"
+                                            disabled="@(index == _notes.Count - 1)"
+                                            @onclick="() => MoveNote(index, 1)">
+                                        ↓
+                                    </button>
+                                    <button class="ub-btn ub-btn-small ub-btn-danger"
+                                            type="button"
+                                            @onclick="() => RemoveNote(index)">
+                                        ลบ
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
             </section>
         }
         else if (_activeTab == "ไฟล์แนบ")
@@ -530,6 +598,7 @@
     private long _companyId;
     private CompanyEntity _company = NewCompany();
     private List<Province> _provinces = [];
+    private List<NoteEntity> _notes = [];
     private string _activeTab = "ข้อมูลทั่วไป";
     private string? _error;
 
@@ -566,6 +635,7 @@
             if (_companyId == 0)
             {
                 _company = NewCompany();
+                _notes = [];
             }
             else
             {
@@ -578,6 +648,10 @@
                 {
                     Country = "ไทย"
                 };
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "Company",
+                    _companyId)).ToList();
             }
         }
         catch (Exception ex)
@@ -696,13 +770,58 @@
 
         try
         {
-            await CompanyService.SaveAsync(_company);
+            var companyId = await CompanyService.SaveAsync(_company);
+
+            await NoteService.SaveAsync(
+                "Company",
+                companyId,
+                _notes);
+
             Navigation.NavigateTo("/company");
         }
         catch (Exception ex)
         {
             _error = ex.Message;
         }
+    }
+
+    private void AddNote()
+    {
+        _notes.Add(new NoteEntity
+        {
+            RefId = _company.CompanyId,
+            RefTable = "Company",
+            Seq = _notes.Count + 1
+        });
+    }
+
+    private void RemoveNote(int index)
+    {
+        if (index < 0 || index >= _notes.Count)
+            return;
+
+        _notes.RemoveAt(index);
+        NormalizeNoteSequence();
+    }
+
+    private void MoveNote(int index, int direction)
+    {
+        var target = index + direction;
+
+        if (index < 0 || index >= _notes.Count ||
+            target < 0 || target >= _notes.Count)
+            return;
+
+        (_notes[index], _notes[target]) =
+            (_notes[target], _notes[index]);
+
+        NormalizeNoteSequence();
+    }
+
+    private void NormalizeNoteSequence()
+    {
+        for (var i = 0; i < _notes.Count; i++)
+            _notes[i].Seq = i + 1;
     }
 
     private void Cancel()

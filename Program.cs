@@ -9,6 +9,7 @@ using UB.Web.Services.Authentication;
 using UB.Web.Services.Common;
 using UB.Web.Services.Permission;
 using UB.Web.Services.Company;
+using UB.Web.Services.Note;
 using UB.Web.State;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -150,6 +151,10 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ICompanyService,
     CompanyService>();
+
+builder.Services.AddScoped<
+    INoteService,
+    NoteService>();
 
 // ============================================================
 // Build

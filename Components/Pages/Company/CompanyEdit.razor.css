@@ -218,3 +218,91 @@
         grid-column: auto;
     }
 }
+.company-section-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.company-section-help {
+    margin-top: 4px;
+    color: #6b7280;
+    font-size: 0.9rem;
+}
+
+.company-empty {
+    padding: 28px 16px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 6px;
+    color: #6b7280;
+    text-align: center;
+}
+
+.company-note-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.company-note-row {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: start;
+    padding: 12px;
+    border: 1px solid #dbe2ea;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.company-note-seq {
+    padding-top: 9px;
+    text-align: center;
+    font-weight: 600;
+    color: #475569;
+}
+
+.company-note-input {
+    min-height: 72px;
+    resize: vertical;
+}
+
+.company-note-meta {
+    display: flex;
+    gap: 18px;
+    margin-top: 5px;
+    color: #6b7280;
+    font-size: 0.8rem;
+}
+
+.company-note-actions {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+}
+
+.ub-btn-small {
+    min-width: 34px;
+    min-height: 32px;
+    padding: 4px 8px;
+}
+
+.ub-btn-danger {
+    color: #b91c1c;
+}
+
+@media (max-width: 800px) {
+    .company-note-row {
+        grid-template-columns: 32px minmax(0, 1fr);
+    }
+
+    .company-note-actions {
+        grid-column: 2;
+    }
+
+    .company-section-header {
+        flex-direction: column;
+    }
+}
