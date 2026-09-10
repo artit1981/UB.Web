@@ -163,6 +163,10 @@ builder.Services.AddScoped<
     CompanySelectionService>();
 
 builder.Services.AddScoped<
+    ICurrentCompanyContext,
+    CurrentCompanyContext>();
+
+builder.Services.AddScoped<
     INoteService,
     NoteService>();
 

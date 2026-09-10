@@ -19,4 +19,6 @@ public interface ICurrentUserContext
     long? TerritoryId { get; }
 
     int ViewLevel { get; }
+
+    long? CompanyId { get; }
 }

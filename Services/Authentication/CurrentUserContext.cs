@@ -37,6 +37,8 @@ public sealed class CurrentUserContext
 
     public int ViewLevel { get; private set; }
 
+    public long? CompanyId { get; private set; }
+
     public async Task InitializeAsync()
     {
         var authenticationState =
@@ -92,6 +94,11 @@ public sealed class CurrentUserContext
                 user,
                 "ViewLevel",
                 3);
+
+        CompanyId =
+            GetNullableLongClaim(
+                user,
+                "CompanyId");
     }
 
     private static string GetClaim(

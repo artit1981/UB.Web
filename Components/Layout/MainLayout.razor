@@ -5,10 +5,12 @@
 @using UB.Web.Models.Authentication
 @using UB.Web.Models.Common
 @using UB.Web.Services.Common
+@using UB.Web.Services.Company
 
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IMenuService MenuService
 @inject NavigationManager Navigation
+@inject ICurrentCompanyContext CurrentCompanyContext
 
 <div class="ub-layout">
 
@@ -34,6 +36,19 @@
 
         <div class="ub-topbar-spacer"></div>
 
+        @if (CurrentCompanyContext.Company is not null)
+        {
+            <div class="ub-current-company"
+                 title="@CurrentCompanyContext.Company.CompanyName">
+                <span class="ub-current-company-label">บริษัท</span>
+                <strong>@CurrentCompanyContext.Company.CompanyName</strong>
+                @if (!string.IsNullOrWhiteSpace(CurrentCompanyContext.Company.Branch))
+                {
+                    <small>/ @CurrentCompanyContext.Company.Branch</small>
+                }
+            </div>
+        }
+
         <div class="ub-topbar-actions">
 
             <button type="button"
@@ -58,16 +73,20 @@
                     <div class="ub-user-info">
                         <strong>@DisplayEmployeeName</strong>
                         <small>@_currentUser.Username</small>
-                        @if (!string.IsNullOrWhiteSpace(_currentCompanyName))
+                        @if (CurrentCompanyContext.Company is not null)
                         {
                             <small class="ub-user-company">
-                                @_currentCompanyName
+                                @CurrentCompanyContext.Company.CompanyName
+                                @if (!string.IsNullOrWhiteSpace(CurrentCompanyContext.Company.Branch))
+                                {
+                                    <span> / @CurrentCompanyContext.Company.Branch</span>
+                                }
                             </small>
                         }
                     </div>
                 </div>
 
-                @if (!string.IsNullOrWhiteSpace(_currentCompanyName))
+                @if (CurrentCompanyContext.Company is not null)
                 {
                     <button type="button"
                             class="ub-company-switch-button"
@@ -215,8 +234,6 @@
     private bool _sidebarCollapsed;
     private bool _sidebarOpen;
 
-    private string _currentCompanyName = string.Empty;
-
     private IEnumerable<IGrouping<string, MenuItemModel>> SystemGroups =>
         _menus
             .Where(x => x.IsVisible)
@@ -303,9 +320,6 @@
             principal,
             "TerritoryId");
 
-        _currentCompanyName =
-            GetClaim(principal, "CompanyName");
-
         _currentUser = new LoginUser
         {
             UserId = userId,
@@ -318,6 +332,12 @@
             ViewLevel = viewLevel,
             IsAuthenticated = true
         };
+
+        // The selected CompanyId is stored in the authentication cookie
+        // after company selection. Initialize the scoped company context
+        // here, before the first render, so the header and all child pages
+        // can consume the current company.
+        await CurrentCompanyContext.InitializeAsync();
 
         if (privilegeId > 0)
         {

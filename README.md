@@ -14,3 +14,11 @@ not exist in the legacy SQL Server schema.
 `AuthenticationClaimTypes.PrivilegeId` constant uses `UB.PrivilegeId`.
 `CurrentMenuPermissionService` now supports both names and then still resolves
 permissions through `MenuService`; it does not grant any permission itself.
+
+## Current Company Context
+
+After login and company selection, use `ICurrentCompanyContext` for the active
+company. It resolves the selected `CompanyId` from the authentication cookie
+and loads the company master data, including address/contact, tax information,
+bank accounts, and other fields needed by downstream modules. Pages should use
+this context instead of querying the selected company independently.
