@@ -58,8 +58,23 @@
                     <div class="ub-user-info">
                         <strong>@DisplayEmployeeName</strong>
                         <small>@_currentUser.Username</small>
+                        @if (!string.IsNullOrWhiteSpace(_currentCompanyName))
+                        {
+                            <small class="ub-user-company">
+                                @_currentCompanyName
+                            </small>
+                        }
                     </div>
                 </div>
+
+                @if (!string.IsNullOrWhiteSpace(_currentCompanyName))
+                {
+                    <button type="button"
+                            class="ub-company-switch-button"
+                            @onclick="SwitchCompany">
+                        เปลี่ยนบริษัท
+                    </button>
+                }
 
                 <form method="post"
                       action="/account/logout"
@@ -200,6 +215,8 @@
     private bool _sidebarCollapsed;
     private bool _sidebarOpen;
 
+    private string _currentCompanyName = string.Empty;
+
     private IEnumerable<IGrouping<string, MenuItemModel>> SystemGroups =>
         _menus
             .Where(x => x.IsVisible)
@@ -286,6 +303,9 @@
             principal,
             "TerritoryId");
 
+        _currentCompanyName =
+            GetClaim(principal, "CompanyName");
+
         _currentUser = new LoginUser
         {
             UserId = userId,
@@ -331,6 +351,11 @@
 
         _menuMessage =
             $"ยังไม่ได้กำหนดหน้าจอสำหรับเมนู: {menu.MenuDisplay}";
+    }
+
+    private void SwitchCompany()
+    {
+        Navigation.NavigateTo("/select-company");
     }
 
     private void GoHome()

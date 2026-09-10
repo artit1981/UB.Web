@@ -205,7 +205,7 @@
         {
             _items = (await CompanyService.GetListAsync(_searchText)).ToList();
         }
-        catch (Exception ex)
+        catch (UnauthorizedAccessException ex)
         {
             _error = ex.Message;
             _items = [];
@@ -275,7 +275,7 @@
             _deleteTarget = null;
             await LoadAsync();
         }
-        catch (Exception ex)
+        catch (UnauthorizedAccessException ex)
         {
             _error = ex.Message;
         }

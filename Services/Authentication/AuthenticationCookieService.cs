@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using UB.Web.Models.Authentication;
+using UB.Web.Models.Company;
 
 namespace UB.Web.Services.Authentication;
 
@@ -10,7 +11,8 @@ public sealed class AuthenticationCookieService
     public async Task SignInAsync(
         HttpContext httpContext,
         LoginUser user,
-        bool rememberMe)
+        bool rememberMe,
+        CompanySelectionItem? selectedCompany = null)
     {
         var claims = new List<Claim>
         {
@@ -50,6 +52,24 @@ public sealed class AuthenticationCookieService
                 "ViewLevel",
                 user.ViewLevel.ToString())
         };
+
+        if (selectedCompany is not null)
+        {
+            claims.Add(
+                new Claim(
+                    "CompanyId",
+                    selectedCompany.CompanyId.ToString()));
+
+            claims.Add(
+                new Claim(
+                    "CompanyName",
+                    selectedCompany.CompanyName ?? string.Empty));
+
+            claims.Add(
+                new Claim(
+                    "CompanyBranch",
+                    selectedCompany.Branch ?? string.Empty));
+        }
 
         if (user.TerritoryId.HasValue)
         {

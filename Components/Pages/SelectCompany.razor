@@ -1,0 +1,151 @@
+@page "/select-company"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@layout LoginLayout
+
+@using UB.Web.Models.Company
+@using UB.Web.Services.Company
+
+@inject ICompanySelectionService CompanySelectionService
+@inject NavigationManager Navigation
+
+<PageTitle>UB - เลือกบริษัท</PageTitle>
+
+<div class="ub-company-select-page">
+    <div class="ub-company-select-card">
+
+        <div class="ub-company-select-brand">
+            <div class="ub-company-select-logo">UB</div>
+            <div>
+                <div class="ub-company-select-title">
+                    เลือกบริษัท
+                </div>
+                <div class="ub-company-select-subtitle">
+                    เลือกบริษัทที่ต้องการเข้าใช้งาน
+                </div>
+            </div>
+        </div>
+
+        @if (_loading)
+        {
+            <div class="ub-company-select-loading">
+                กำลังโหลดข้อมูลบริษัท...
+            </div>
+        }
+        else if (_companies.Count == 0)
+        {
+            <div class="ub-company-select-error">
+                @if (Error == "no-company")
+                {
+                    <span>ไม่พบข้อมูลบริษัทที่สามารถใช้งานได้</span>
+                }
+                else if (Error == "invalid-company")
+                {
+                    <span>บริษัทที่เลือกไม่สามารถใช้งานได้</span>
+                }
+                else
+                {
+                    <span>ไม่พบข้อมูลบริษัทที่สามารถใช้งานได้</span>
+                }
+            </div>
+
+            <button type="button"
+                    class="ub-company-select-secondary"
+                    @onclick="GoBackToLogin">
+                กลับหน้าเข้าสู่ระบบ
+            </button>
+        }
+        else
+        {
+            <form method="post"
+                  action="/account/select-company"
+                  class="ub-company-select-form">
+
+                <AntiforgeryToken />
+
+                <div class="ub-company-select-list">
+                    @foreach (var company in _companies)
+                    {
+                        <label class="ub-company-option">
+                            <input type="radio"
+                                   name="companyId"
+                                   value="@company.CompanyId"
+                                   checked="@(_selectedCompanyId == company.CompanyId)"
+                                   @onchange="() => SelectCompanyId(company.CompanyId)" />
+
+                            <span class="ub-company-option-radio"></span>
+
+                            <span class="ub-company-option-content">
+                                <strong>@company.CompanyName</strong>
+
+                                @if (!string.IsNullOrWhiteSpace(company.Branch))
+                                {
+                                    <small>สาขา @company.Branch</small>
+                                }
+                            </span>
+                        </label>
+                    }
+                </div>
+
+                <input type="hidden"
+                       name="rememberMe"
+                       value="false" />
+
+                <div class="ub-company-select-actions">
+                    <button type="button"
+                            class="ub-company-select-secondary"
+                            @onclick="GoBackToLogin">
+                        ยกเลิก
+                    </button>
+
+                    <button type="submit"
+                            class="ub-company-select-primary"
+                            disabled="@(_selectedCompanyId is null)">
+                        เข้าใช้งาน
+                    </button>
+                </div>
+            </form>
+        }
+
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<CompanySelectionItem> _companies =
+        Array.Empty<CompanySelectionItem>();
+
+    private long? _selectedCompanyId;
+    private bool _loading = true;
+
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _companies =
+                await CompanySelectionService
+                    .GetSelectableCompaniesAsync();
+
+            if (_companies.Count == 1)
+            {
+                _selectedCompanyId =
+                    _companies[0].CompanyId;
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void SelectCompanyId(long companyId)
+    {
+        _selectedCompanyId = companyId;
+    }
+
+    private void GoBackToLogin()
+    {
+        Navigation.NavigateTo("/login");
+    }
+}

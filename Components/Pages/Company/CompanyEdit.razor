@@ -711,7 +711,7 @@
                     _companyId)).ToList();
             }
         }
-        catch (Exception ex)
+        catch (UnauthorizedAccessException ex)
         {
             _error = ex.Message;
         }
@@ -863,7 +863,7 @@
 
             Navigation.NavigateTo("/company");
         }
-        catch (Exception ex)
+        catch (UnauthorizedAccessException ex)
         {
             _error = ex.Message;
         }

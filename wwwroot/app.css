@@ -819,3 +819,27 @@ button {
         display: none;
     }
 }
+
+
+.ub-user-company {
+    display: block;
+    max-width: 210px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ub-company-switch-button {
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid #c8d5e2;
+    border-radius: 7px;
+    background: #fff;
+    color: #31506d;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.ub-company-switch-button:hover {
+    background: #f4f8fc;
+}

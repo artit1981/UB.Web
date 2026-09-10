@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -158,6 +159,10 @@ builder.Services.AddScoped<
     CompanyService>();
 
 builder.Services.AddScoped<
+    ICompanySelectionService,
+    CompanySelectionService>();
+
+builder.Services.AddScoped<
     INoteService,
     NoteService>();
 
@@ -198,7 +203,8 @@ app.MapPost(
         HttpContext httpContext,
         [FromForm] AccountLoginRequest request,
         IAuthenticationService authenticationService,
-        AuthenticationCookieService cookieService) =>
+        AuthenticationCookieService cookieService,
+        ICompanySelectionService companySelectionService) =>
     {
         var user =
             await authenticationService.ValidateLoginAsync(
@@ -215,6 +221,66 @@ app.MapPost(
             httpContext,
             user,
             request.RememberMe);
+
+        var companies = await companySelectionService
+            .GetSelectableCompaniesAsync();
+
+        if (companies.Count == 1)
+        {
+            await cookieService.SignInAsync(
+                httpContext,
+                user,
+                request.RememberMe,
+                companies[0]);
+
+            return Results.Redirect("/main");
+        }
+
+        if (companies.Count > 1)
+        {
+            return Results.Redirect("/select-company");
+        }
+
+        return Results.Redirect(
+            "/select-company?error=no-company");
+    });
+
+app.MapPost(
+    "/account/select-company",
+    async (
+        HttpContext httpContext,
+        [FromForm] long companyId,
+        [FromForm] bool rememberMe,
+        ICompanySelectionService companySelectionService,
+        AuthenticationCookieService cookieService) =>
+    {
+        if (!(httpContext.User.Identity?.IsAuthenticated ?? false))
+        {
+            return Results.Redirect("/login");
+        }
+
+        var company =
+            await companySelectionService.GetByIdAsync(companyId);
+
+        if (company is null)
+        {
+            return Results.Redirect(
+                "/select-company?error=invalid-company");
+        }
+
+        var user = BuildLoginUserFromClaims(
+            httpContext.User);
+
+        if (user is null)
+        {
+            return Results.Redirect("/login");
+        }
+
+        await cookieService.SignInAsync(
+            httpContext,
+            user,
+            rememberMe,
+            company);
 
         return Results.Redirect("/main");
     });
@@ -266,5 +332,101 @@ app.MapGet("/api/files/{fileId:long}", async (
         contentType,
         downloadName);
 });
+
+
+static LoginUser? BuildLoginUserFromClaims(
+    ClaimsPrincipal principal)
+{
+    if (principal.Identity?.IsAuthenticated != true)
+        return null;
+
+    var userId = GetLongClaim(
+        principal, "UserId", ClaimTypes.NameIdentifier);
+
+    var username = GetClaim(
+        principal, "Username", ClaimTypes.Name);
+
+    var employeeId = GetLongClaim(
+        principal, "EmployeeId");
+
+    var employeeName = GetClaim(
+        principal, "EmployeeName");
+
+    var privilegeId = GetLongClaim(
+        principal, "PrivilegeId");
+
+    var privilegeCode = GetClaim(
+        principal, "PrivilegeCode");
+
+    var viewLevel = GetIntClaim(
+        principal, "ViewLevel", 3);
+
+    var territoryId = GetNullableLongClaim(
+        principal, "TerritoryId");
+
+    if (userId <= 0 || privilegeId <= 0)
+        return null;
+
+    return new LoginUser
+    {
+        UserId = userId,
+        Username = username,
+        EmployeeId = employeeId,
+        EmployeeName = employeeName,
+        PrivilegeId = privilegeId,
+        PrivilegeCode = privilegeCode,
+        TerritoryId = territoryId,
+        ViewLevel = viewLevel,
+        IsAuthenticated = true
+    };
+}
+
+static string GetClaim(
+    ClaimsPrincipal principal,
+    string primary,
+    string? secondary = null)
+{
+    return principal.FindFirst(primary)?.Value
+        ?? (secondary is null
+            ? string.Empty
+            : principal.FindFirst(secondary)?.Value)
+        ?? string.Empty;
+}
+
+static long GetLongClaim(
+    ClaimsPrincipal principal,
+    string primary,
+    string? secondary = null)
+{
+    return long.TryParse(
+        GetClaim(principal, primary, secondary),
+        out var value)
+        ? value
+        : 0;
+}
+
+static long? GetNullableLongClaim(
+    ClaimsPrincipal principal,
+    string primary)
+{
+    return long.TryParse(
+        GetClaim(principal, primary),
+        out var value)
+        ? value
+        : null;
+}
+
+static int GetIntClaim(
+    ClaimsPrincipal principal,
+    string primary,
+    int defaultValue)
+{
+    return int.TryParse(
+        GetClaim(principal, primary),
+        out var value)
+        ? value
+        : defaultValue;
+}
+
 
 app.Run();

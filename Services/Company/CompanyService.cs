@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
 using UB.Web.Data.Entities;
+using UB.Web.Services.Common;
 
 using CompanyEntity = UB.Web.Data.Entities.Company;
 using FileAttachmentEntity = UB.Web.Data.Entities.FileAttachment;
@@ -13,13 +14,16 @@ public sealed class CompanyService : ICompanyService
 {
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
     private readonly AuthenticationStateProvider _authenticationStateProvider;
+    private readonly ICurrentMenuPermissionService _menuPermissionService;
 
     public CompanyService(
         IDbContextFactory<UBDbContext> dbFactory,
-        AuthenticationStateProvider authenticationStateProvider)
+        AuthenticationStateProvider authenticationStateProvider,
+        ICurrentMenuPermissionService menuPermissionService)
     {
         _dbFactory = dbFactory;
         _authenticationStateProvider = authenticationStateProvider;
+        _menuPermissionService = menuPermissionService;
     }
 
     public async Task<IReadOnlyList<CompanyEntity>> GetListAsync(
@@ -135,6 +139,21 @@ public sealed class CompanyService : ICompanyService
         CompanyEntity company,
         CancellationToken cancellationToken = default)
     {
+        var permission =
+            await _menuPermissionService.GetAsync("/company");
+
+        if (permission is null)
+            throw new UnauthorizedAccessException(
+                "คุณไม่มีสิทธิ์เข้าใช้งานหน้าบริษัท");
+
+        if (company.CompanyId == 0 && !permission.CanAdd)
+            throw new UnauthorizedAccessException(
+                "คุณไม่มีสิทธิ์เพิ่มบริษัท");
+
+        if (company.CompanyId != 0 && !permission.CanEdit)
+            throw new UnauthorizedAccessException(
+                "คุณไม่มีสิทธิ์แก้ไขบริษัท");
+
         var currentUserId = await GetCurrentUserIdAsync();
 
         await using var db =
@@ -396,6 +415,13 @@ public sealed class CompanyService : ICompanyService
         long? modifiedBy,
         CancellationToken cancellationToken = default)
     {
+        var permission =
+            await _menuPermissionService.GetAsync("/company");
+
+        if (permission is null || !permission.CanDelete)
+            throw new UnauthorizedAccessException(
+                "คุณไม่มีสิทธิ์ลบบริษัท");
+
         var currentUserId = await GetCurrentUserIdAsync();
 
         await using var db =
