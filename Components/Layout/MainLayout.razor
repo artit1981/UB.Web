@@ -110,11 +110,13 @@
                     <span class="ub-nav-label">หน้าหลัก</span>
                 </button>
 
-                @if (_menus.Count == 0)
+                @if (_menusLoading)
                 {
-                    <div class="ub-nav-empty">
-                        ไม่มีเมนูที่สามารถใช้งานได้
-                    </div>
+                    <div class="ub-nav-empty">กำลังโหลดเมนู...</div>
+                }
+                else if (_menus.Count == 0)
+                {
+                    <div class="ub-nav-empty">ไม่มีเมนูที่สามารถใช้งานได้</div>
                 }
                 else
                 {
@@ -194,6 +196,7 @@
     private LoginUser? _currentUser;
     private IReadOnlyList<MenuItemModel> _menus = Array.Empty<MenuItemModel>();
     private string? _menuMessage;
+    private bool _menusLoading;
     private bool _sidebarCollapsed;
     private bool _sidebarOpen;
 
@@ -220,7 +223,7 @@
                 return "หน้าหลัก";
 
             var menu = _menus.FirstOrDefault(x =>
-                MenuRouteRegistry.TryGetRoute(x.MenuName, out var route) &&
+                MenuRouteRegistry.TryGetRoute(x, out var route) &&
                 route.Equals(path, StringComparison.OrdinalIgnoreCase));
 
             return menu?.MenuDisplay ?? "Workspace";
@@ -298,7 +301,15 @@
 
         if (privilegeId > 0)
         {
-            _menus = await MenuService.GetUserMenusAsync(privilegeId);
+            _menusLoading = true;
+            try
+            {
+                _menus = await MenuService.GetUserMenusAsync(privilegeId);
+            }
+            finally
+            {
+                _menusLoading = false;
+            }
         }
     }
 
@@ -311,7 +322,7 @@
 
         _menuMessage = null;
 
-        if (MenuRouteRegistry.TryGetRoute(menu.MenuName, out var route))
+        if (MenuRouteRegistry.TryGetRoute(menu, out var route))
         {
             _sidebarOpen = false;
             Navigation.NavigateTo(route);
@@ -339,7 +350,7 @@
 
     private bool IsActiveMenu(MenuItemModel menu)
     {
-        if (!MenuRouteRegistry.TryGetRoute(menu.MenuName, out var route))
+        if (!MenuRouteRegistry.TryGetRoute(menu, out var route))
         {
             return false;
         }

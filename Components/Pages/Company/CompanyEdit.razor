@@ -13,6 +13,7 @@
 @inject ICompanyService CompanyService
 @inject UB.Web.Services.Note.INoteService NoteService
 @inject NavigationManager Navigation
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
 
 <PageTitle>@(_companyId == 0 ? "เพิ่มบริษัท" : "แก้ไขบริษัท")</PageTitle>
 
@@ -30,11 +31,14 @@
         </div>
 
         <div class="company-toolbar-actions">
-            <button class="ub-btn ub-btn-primary"
-                    type="button"
-                    @onclick="SaveAsync">
-                บันทึก
-            </button>
+            @if (_canSave)
+            {
+                <button class="ub-btn ub-btn-primary"
+                        type="button"
+                        @onclick="SaveAsync">
+                    บันทึก
+                </button>
+            }
 
             <button class="ub-btn"
                     type="button"
@@ -60,6 +64,20 @@
         }
     </div>
 
+    @if (!_canSave && _error is not null)
+    {
+        <div class="company-card company-access-denied">
+            <h2>ไม่สามารถแก้ไขข้อมูล</h2>
+            <div>@_error</div>
+            <div class="company-toolbar-actions">
+                <button class="ub-btn" type="button" @onclick="Cancel">
+                    กลับรายการบริษัท
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
     <div class="company-form">
         @if (_activeTab == "ข้อมูลทั่วไป")
         {
@@ -594,6 +612,7 @@
             </section>
         }
     </div>
+    }
 </div>
 
 @code {
@@ -606,6 +625,11 @@
     private List<NoteEntity> _notes = [];
     private string _activeTab = "ข้อมูลทั่วไป";
     private string? _error;
+
+    private bool _canOpen;
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canSave;
 
     private static readonly string[] Tabs =
     [
@@ -635,6 +659,28 @@
 
         try
         {
+            var menu =
+                await MenuPermissionService.GetAsync("/company");
+
+            // The menu being returned means it is Visible and assigned
+            // to the current privilege. IsEnable is not used as the
+            // module-level page-access gate.
+            _canOpen = menu is not null;
+            _canAdd = menu?.CanAdd == true;
+            _canEdit = menu?.CanEdit == true;
+            _canSave = _companyId == 0 ? _canAdd : _canEdit;
+
+            if (!_canOpen || !_canSave)
+            {
+                _error = _canOpen
+                    ? (_companyId == 0
+                        ? "คุณไม่มีสิทธิ์เพิ่มบริษัท"
+                        : "คุณไม่มีสิทธิ์แก้ไขบริษัท")
+                    : "คุณไม่มีสิทธิ์เข้าใช้งานหน้าบริษัท";
+
+                return;
+            }
+
             _provinces =
                 (await CompanyService.GetProvincesAsync()).ToList();
 
@@ -794,6 +840,9 @@
 
     private async Task SaveAsync()
     {
+        if (!_canSave)
+            return;
+
         _error = null;
 
         if (string.IsNullOrWhiteSpace(_company.CompanyName))

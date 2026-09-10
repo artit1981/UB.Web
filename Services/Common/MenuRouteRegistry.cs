@@ -1,3 +1,5 @@
+using UB.Web.Models.Common;
+
 namespace UB.Web.Services.Common;
 
 public static class MenuRouteRegistry
@@ -5,22 +7,16 @@ public static class MenuRouteRegistry
     private static readonly IReadOnlyDictionary<string, string> Routes =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            // ========================================
-            // Main / Dashboard
-            // ========================================
+            // Main
             ["Dashboard"] = "/main",
             ["Main"] = "/main",
 
-            // ========================================
-            // Master
-            // ========================================
+            // Company
             ["Company"] = "/company",
+            ["CompanyControl"] = "/company",
+            ["CompanyList"] = "/company",
+            ["frmCompany"] = "/company",
             ["บริษัท"] = "/company",
-
-            // ========================================
-            // เพิ่ม Route ของ Master/Transaction
-            // เมื่อสร้างหน้าจอจริง
-            // ========================================
         };
 
     public static bool TryGetRoute(
@@ -30,10 +26,37 @@ public static class MenuRouteRegistry
         route = string.Empty;
 
         if (string.IsNullOrWhiteSpace(menuName))
-        {
             return false;
+
+        var key = menuName.Trim();
+
+        if (Routes.TryGetValue(key, out route!))
+            return true;
+
+        // Database menu names in the legacy application are not required
+        // to be identical to the display caption. Keep the registry as the
+        // primary mapping, but support stable aliases used by the old app.
+        if (key.Contains("company", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("บริษัท", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/company";
+            return true;
         }
 
-        return Routes.TryGetValue(menuName.Trim(), out route!);
+        return false;
+    }
+
+    public static bool TryGetRoute(
+        MenuItemModel menu,
+        out string route)
+    {
+        route = string.Empty;
+
+        // Prefer MenuName, then the display caption, then the physical
+        // TableName. This makes the UI resilient to legacy Menu data while
+        // keeping the route mapping out of the database.
+        return TryGetRoute(menu.MenuName, out route) ||
+               TryGetRoute(menu.MenuDisplay, out route) ||
+               TryGetRoute(menu.TableName, out route);
     }
 }

@@ -4,6 +4,7 @@
 @using CompanyEntity = UB.Web.Data.Entities.Company
 
 @inject UB.Web.Services.Company.ICompanyService CompanyService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
 @inject NavigationManager Navigation
 
 <PageTitle>บริษัท</PageTitle>
@@ -19,9 +20,12 @@
             <button class="ub-btn" type="button" @onclick="LoadAsync" disabled="@_loading">
                 รีเฟรช
             </button>
-            <button class="ub-btn ub-btn-primary" type="button" @onclick="AddCompany">
-                + เพิ่มบริษัท
-            </button>
+            @if (_canAdd)
+            {
+                <button class="ub-btn ub-btn-primary" type="button" @onclick="AddCompany">
+                    + เพิ่มบริษัท
+                </button>
+            }
         </div>
     </div>
 
@@ -105,14 +109,20 @@
                                 <td class="col-date">@FormatDate(item.ModifiedTime)</td>
                                 <td class="col-action">
                                     <div class="row-actions">
-                                        <button class="row-btn" type="button"
-                                                @onclick="() => EditCompany(item.CompanyId)">
-                                            แก้ไข
-                                        </button>
-                                        <button class="row-btn danger" type="button"
-                                                @onclick="() => AskDelete(item)">
-                                            ลบ
-                                        </button>
+                                        @if (_canEdit)
+                                        {
+                                            <button class="row-btn" type="button"
+                                                    @onclick="() => EditCompany(item.CompanyId)">
+                                                แก้ไข
+                                            </button>
+                                        }
+                                        @if (_canDelete)
+                                        {
+                                            <button class="row-btn danger" type="button"
+                                                    @onclick="() => AskDelete(item)">
+                                                ลบ
+                                            </button>
+                                        }
                                     </div>
                                 </td>
                             </tr>
@@ -157,8 +167,32 @@
     private string? _error;
     private CompanyEntity? _deleteTarget;
 
+    private bool _canOpen;
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
     protected override async Task OnInitializedAsync()
     {
+        var menu =
+            await MenuPermissionService.GetAsync("/company");
+
+        // MenuService already returns only menus that are Visible and
+        // permitted for the current PrivilegeID. Do not use IsEnable as
+        // page-access permission: in the legacy schema IsEnable is a
+        // menu capability/state flag and can be false while the module
+        // itself is still visible.
+        _canOpen = menu is not null;
+        _canAdd = menu?.CanAdd == true;
+        _canEdit = menu?.CanEdit == true;
+        _canDelete = menu?.CanDelete == true;
+
+        if (!_canOpen)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าบริษัท";
+            return;
+        }
+
         await LoadAsync();
     }
 
@@ -195,13 +229,26 @@
     }
 
     private void AddCompany()
-        => Navigation.NavigateTo("/company/edit");
+    {
+        if (!_canAdd)
+            return;
+
+        Navigation.NavigateTo("/company/edit");
+    }
 
     private void EditCompany(long companyId)
-        => Navigation.NavigateTo($"/company/edit/{companyId}");
+    {
+        if (!_canEdit)
+            return;
+
+        Navigation.NavigateTo($"/company/edit/{companyId}");
+    }
 
     private void AskDelete(CompanyEntity item)
     {
+        if (!_canDelete)
+            return;
+
         _error = null;
         _deleteTarget = item;
     }
@@ -216,7 +263,7 @@
 
     private async Task DeleteAsync()
     {
-        if (_deleteTarget is null)
+        if (!_canDelete || _deleteTarget is null)
             return;
 
         _deleting = true;

@@ -1,4 +1,4 @@
-﻿namespace UB.Web.Data.Entities;
+namespace UB.Web.Data.Entities;
 
 public sealed class AdminUser
 {
@@ -27,6 +27,4 @@ public sealed class AdminUser
     public int? IsDelete { get; set; }
 
     public Employee? Employee { get; set; }
-
-    public Privilege? Privilege { get; set; }
 }

@@ -150,6 +150,10 @@ builder.Services.AddScoped<
     MenuService>();
 
 builder.Services.AddScoped<
+    ICurrentMenuPermissionService,
+    CurrentMenuPermissionService>();
+
+builder.Services.AddScoped<
     ICompanyService,
     CompanyService>();
 

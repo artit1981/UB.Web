@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using UB.Web.Data.Entities;
 
@@ -36,6 +36,12 @@ public sealed class AdminUserConfiguration : IEntityTypeConfiguration<AdminUser>
         builder.Property(x => x.CreateTime)
             .HasColumnName("CreateTime");
 
+        builder.Property(x => x.ModifiedBy)
+            .HasColumnName("ModifiedBy");
+
+        builder.Property(x => x.ModifiedTime)
+            .HasColumnName("ModifiedTime");
+
         builder.Property(x => x.IsInActive)
             .HasColumnName("IsInActive");
 
@@ -46,12 +52,6 @@ public sealed class AdminUserConfiguration : IEntityTypeConfiguration<AdminUser>
             .WithMany(x => x.Users)
             .HasForeignKey(x => x.EmpId)
             .HasPrincipalKey(x => x.EmpId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(x => x.Privilege)
-            .WithMany()
-            .HasForeignKey(x => x.PrivilegeId)
-            .HasPrincipalKey(x => x.PrivilegeId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
