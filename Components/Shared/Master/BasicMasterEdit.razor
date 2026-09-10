@@ -1,0 +1,87 @@
+@using UB.Web.Models.Master
+
+<div class="ub-master-page">
+    <div class="ub-master-toolbar">
+        <div>
+            <h1>@(IsNew ? "เพิ่ม" : "แก้ไข")@Definition.Title</h1>
+            <div class="ub-master-subtitle">@Definition.Subtitle</div>
+        </div>
+        <div class="ub-master-toolbar-actions">
+            <button class="ub-btn ub-btn-primary" type="button" @onclick="OnSave" disabled="@Saving">บันทึก</button>
+            <button class="ub-btn" type="button" @onclick="OnCancel" disabled="@Saving">ยกเลิก</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Error))
+    {
+        <div class="ub-master-error">@Error</div>
+    }
+
+    <div class="ub-master-card">
+        <div class="ub-master-section-title">ข้อมูล@(Definition.Title)</div>
+        <div class="ub-master-form-grid">
+            <div class="ub-master-field">
+                <label>@Definition.CodeThaiLabel <span class="required">*</span></label>
+                <input class="ub-input" value="@Item.CodeThai" @oninput="OnCodeThaiInput" maxlength="100" disabled="@Saving" />
+            </div>
+
+            <div class="ub-master-field">
+                <label>@Definition.CodeEngLabel</label>
+                <input class="ub-input" value="@Item.CodeEng" @oninput="OnCodeEngInput" maxlength="100" disabled="@Saving" />
+            </div>
+
+            <div class="ub-master-field ub-master-field-wide">
+                <label>@Definition.RemarkLabel</label>
+                <textarea class="ub-input ub-textarea" @oninput="OnRemarkInput" maxlength="500" disabled="@Saving">@Item.Remark</textarea>
+            </div>
+
+            <div class="ub-master-field">
+                <label>สถานะ</label>
+                <label class="ub-master-check">
+                    <input type="checkbox" checked="@(!Item.IsInactive)" @onchange="OnActiveChanged" disabled="@(Saving || IsNew)" />
+                    <span>ใช้งาน</span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    @if (!IsNew && (Item.CreateTime.HasValue || Item.ModifiedTime.HasValue))
+    {
+        <div class="ub-master-card ub-master-audit-card">
+            <div class="ub-master-section-title">ข้อมูลการบันทึก</div>
+            <div class="ub-master-audit-grid">
+                <div><span>สร้างโดย</span><strong>@(string.IsNullOrWhiteSpace(Item.CreateByUserName) ? "-" : Item.CreateByUserName)</strong></div>
+                <div><span>วันที่สร้าง</span><strong>@(Item.CreateTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")</strong></div>
+                <div><span>แก้ไขโดย</span><strong>@(string.IsNullOrWhiteSpace(Item.ModifiedByUserName) ? "-" : Item.ModifiedByUserName)</strong></div>
+                <div><span>วันที่แก้ไข</span><strong>@(Item.ModifiedTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")</strong></div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BasicMasterDefinition Definition { get; set; } = new();
+    [Parameter] public BasicMasterItem Item { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; }
+    [Parameter] public bool Saving { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback<string> CodeThaiChanged { get; set; }
+    [Parameter] public EventCallback<string> CodeEngChanged { get; set; }
+    [Parameter] public EventCallback<string> RemarkChanged { get; set; }
+    [Parameter] public EventCallback<bool> IsInactiveChanged { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Task OnCodeThaiInput(ChangeEventArgs e) => CodeThaiChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty);
+    private Task OnCodeEngInput(ChangeEventArgs e) => CodeEngChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty);
+    private Task OnRemarkInput(ChangeEventArgs e) => RemarkChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty);
+
+    private Task OnActiveChanged(ChangeEventArgs e)
+    {
+        var active = e.Value is bool b && b;
+        if (e.Value is string text)
+            active = bool.TryParse(text, out var parsed) && parsed;
+
+        return IsInactiveChanged.InvokeAsync(!active);
+    }
+}

@@ -1,0 +1,293 @@
+@page "/master/emp-group"
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using UB.Web.Models.Common
+@using UB.Web.Models.Master
+@using UB.Web.Services.Master
+
+@inject IBasicMasterService MasterService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>กลุ่มพนักงาน</PageTitle>
+
+@if (_editMode)
+{
+    <BasicMasterEdit Definition="@Definition"
+                     Item="@_editingItem"
+                     IsNew="@_isNew"
+                     Saving="@_saving"
+                     Error="@_error"
+                     CodeThaiChanged="value => _editingItem.CodeThai = value"
+                     CodeEngChanged="value => _editingItem.CodeEng = value"
+                     RemarkChanged="value => _editingItem.Remark = value"
+                     IsInactiveChanged="value => _editingItem.IsInactive = value"
+                     OnSave="SaveAsync"
+                     OnCancel="CancelEdit" />
+}
+else
+{
+    <BasicMasterList Definition="@Definition"
+                     Items="_filteredItems"
+                     SearchText="@_searchText"
+                     Loading="@_loading"
+                     Error="@_error"
+                     CanAdd="@_canAdd"
+                     CanEdit="@_canEdit"
+                     CanDelete="@_canDelete"
+                     SearchTextChanged="value => _searchText = value"
+                     OnSearch="ApplySearch"
+                     OnClear="ClearSearch"
+                     OnRefresh="LoadAsync"
+                     OnAdd="BeginAdd"
+                     OnEdit="BeginEdit"
+                     OnDelete="BeginDelete" />
+}
+
+@if (_deleteId > 0)
+{
+    <div class="ub-master-modal-backdrop">
+        <div class="ub-master-modal" role="dialog" aria-modal="true">
+            <h3>ยืนยันการลบ</h3>
+            <p>ต้องการลบข้อมูล <strong>@_deleteName</strong> ใช่หรือไม่?</p>
+            <div class="ub-master-modal-actions">
+                <button class="ub-btn ub-btn-danger" type="button" @onclick="DeleteAsync" disabled="@_deleting">ลบข้อมูล</button>
+                <button class="ub-btn" type="button" @onclick="CancelDelete" disabled="@_deleting">ยกเลิก</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly BasicMasterDefinition Definition =
+        BasicMasterCatalog.TryGet("EmpGroup", out var definition)
+            ? definition
+            : throw new InvalidOperationException("EmpGroup master definition is not configured.");
+
+    private List<BasicMasterItem> _items = new();
+    private List<BasicMasterItem> _filteredItems = new();
+    private BasicMasterItem _editingItem = new();
+
+    private string _searchText = string.Empty;
+    private string? _error;
+    private bool _loading;
+    private bool _saving;
+    private bool _deleting;
+    private bool _editMode;
+    private bool _isNew;
+    private long _deleteId;
+    private string _deleteName = string.Empty;
+    private long _userId;
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var principal = authState.User;
+        _userId = long.TryParse(
+            principal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? principal.FindFirst("UserId")?.Value,
+            out var userId)
+            ? userId
+            : 0;
+
+        var menu = await MenuPermissionService.GetAsync("/master/emp-group");
+        _canAdd = menu?.CanAdd == true;
+        _canEdit = menu?.CanEdit == true;
+        _canDelete = menu?.CanDelete == true;
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = (await MasterService.GetListAsync("EmpGroup", cancellationToken: default)).ToList();
+            ApplySearch();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items.Clear();
+            _filteredItems.Clear();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ApplySearch()
+    {
+        var keyword = _searchText.Trim();
+        _filteredItems = string.IsNullOrWhiteSpace(keyword)
+            ? _items.ToList()
+            : _items.Where(x =>
+                    x.CodeThai.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+                    x.CodeEng.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+                    x.Remark.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+    }
+
+    private void ClearSearch()
+    {
+        _searchText = string.Empty;
+        ApplySearch();
+    }
+
+    private void BeginAdd()
+    {
+        if (!_canAdd)
+            return;
+
+        _editingItem = new BasicMasterItem();
+        _isNew = true;
+        _editMode = true;
+        _error = null;
+    }
+
+    private async Task BeginEdit(long id)
+    {
+        if (!_canEdit)
+            return;
+
+        _error = null;
+        try
+        {
+            var item = await MasterService.GetByIdAsync("EmpGroup", id);
+            if (item is null)
+            {
+                _error = "ไม่พบข้อมูลที่ต้องการแก้ไข";
+                return;
+            }
+
+            _editingItem = item;
+            _isNew = false;
+            _editMode = true;
+        }
+        catch (Exception ex)
+        {
+            // Prevent an unhandled exception from terminating the Blazor circuit.
+            _error = $"ไม่สามารถเปิดข้อมูลเพื่อแก้ไขได้: {ex.Message}";
+        }
+    }
+
+    private void CancelEdit()
+    {
+        _editMode = false;
+        _isNew = false;
+        _error = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+            return;
+
+        _error = null;
+        var codeThai = _editingItem.CodeThai.Trim();
+        if (string.IsNullOrWhiteSpace(codeThai))
+        {
+            _error = "กรุณาระบุรหัส";
+            return;
+        }
+
+        if (_userId <= 0)
+        {
+            _error = "ไม่พบข้อมูลผู้ใช้งานปัจจุบัน";
+            return;
+        }
+
+        if (await MasterService.ExistsCodeThaiAsync("EmpGroup", codeThai, _isNew ? 0 : _editingItem.Id))
+        {
+            _error = "รหัสนี้มีอยู่แล้วในระบบ";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            _editingItem.CodeThai = codeThai;
+            _editingItem.CodeEng = _editingItem.CodeEng.Trim();
+            _editingItem.Remark = _editingItem.Remark.Trim();
+            await MasterService.SaveAsync("EmpGroup", _editingItem, _isNew, _userId);
+            _editMode = false;
+            _isNew = false;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void BeginDelete(long id)
+    {
+        if (!_canDelete)
+            return;
+
+        var item = _items.FirstOrDefault(x => x.Id == id);
+        if (item is null)
+            return;
+
+        _deleteId = id;
+        _deleteName = string.IsNullOrWhiteSpace(item.CodeThai) ? id.ToString() : item.CodeThai;
+        _error = null;
+    }
+
+    private void CancelDelete()
+    {
+        _deleteId = 0;
+        _deleteName = string.Empty;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleting || _deleteId <= 0 || !_canDelete)
+            return;
+
+        if (_userId <= 0)
+        {
+            _error = "ไม่พบข้อมูลผู้ใช้งานปัจจุบัน";
+            CancelDelete();
+            return;
+        }
+
+        _deleting = true;
+        try
+        {
+            await MasterService.DeleteAsync("EmpGroup", _deleteId, _userId);
+            CancelDelete();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            CancelDelete();
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+}
+
+<style>
+    .ub-master-modal-backdrop{position:fixed;inset:0;background:rgba(20,42,65,.32);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
+    .ub-master-modal{width:min(460px,100%);background:#fff;border:1px solid #bfd0e2;border-radius:7px;box-shadow:0 12px 36px rgba(24,55,86,.18);padding:22px;color:#173b63}
+    .ub-master-modal h3{margin:0 0 10px;font-size:20px}
+    .ub-master-modal p{margin:0 0 20px;color:#5f7388}
+    .ub-master-modal-actions{display:flex;justify-content:flex-end;gap:8px}
+    .ub-btn-danger{border-color:#c94444;color:#b42323}
+</style>

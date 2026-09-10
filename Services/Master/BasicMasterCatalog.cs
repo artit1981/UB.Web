@@ -1,0 +1,54 @@
+using UB.Web.Models.Master;
+
+namespace UB.Web.Services.Master;
+
+public static class BasicMasterCatalog
+{
+    private static readonly IReadOnlyDictionary<string, BasicMasterDefinition> Definitions =
+        new Dictionary<string, BasicMasterDefinition>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["EmpGroup"] = new()
+            {
+                Key = "EmpGroup",
+                TableName = "EmpGroup",
+                Title = "กลุ่มพนักงาน",
+                Subtitle = "จัดการข้อมูลกลุ่มพนักงาน",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["Position"] = new()
+            {
+                Key = "Position",
+                TableName = "Position",
+                Title = "ตำแหน่ง",
+                Subtitle = "จัดการข้อมูลตำแหน่ง",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["Territory"] = new()
+            {
+                Key = "Territory",
+                TableName = "Territory",
+                Title = "เขตการขาย",
+                Subtitle = "จัดการข้อมูลเขตการขาย",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["Department"] = new()
+            {
+                Key = "Department",
+                TableName = "Department",
+                Title = "แผนก",
+                Subtitle = "จัดการข้อมูลแผนก",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["Prefix"] = new()
+            {
+                Key = "Prefix",
+                TableName = "Prefix",
+                Title = "คำนำหน้า",
+                Subtitle = "จัดการข้อมูลคำนำหน้า",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            }
+        };
+
+    public static bool TryGet(string key, out BasicMasterDefinition definition) =>
+        Definitions.TryGetValue(key.Trim(), out definition!);
+}

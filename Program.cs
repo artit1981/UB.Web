@@ -12,6 +12,7 @@ using UB.Web.Services.Company;
 using UB.Web.Services.Employee;
 using UB.Web.Services.FileAttachment;
 using UB.Web.Services.Note;
+using UB.Web.Services.Master;
 using UB.Web.Services.Permission;
 using UB.Web.State;
 
@@ -176,6 +177,8 @@ builder.Services.AddScoped<
     NoteService>();
 
 builder.Services.AddScoped<IFileAttachmentService, FileAttachmentService>();
+
+builder.Services.AddScoped<IBasicMasterService, BasicMasterService>();
 
 // ============================================================
 // Build

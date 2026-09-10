@@ -1,0 +1,126 @@
+@using UB.Web.Models.Master
+
+<div class="ub-master-page">
+    <div class="ub-master-toolbar">
+        <div>
+            <h1>@(Definition.Title)</h1>
+            @if (!string.IsNullOrWhiteSpace(Definition.Subtitle))
+            {
+                <div class="ub-master-subtitle">@(Definition.Subtitle)</div>
+            }
+        </div>
+
+        <div class="ub-master-toolbar-actions">
+            <button class="ub-btn" type="button" @onclick="OnRefresh" disabled="@Loading">รีเฟรช</button>
+            @if (CanAdd)
+            {
+                <button class="ub-btn ub-btn-primary" type="button" @onclick="OnAdd">@($"+ เพิ่ม{Definition.Title}")</button>
+            }
+        </div>
+    </div>
+
+    <div class="ub-master-filter">
+        <div class="ub-master-filter-field">
+            <label>ค้นหา</label>
+            <input class="ub-input" value="@SearchText" @oninput="OnSearchInput" placeholder="@(Definition.SearchPlaceholder)" @onkeydown="OnSearchKeyDown" />
+        </div>
+        <div class="ub-master-filter-actions">
+            <button class="ub-btn ub-btn-primary" type="button" @onclick="OnSearch" disabled="@Loading">ค้นหา</button>
+            <button class="ub-btn" type="button" @onclick="OnClear" disabled="@Loading">ล้าง</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Error))
+    {
+        <div class="ub-master-error">@(Error)</div>
+    }
+
+    <div class="ub-master-summary">
+        <span>จำนวนข้อมูล: <strong>@Items.Count</strong> รายการ</span>
+        @if (Loading)
+        {
+            <span>กำลังโหลด...</span>
+        }
+    </div>
+
+    <div class="ub-master-card ub-master-list-card">
+        @if (Loading && Items.Count == 0)
+        {
+            <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+        }
+        else if (Items.Count == 0)
+        {
+            <div class="ub-master-empty">ไม่พบข้อมูล@(Definition.Title)</div>
+        }
+        else
+        {
+            <div class="ub-master-table-wrap">
+                <table class="ub-master-table">
+                    <thead>
+                        <tr>
+                            <th class="ub-master-col-id">ID</th>
+                            <th>@Definition.CodeThaiLabel</th>
+                            <th>@Definition.CodeEngLabel</th>
+                            <th>@Definition.RemarkLabel</th>
+                            <th class="ub-master-col-status">สถานะ</th>
+                            <th class="ub-master-col-date">แก้ไขล่าสุด</th>
+                            <th class="ub-master-col-action">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Items)
+                        {
+                            <tr>
+                                <td class="ub-master-col-id">@item.Id</td>
+                                <td>@item.CodeThai</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.CodeEng) ? "-" : item.CodeEng)</td>
+                                <td class="ub-master-name">@(string.IsNullOrWhiteSpace(item.Remark) ? "-" : item.Remark)</td>
+                                <td class="ub-master-col-status">
+                                    <span class="ub-status-badge @(item.IsInactive ? "inactive" : "active")">@(item.IsInactive ? "ไม่ใช้งาน" : "ใช้งาน")</span>
+                                </td>
+                                <td class="ub-master-col-date">@(item.ModifiedTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                <td class="ub-master-col-action">
+                                    <div class="ub-master-row-actions">
+                                        @if (CanEdit)
+                                        {
+                                            <button class="ub-row-btn" type="button" @onclick="() => OnEdit.InvokeAsync(item.Id)">แก้ไข</button>
+                                        }
+                                        @if (CanDelete)
+                                        {
+                                            <button class="ub-row-btn ub-row-btn-danger" type="button" @onclick="() => OnDelete.InvokeAsync(item.Id)">ลบ</button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BasicMasterDefinition Definition { get; set; } = new();
+    [Parameter] public IReadOnlyList<BasicMasterItem> Items { get; set; } = Array.Empty<BasicMasterItem>();
+    [Parameter] public string SearchText { get; set; } = string.Empty;
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool CanAdd { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool CanDelete { get; set; }
+    [Parameter] public EventCallback<string> SearchTextChanged { get; set; }
+    [Parameter] public EventCallback OnSearch { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public EventCallback OnAdd { get; set; }
+    [Parameter] public EventCallback<long> OnEdit { get; set; }
+    [Parameter] public EventCallback<long> OnDelete { get; set; }
+
+    private Task OnSearchInput(ChangeEventArgs e) => SearchTextChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty);
+
+    private async Task OnSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await OnSearch.InvokeAsync();
+    }
+}
