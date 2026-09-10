@@ -1,0 +1,22 @@
+using EmployeeEntity = UB.Web.Data.Entities.Employee;
+
+namespace UB.Web.Services.Employee;
+
+public interface IEmployeeService
+{
+    Task<IReadOnlyList<EmployeeEntity>> GetListAsync(
+        string? searchText = null,
+        CancellationToken cancellationToken = default);
+
+    Task<EmployeeEntity?> GetByIdAsync(
+        long employeeId,
+        CancellationToken cancellationToken = default);
+
+    Task<long> SaveAsync(
+        EmployeeEntity employee,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(
+        long employeeId,
+        CancellationToken cancellationToken = default);
+}

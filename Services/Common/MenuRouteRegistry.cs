@@ -13,6 +13,8 @@ public static class MenuRouteRegistry
 
             // Company
             ["Company"] = "/company",
+            ["Employee"] = "/employee",
+            ["พนักงาน"] = "/employee",
             ["CompanyControl"] = "/company",
             ["CompanyList"] = "/company",
             ["frmCompany"] = "/company",
@@ -40,6 +42,13 @@ public static class MenuRouteRegistry
             key.Contains("บริษัท", StringComparison.OrdinalIgnoreCase))
         {
             route = "/company";
+            return true;
+        }
+
+        if (key.Contains("employee", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("พนักงาน", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/employee";
             return true;
         }
 

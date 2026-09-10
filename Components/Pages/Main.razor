@@ -1,45 +1,153 @@
 @page "/main"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode InteractiveServer
 
-<PageTitle>UB - Main</PageTitle>
+@using UB.Web.Services.Company
+
+@inject ICurrentCompanyContext CurrentCompanyContext
+
+<PageTitle>UB - หน้าหลัก</PageTitle>
 
 <div class="ub-dashboard">
 
-    <div class="ub-dashboard-header">
-        <div>
-            <h1>Dashboard</h1>
-            <p>ภาพรวมระบบจัดการซื้อ-ขายสินค้า</p>
-        </div>
-    </div>
-
-    <div class="ub-dashboard-grid">
-        <div class="ub-dashboard-card">
-            <div class="ub-dashboard-card-title">ข้อมูลหลัก</div>
-            <div class="ub-dashboard-card-text">
-                จัดการข้อมูลบริษัท พนักงาน และข้อมูลพื้นฐานของระบบ
+    <section class="ub-welcome-panel">
+        <div class="ub-welcome-user">
+            <div class="ub-welcome-avatar">U</div>
+            <div>
+                <h1>สวัสดี</h1>
+                <p>ยินดีต้อนรับเข้าสู่ Unique Business Center (UB)</p>
+                <em>“บริหารงานอย่างมีประสิทธิภาพ เพื่อการเติบโตของธุรกิจ”</em>
             </div>
         </div>
 
-        <div class="ub-dashboard-card">
-            <div class="ub-dashboard-card-title">งานขาย</div>
-            <div class="ub-dashboard-card-text">
-                จัดการลูกค้า ใบเสนอราคา ใบสั่งขาย และเอกสารที่เกี่ยวข้อง
+        <div class="ub-welcome-company">
+            <div><span>▣</span><strong>บริษัท</strong><span>:</span>
+                @CurrentCompanyContext.Company?.CompanyName</div>
+            <div><span>♙</span><strong>พนักงาน</strong><span>:</span> ผู้ใช้งานระบบ</div>
+            <div><span>◆</span><strong>ตำแหน่ง</strong><span>:</span> ผู้ดูแลระบบ</div>
+            <div><span>●</span><strong>เขตการขาย</strong><span>:</span> กรุงเทพฯ และปริมณฑล</div>
+        </div>
+
+        <div class="ub-welcome-date">
+            <div class="ub-date-icon">□</div>
+            <strong>@DateTime.Now.ToString("ddddที่ d MMMM yyyy", new System.Globalization.CultureInfo("th-TH"))</strong>
+            <small>เวลา @DateTime.Now.ToString("HH:mm") น.</small>
+        </div>
+    </section>
+
+    <section class="ub-metric-grid">
+        <div class="ub-metric-card sales">
+            <div class="ub-metric-icon">▥</div>
+            <div>
+                <div class="ub-metric-title">ยอดขายวันนี้ <span>↑ +12%</span></div>
+                <strong>125,430.00</strong>
+                <small>บาท</small>
+                <p>จาก 8 ใบสั่งขาย</p>
             </div>
         </div>
 
-        <div class="ub-dashboard-card">
-            <div class="ub-dashboard-card-title">งานจัดซื้อ</div>
-            <div class="ub-dashboard-card-text">
-                จัดการผู้ขาย ใบสั่งซื้อ และกระบวนการจัดซื้อ
+        <div class="ub-metric-card quote">
+            <div class="ub-metric-icon">▤</div>
+            <div>
+                <div class="ub-metric-title">ใบเสนอราคาที่รอดำเนินการ</div>
+                <strong>12</strong>
+                <small>รายการ</small>
+                <p>มูลค่า 485,200.00 บาท</p>
             </div>
         </div>
 
-        <div class="ub-dashboard-card">
-            <div class="ub-dashboard-card-title">คลังสินค้า</div>
-            <div class="ub-dashboard-card-text">
-                ติดตามสินค้า สต็อก และรายการเคลื่อนไหว
+        <div class="ub-metric-card overdue">
+            <div class="ub-metric-icon">●</div>
+            <div>
+                <div class="ub-metric-title">ลูกหนี้ Overdue</div>
+                <strong>8</strong>
+                <small>รายการ</small>
+                <p>มูลค่า 320,750.00 บาท</p>
             </div>
         </div>
-    </div>
+
+        <div class="ub-metric-card shipping">
+            <div class="ub-metric-icon">▰</div>
+            <div>
+                <div class="ub-metric-title">งานส่งของค้าง</div>
+                <strong>5</strong>
+                <small>รายการ</small>
+                <p>มูลค่า 198,600.00 บาท</p>
+            </div>
+        </div>
+
+        <div class="ub-metric-card notify">
+            <div class="ub-metric-icon">♢</div>
+            <div>
+                <div class="ub-metric-title">การแจ้งเตือน</div>
+                <strong>6</strong>
+                <small>รายการ</small>
+                <p>รายการใหม่</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="ub-quick-panel">
+        <div class="ub-section-heading">
+            <h2><span>ϟ</span> เมนูด่วน</h2>
+            <button type="button">ดูทั้งหมด →</button>
+        </div>
+
+        <div class="ub-quick-grid">
+            <button><span>▤</span>ใบเสนอราคา</button>
+            <button><span>▰</span>ใบสั่งขาย</button>
+            <button><span>◇</span>ตรวจสอบสต็อก</button>
+            <button><span>▰</span>บันทึกส่งของ</button>
+            <button><span>▣</span>รับชำระเงิน</button>
+        </div>
+    </section>
+
+    <section class="ub-dashboard-lower">
+        <div class="ub-data-panel">
+            <div class="ub-section-heading">
+                <h2><span>✓</span> รายการที่ต้องดำเนินการ</h2>
+                <button type="button">ดูทั้งหมด →</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>วันที่</th>
+                        <th>ประเภท</th>
+                        <th>รายละเอียด</th>
+                        <th>ลูกค้า</th>
+                        <th>สถานะ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>07/09/2026</td><td>ใบเสนอราคา</td><td>รออนุมัติใบเสนอราคา</td><td>บริษัท ABC จำกัด</td><td><span class="ub-status wait">รออนุมัติ</span></td></tr>
+                    <tr><td>07/09/2026</td><td>ใบสั่งขาย</td><td>รอจัดส่งสินค้า</td><td>บริษัท ไทยมาร์เก็ต จำกัด</td><td><span class="ub-status process">รอดำเนินการ</span></td></tr>
+                    <tr><td>06/09/2026</td><td>รับชำระเงิน</td><td>ยอดค้างชำระเกินกำหนด</td><td>บริษัท ดีซีเอ็ม พลัส จำกัด</td><td><span class="ub-status overdue">overdue</span></td></tr>
+                    <tr><td>06/09/2026</td><td>งานคลัง</td><td>รอรับแจ้งจากลูกค้า</td><td>บริษัท สยามเทรดดิ้ง จำกัด</td><td><span class="ub-status process">รอดำเนินการ</span></td></tr>
+                    <tr><td>05/09/2026</td><td>โอกาสทางการขาย</td><td>ยังไม่ได้มอบหมาย</td><td>บริษัท พีเวลล์ จำกัด</td><td><span class="ub-status neutral">ยังไม่มอบหมาย</span></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="ub-data-panel">
+            <div class="ub-section-heading">
+                <h2><span>♢</span> ข้อความแจ้งเตือน</h2>
+                <button type="button">ดูทั้งหมด →</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr><th>เวลา</th><th>เรื่อง</th><th>ประเภท</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>11:15</td><td>ลูกหนี้เกินกำหนดชำระ 3 รายการ มูลค่า 120,500.00 บาท</td><td><span class="ub-status overdue">ลูกหนี้</span></td></tr>
+                    <tr><td>10:30</td><td>มีใบสั่งขายรอจัดส่ง 2 รายการ</td><td><span class="ub-status process">จัดส่งสินค้า</span></td></tr>
+                    <tr><td>09:45</td><td>ใบเสนอราคาใกล้หมดอายุ 4 รายการ</td><td><span class="ub-status wait">ใบเสนอราคา</span></td></tr>
+                    <tr><td>09:20</td><td>มีงานเคลมใหม่ 1 รายการ</td><td><span class="ub-status info">เคลม</span></td></tr>
+                    <tr><td>08:50</td><td>ยังไม่ได้มอบหมายโอกาสทางการขาย 3 รายการ</td><td><span class="ub-status info">CRM</span></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
 
 </div>

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Entities;
+using UB.Web.Models.Employee;
 
 namespace UB.Web.Data.Context;
 
@@ -18,6 +19,7 @@ public sealed class UBDbContext : DbContext
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Province> Provinces => Set<Province>();
+    public DbSet<EmployeeLookupOption> EmployeeLookupOptions => Set<EmployeeLookupOption>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();
 

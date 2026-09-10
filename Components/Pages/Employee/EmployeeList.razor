@@ -1,0 +1,278 @@
+@page "/employee"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using EmployeeEntity = UB.Web.Data.Entities.Employee
+
+@inject UB.Web.Services.Employee.IEmployeeService EmployeeService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>พนักงาน</PageTitle>
+
+<div class="company-page">
+    <div class="company-toolbar">
+        <div>
+            <h1>พนักงาน</h1>
+            <div class="company-subtitle">จัดการข้อมูลพนักงาน</div>
+        </div>
+
+        <div class="company-toolbar-actions">
+            <button class="ub-btn" type="button"
+                    @onclick="LoadAsync" disabled="@_loading">
+                รีเฟรช
+            </button>
+
+            @if (_canAdd)
+            {
+                <button class="ub-btn ub-btn-primary" type="button"
+                        @onclick="AddEmployee">
+                    + เพิ่มพนักงาน
+                </button>
+            }
+        </div>
+    </div>
+
+    <div class="company-filter">
+        <div class="filter-field">
+            <label>ค้นหา</label>
+            <input class="ub-input"
+                   placeholder="รหัสพนักงาน / ชื่อ / นามสกุล / ชื่อเล่น"
+                   @bind="_searchText"
+                   @bind:event="oninput"
+                   @onkeydown="HandleSearchKeyDown" />
+        </div>
+
+        <div class="filter-actions">
+            <button class="ub-btn ub-btn-primary" type="button"
+                    @onclick="LoadAsync" disabled="@_loading">
+                ค้นหา
+            </button>
+            <button class="ub-btn" type="button"
+                    @onclick="ClearSearch" disabled="@_loading">
+                ล้าง
+            </button>
+        </div>
+    </div>
+
+    @if (_error is not null)
+    {
+        <div class="company-error">@_error</div>
+    }
+
+    <div class="company-summary">
+        <span>จำนวนข้อมูล: <strong>@_items.Count</strong> รายการ</span>
+        @if (_loading)
+        {
+            <span>กำลังโหลด...</span>
+        }
+    </div>
+
+    <div class="company-card company-list-card">
+        @if (_loading && _items.Count == 0)
+        {
+            <div class="company-empty">กำลังโหลดข้อมูล...</div>
+        }
+        else if (_items.Count == 0)
+        {
+            <div class="company-empty">ไม่พบข้อมูลพนักงาน</div>
+        }
+        else
+        {
+            <div class="company-table-wrap">
+                <table class="company-table employee-table">
+                    <thead>
+                        <tr>
+                            <th>รหัสพนักงาน</th>
+                            <th>ชื่อ-นามสกุล</th>
+                            <th>ชื่อเล่น</th>
+                            <th>วันที่เริ่มงาน</th>
+                            <th>สถานะการทำงาน</th>
+                            <th class="col-date">แก้ไขล่าสุด</th>
+                            <th class="col-action">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in _items)
+                        {
+                            <tr>
+                                <td class="employee-code">@item.EmpCode</td>
+                                <td>@GetFullName(item)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.NickName) ? "-" : item.NickName)</td>
+                                <td>@FormatDate(item.StartDate)</td>
+                                <td>
+                                    @(string.IsNullOrWhiteSpace(item.WorkingStatus) ? "-" : item.WorkingStatus)
+                                </td>
+                                <td class="col-date">@FormatDate(item.ModifiedTime)</td>
+                                <td class="col-action">
+                                    <div class="row-actions">
+                                        @if (_canEdit)
+                                        {
+                                            <button class="row-btn" type="button"
+                                                    @onclick="() => EditEmployee(item.EmpId)">
+                                                แก้ไข
+                                            </button>
+                                        }
+                                        @if (_canDelete)
+                                        {
+                                            <button class="row-btn danger" type="button"
+                                                    @onclick="() => AskDelete(item)">
+                                                ลบ
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@if (_deleteTarget is not null)
+{
+    <div class="modal-backdrop" @onclick="CloseDelete">
+        <div class="delete-modal" @onclick:stopPropagation="true">
+            <div class="modal-title">ยืนยันการลบข้อมูล</div>
+            <div class="modal-body">
+                ต้องการลบพนักงาน
+                <strong>@GetFullName(_deleteTarget)</strong>
+                ใช่หรือไม่?
+                <div class="modal-note">
+                    ระบบจะใช้การลบแบบ Soft Delete และข้อมูลจะไม่แสดงในรายการอีก
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="ub-btn" type="button"
+                        @onclick="CloseDelete" disabled="@_deleting">
+                    ยกเลิก
+                </button>
+                <button class="ub-btn ub-btn-danger" type="button"
+                        @onclick="DeleteAsync" disabled="@_deleting">
+                    @(_deleting ? "กำลังลบ..." : "ยืนยันลบ")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<EmployeeEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private EmployeeEntity? _deleteTarget;
+
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/employee");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าพนักงาน";
+            return;
+        }
+
+        _canAdd = permission.CanAdd;
+        _canEdit = permission.CanEdit;
+        _canDelete = permission.CanDelete;
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _items = (await EmployeeService.GetListAsync(_searchText)).ToList();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        await LoadAsync();
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await LoadAsync();
+    }
+
+    private void AddEmployee()
+    {
+        if (_canAdd)
+            Navigation.NavigateTo("/employee/edit");
+    }
+
+    private void EditEmployee(long employeeId)
+    {
+        if (_canEdit)
+            Navigation.NavigateTo($"/employee/edit/{employeeId}");
+    }
+
+    private void AskDelete(EmployeeEntity item)
+    {
+        if (_canDelete)
+        {
+            _error = null;
+            _deleteTarget = item;
+        }
+    }
+
+    private void CloseDelete()
+    {
+        if (!_deleting)
+            _deleteTarget = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!_canDelete || _deleteTarget is null)
+            return;
+
+        _deleting = true;
+        _error = null;
+
+        try
+        {
+            await EmployeeService.DeleteAsync(_deleteTarget.EmpId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private static string GetFullName(EmployeeEntity employee)
+        => $"{employee.Title}{employee.Firstname} {employee.LastName}".Trim();
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy") ?? "-";
+}

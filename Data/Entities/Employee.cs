@@ -57,4 +57,6 @@ public sealed class Employee
     public decimal? TargetPerMonth { get; set; }
 
     public ICollection<AdminUser> Users { get; set; } = [];
+
+    public Address? Address { get; set; }
 }

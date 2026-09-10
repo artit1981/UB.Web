@@ -1,16 +1,20 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
 @using UB.Web.Models.Authentication
 @using UB.Web.Models.Common
 @using UB.Web.Services.Common
 @using UB.Web.Services.Company
+@using UB.Web.Data.Context
 
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IMenuService MenuService
 @inject NavigationManager Navigation
 @inject ICurrentCompanyContext CurrentCompanyContext
+@inject IDbContextFactory<UBDbContext> DbFactory
 
 <div class="ub-layout">
 
@@ -29,39 +33,53 @@
                 title="หน้าหลัก">
             <span class="ub-brand-mark">UB</span>
             <span class="ub-brand-text">
-                <strong>Business System</strong>
-                <small>ระบบจัดการซื้อ-ขายสินค้า</small>
+                <strong>Unique Business Center</strong>
+                <small>ระบบบริหารงานซื้อ-ขายสินค้า แบบครบวงจร</small>
             </span>
         </button>
 
-        <div class="ub-topbar-spacer"></div>
+        <div class="ub-header-search">
+            <span class="ub-header-search-icon">⌕</span>
+            <input type="text"
+                   placeholder="ค้นหาเมนู, เอกสาร, ลูกค้า, สินค้า ..."
+                   aria-label="ค้นหาทั่วระบบ" />
+            <span class="ub-header-search-shortcut">Ctrl + K</span>
+        </div>
 
-        @if (CurrentCompanyContext.Company is not null)
-        {
-            <div class="ub-current-company"
-                 title="@CurrentCompanyContext.Company.CompanyName">
-                <span class="ub-current-company-label">บริษัท</span>
-                <strong>@CurrentCompanyContext.Company.CompanyName</strong>
-                @if (!string.IsNullOrWhiteSpace(CurrentCompanyContext.Company.Branch))
-                {
-                    <small>/ @CurrentCompanyContext.Company.Branch</small>
-                }
-            </div>
-        }
+        <div class="ub-topbar-spacer"></div>
 
         <div class="ub-topbar-actions">
 
             <button type="button"
-                    class="ub-icon-button"
+                    class="ub-icon-button ub-header-action"
                     title="ค้นหา">
                 <span>⌕</span>
             </button>
 
             <button type="button"
-                    class="ub-icon-button"
+                    class="ub-icon-button ub-header-action ub-notification-button"
                     title="การแจ้งเตือน">
                 <span>♢</span>
             </button>
+
+            @if (CurrentCompanyContext.Company is not null)
+            {
+                <button type="button"
+                        class="ub-company-selector"
+                        @onclick="SwitchCompany"
+                        title="เปลี่ยนบริษัท">
+                    <span class="ub-company-selector-icon">▦</span>
+                    <span class="ub-company-selector-text">
+                        <strong>@CurrentCompanyContext.Company.CompanyName</strong>
+                        <small>
+                            @(string.IsNullOrWhiteSpace(CurrentCompanyContext.Company.Branch)
+                                ? "สำนักงานใหญ่"
+                                : CurrentCompanyContext.Company.Branch)
+                        </small>
+                    </span>
+                    <span class="ub-company-selector-arrow">⌄</span>
+                </button>
+            }
 
             @if (_currentUser is not null)
             {
@@ -73,27 +91,10 @@
                     <div class="ub-user-info">
                         <strong>@DisplayEmployeeName</strong>
                         <small>@_currentUser.Username</small>
-                        @if (CurrentCompanyContext.Company is not null)
-                        {
-                            <small class="ub-user-company">
-                                @CurrentCompanyContext.Company.CompanyName
-                                @if (!string.IsNullOrWhiteSpace(CurrentCompanyContext.Company.Branch))
-                                {
-                                    <span> / @CurrentCompanyContext.Company.Branch</span>
-                                }
-                            </small>
-                        }
                     </div>
-                </div>
 
-                @if (CurrentCompanyContext.Company is not null)
-                {
-                    <button type="button"
-                            class="ub-company-switch-button"
-                            @onclick="SwitchCompany">
-                        เปลี่ยนบริษัท
-                    </button>
-                }
+                    <span class="ub-user-arrow">⌄</span>
+                </div>
 
                 <form method="post"
                       action="/account/logout"
@@ -108,6 +109,61 @@
 
         </div>
     </header>
+
+    <nav class="ub-primary-nav" aria-label="เมนูระบบหลัก">
+        <button type="button"
+                class="ub-primary-item @(IsActive("/main") ? "active" : "")"
+                @onclick="GoHome">
+            <span class="ub-primary-icon">⌂</span>
+            <span>หน้าหลัก</span>
+        </button>
+
+        @foreach (var systemGroup in SystemGroups)
+        {
+            var systemName = systemGroup.Key;
+
+            <button type="button"
+                    class="ub-primary-item @(IsSystemActive(systemName) ? "active" : "")"
+                    @onclick="() => SelectSystem(systemName)">
+                <span class="ub-primary-icon">@GetSystemIcon(systemName)</span>
+                <span>@systemName</span>
+            </button>
+        }
+    </nav>
+
+    @if (!string.IsNullOrWhiteSpace(_activeSystem))
+    {
+        <div class="ub-context-nav">
+            <div class="ub-context-nav-inner">
+                @foreach (var moduleGroup in GetModuleMenus(
+                    SystemGroups.First(x => x.Key == _activeSystem)))
+                {
+                    <div class="ub-context-group">
+                        @if (!string.IsNullOrWhiteSpace(moduleGroup.Key))
+                        {
+                            <div class="ub-context-group-title">
+                                @moduleGroup.Key
+                            </div>
+                        }
+
+                        <div class="ub-context-items">
+                            @foreach (var menu in moduleGroup)
+                            {
+                                <button type="button"
+                                        class="ub-context-item @(IsActiveMenu(menu) ? "active" : "")"
+                                        disabled="@(!menu.IsEnable)"
+                                        title="@menu.MenuDisplay"
+                                        @onclick="() => OpenMenu(menu)">
+                                    <span class="ub-context-icon">@GetMenuIcon(menu)</span>
+                                    <span>@menu.MenuDisplay</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
 
     <div class="ub-shell">
 
@@ -224,6 +280,36 @@
 
     </div>
 
+    <footer class="ub-footer">
+        <div class="ub-footer-left">
+            <strong>Unique Business Center (UB)</strong>
+            <span class="ub-footer-separator"></span>
+            <span>Version @ApplicationVersion</span>
+
+            @if (CurrentCompanyContext.Company is not null)
+            {
+                <span class="ub-footer-separator"></span>
+                <span>บริษัท : @CurrentCompanyContext.Company.CompanyName</span>
+            }
+
+            @if (_currentUser is not null)
+            {
+                <span class="ub-footer-separator"></span>
+                <span>ผู้ใช้งาน : @_currentUser.Username</span>
+                <span class="ub-footer-separator"></span>
+                <span>พนักงาน : @DisplayEmployeeName</span>
+            }
+
+            <span class="ub-footer-separator"></span>
+            <span>Database : @_databaseName</span>
+        </div>
+
+        <div class="ub-footer-status @(_databaseConnected ? "connected" : "disconnected")">
+            <span class="ub-footer-status-dot"></span>
+            <span>@(_databaseConnected ? "เชื่อมต่อฐานข้อมูลเรียบร้อย" : "ไม่สามารถเชื่อมต่อฐานข้อมูล")</span>
+        </div>
+    </footer>
+
 </div>
 
 @code {
@@ -233,6 +319,14 @@
     private bool _menusLoading;
     private bool _sidebarCollapsed;
     private bool _sidebarOpen;
+    private string? _activeSystem;
+
+    private bool _databaseConnected;
+    private string _databaseName = "-";
+
+    private string ApplicationVersion =>
+        typeof(MainLayout).Assembly.GetName().Version?.ToString(3)
+        ?? "1.0.0";
 
     private IEnumerable<IGrouping<string, MenuItemModel>> SystemGroups =>
         _menus
@@ -338,6 +432,9 @@
         // here, before the first render, so the header and all child pages
         // can consume the current company.
         await CurrentCompanyContext.InitializeAsync();
+        await LoadDatabaseStatusAsync();
+
+        Navigation.LocationChanged += OnLocationChanged;
 
         if (privilegeId > 0)
         {
@@ -345,11 +442,76 @@
             try
             {
                 _menus = await MenuService.GetUserMenusAsync(privilegeId);
+                SetActiveSystemFromCurrentPage();
             }
             finally
             {
                 _menusLoading = false;
             }
+        }
+    }
+
+    private async Task LoadDatabaseStatusAsync()
+    {
+        try
+        {
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            _databaseConnected =
+                await db.Database.CanConnectAsync();
+
+            _databaseName =
+                db.Database.GetDbConnection().Database;
+
+            if (string.IsNullOrWhiteSpace(_databaseName))
+            {
+                _databaseName = "-";
+            }
+        }
+        catch
+        {
+            _databaseConnected = false;
+            _databaseName = "-";
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        SetActiveSystemFromCurrentPage();
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SelectSystem(string systemName)
+    {
+        _activeSystem = systemName;
+        _menuMessage = null;
+        _sidebarOpen = false;
+    }
+
+    private bool IsSystemActive(string systemName)
+        => string.Equals(
+            _activeSystem,
+            systemName,
+            StringComparison.OrdinalIgnoreCase);
+
+    private void SetActiveSystemFromCurrentPage()
+    {
+        var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+
+        var menu = _menus.FirstOrDefault(x =>
+            MenuRouteRegistry.TryGetRoute(x, out var route) &&
+            route.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+        // The Home tab is selected only on /main.
+        // For any child page, select the system that owns that page.
+        _activeSystem = menu?.System;
+
+        if (path.Equals("/main", StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(path))
+        {
+            _activeSystem = null;
         }
     }
 
@@ -361,6 +523,9 @@
         }
 
         _menuMessage = null;
+        _activeSystem = string.IsNullOrWhiteSpace(menu.System)
+            ? _activeSystem
+            : menu.System;
 
         if (MenuRouteRegistry.TryGetRoute(menu, out var route))
         {
@@ -401,6 +566,36 @@
         }
 
         return IsActive(route);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private static string GetSystemIcon(string systemName)
+    {
+        var text = systemName.ToLowerInvariant();
+
+        if (text.Contains("admin") || text.Contains("จัดการ"))
+            return "⚙";
+
+        if (text.Contains("ขาย") || text.Contains("sale"))
+            return "↗";
+
+        if (text.Contains("ซื้อ") || text.Contains("purchase"))
+            return "↙";
+
+        if (text.Contains("คลัง") || text.Contains("stock"))
+            return "◇";
+
+        if (text.Contains("การเงิน") || text.Contains("finance"))
+            return "▣";
+
+        if (text.Contains("รายงาน") || text.Contains("report"))
+            return "▤";
+
+        return "●";
     }
 
     private static string GetMenuIcon(MenuItemModel menu)

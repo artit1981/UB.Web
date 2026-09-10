@@ -9,6 +9,7 @@ using UB.Web.Models.Authentication;
 using UB.Web.Services.Authentication;
 using UB.Web.Services.Common;
 using UB.Web.Services.Company;
+using UB.Web.Services.Employee;
 using UB.Web.Services.FileAttachment;
 using UB.Web.Services.Note;
 using UB.Web.Services.Permission;
@@ -157,6 +158,10 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ICompanyService,
     CompanyService>();
+
+builder.Services.AddScoped<
+    IEmployeeService,
+    EmployeeService>();
 
 builder.Services.AddScoped<
     ICompanySelectionService,
