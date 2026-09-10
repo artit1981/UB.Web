@@ -1,0 +1,100 @@
+/* Common Master control - same visual standard as CompanyEdit. */
+.file-attachments { margin-top: 0; }
+
+.file-attachments h2 {
+    margin: 0 0 18px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #dce4ec;
+    color: #173c63;
+    font-size: 17px;
+}
+
+.file-attachments-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.file-select-button {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 7px 14px;
+    border: 1px solid #2c6aa0;
+    border-radius: 5px;
+    background: #2c6aa0;
+    color: #fff;
+    cursor: pointer;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+.file-select-button input[type="file"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.file-attachments-empty {
+    padding: 28px 16px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 6px;
+    color: #6b7280;
+    text-align: center;
+}
+
+.file-table {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #c5d1dd;
+    border-radius: 5px;
+}
+
+.file-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) 100px 110px 120px 150px 80px;
+    min-width: 780px;
+    align-items: center;
+    min-height: 42px;
+    border-bottom: 1px solid #dbe2ea;
+}
+
+.file-row:last-child { border-bottom: 0; }
+
+.file-row > div { padding: 8px 10px; }
+
+.file-header {
+    font-weight: 600;
+    background: #e8f0f8;
+    color: #173c63;
+}
+
+.file-size { text-align: right; }
+
+.file-row a { color: #2c6aa0; text-decoration: none; }
+.file-row a:hover { text-decoration: underline; }
+
+.file-row .ub-btn {
+    min-height: 32px;
+    padding: 5px 10px;
+    border: 1px solid #b8c5d2;
+    border-radius: 5px;
+    background: #fff;
+    color: #173c63;
+    cursor: pointer;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+.file-row .ub-btn-danger { color: #b91c1c; }
+
+@media (max-width: 800px) {
+    .file-attachments-header { flex-direction: column; }
+}

@@ -8,6 +8,7 @@
 
 @inject UB.Web.Services.Employee.IEmployeeService EmployeeService
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Note.INoteService NoteService
 @inject NavigationManager Navigation
 
 <PageTitle>@(_employeeId == 0 ? "เพิ่มพนักงาน" : "แก้ไขพนักงาน")</PageTitle>
@@ -250,17 +251,24 @@
                 }
             </section>
         }
+        else if (_activeTab == "บันทึกข้อความ")
+        {
+            <NoteEditor Notes="_notes"
+                        RefId="_employee.EmpId"
+                        RefTable="Employee"
+                        HelpText="บันทึกข้อความที่เกี่ยวข้องกับพนักงานนี้" />
+        }
+        else if (_activeTab == "ไฟล์แนบ")
+        {
+            <FileAttachmentEditor RefId="_employee.EmpId"
+                                  RefTable="Employee" />
+        }
         else if (_activeTab == "ผู้บันทึก")
         {
-            <section class="company-card">
-                <h2>ข้อมูลการบันทึก</h2>
-                <div class="company-audit">
-                    <div><span>สร้างโดย</span>@(_employee.CreateBy?.ToString() ?? "-")</div>
-                    <div><span>สร้างเมื่อ</span>@FormatDateTime(_employee.CreateTime)</div>
-                    <div><span>แก้ไขโดย</span>@(_employee.ModifiedBy?.ToString() ?? "-")</div>
-                    <div><span>แก้ไขเมื่อ</span>@FormatDateTime(_employee.ModifiedTime)</div>
-                </div>
-            </section>
+            <AuditPanel CreateBy="_employee.CreateBy"
+                        CreateTime="_employee.CreateTime"
+                        ModifiedBy="_employee.ModifiedBy"
+                        ModifiedTime="_employee.ModifiedTime" />
         }
     }
 </div>
@@ -277,12 +285,15 @@
         "ข้อมูลการขาย",
         "ที่อยู่",
         "ผู้ใช้งานระบบ",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
         "ผู้บันทึก"
     ];
 
     private long _employeeId;
     private EmployeeEntity? _employee;
     private List<Province> _provinces = [];
+    private List<Note> _notes = [];
     private string _activeTab = "ข้อมูลทั่วไป";
     private bool _loading;
     private bool _saving;
@@ -328,6 +339,7 @@
                     Address = new Address { Country = "ไทย" },
                     History = new History()
                 };
+                _notes = [];
             }
             else
             {
@@ -339,6 +351,7 @@
                 {
                     _employee.Address ??= new Address { Country = "ไทย" };
                     _employee.History ??= new History();
+                    _notes = (await NoteService.GetByReferenceAsync("Employee", _employeeId)).ToList();
                 }
             }
         }
@@ -363,6 +376,7 @@
         try
         {
             var id = await EmployeeService.SaveAsync(_employee);
+            await NoteService.SaveAsync("Employee", id, _notes);
             Navigation.NavigateTo($"/employee/edit/{id}", true);
         }
         catch (Exception ex)

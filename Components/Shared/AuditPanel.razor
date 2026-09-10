@@ -1,0 +1,33 @@
+<div class="ub-audit-panel">
+    <div class="ub-audit-item">
+        <div class="ub-audit-label">สร้างโดย</div>
+        <div class="ub-audit-value">@(CreateByUserName ?? (CreateById.HasValue ? $"ผู้ใช้ #{CreateById}" : "-"))</div>
+    </div>
+
+    <div class="ub-audit-item">
+        <div class="ub-audit-label">วันที่สร้าง</div>
+        <div class="ub-audit-value">@FormatDateTime(CreateTime)</div>
+    </div>
+
+    <div class="ub-audit-item">
+        <div class="ub-audit-label">แก้ไขโดย</div>
+        <div class="ub-audit-value">@(ModifiedByUserName ?? (ModifiedById.HasValue ? $"ผู้ใช้ #{ModifiedById}" : "-"))</div>
+    </div>
+
+    <div class="ub-audit-item">
+        <div class="ub-audit-label">วันที่แก้ไข</div>
+        <div class="ub-audit-value">@FormatDateTime(ModifiedTime)</div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public long? CreateById { get; set; }
+    [Parameter] public string? CreateByUserName { get; set; }
+    [Parameter] public DateTime? CreateTime { get; set; }
+    [Parameter] public long? ModifiedById { get; set; }
+    [Parameter] public string? ModifiedByUserName { get; set; }
+    [Parameter] public DateTime? ModifiedTime { get; set; }
+
+    private static string FormatDateTime(DateTime? value)
+        => value.HasValue ? value.Value.ToString("dd/MM/yyyy HH:mm") : "-";
+}

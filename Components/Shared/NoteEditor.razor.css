@@ -1,0 +1,138 @@
+/* Common Master control - same visual standard as CompanyEdit. */
+.ub-common-note-editor {
+    margin-top: 0;
+}
+
+.ub-common-note-editor .company-section-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.ub-common-note-editor .company-section-help {
+    margin-top: 4px;
+    color: #6b7280;
+    font-size: 0.9rem;
+}
+
+.ub-common-note-editor .company-empty {
+    padding: 28px 16px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 6px;
+    color: #6b7280;
+    text-align: center;
+}
+
+.ub-common-note-editor .ub-btn {
+    min-height: 38px;
+    padding: 7px 14px;
+    border: 1px solid #b8c5d2;
+    border-radius: 5px;
+    background: #fff;
+    color: #173c63;
+    cursor: pointer;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+.ub-common-note-editor .ub-btn-primary {
+    border-color: #2c6aa0;
+    background: #2c6aa0;
+    color: #fff;
+}
+
+.ub-common-note-editor .ub-btn-danger {
+    color: #b91c1c;
+}
+
+.ub-common-note-editor .ub-btn-small {
+    min-width: 34px;
+    min-height: 32px;
+    padding: 4px 8px;
+}
+
+.ub-common-note-editor .ub-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.ub-common-note-editor .ub-input {
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 9px;
+    border: 1px solid #b8c5d2;
+    border-radius: 4px;
+    background: #fff;
+    color: #333;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+.ub-common-note-editor .ub-input:focus {
+    outline: none;
+    border-color: #4b82b4;
+}
+
+.ub-common-note-editor .ub-textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.ub-common-note-editor .company-note-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ub-common-note-editor .company-note-row {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: start;
+    padding: 12px;
+    border: 1px solid #dbe2ea;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.ub-common-note-editor .company-note-seq {
+    padding-top: 9px;
+    text-align: center;
+    font-weight: 600;
+    color: #475569;
+}
+
+.ub-common-note-editor .company-note-input {
+    min-height: 72px;
+    resize: vertical;
+}
+
+.ub-common-note-editor .company-note-meta {
+    display: flex;
+    gap: 18px;
+    margin-top: 5px;
+    color: #6b7280;
+    font-size: 0.8rem;
+}
+
+.ub-common-note-editor .company-note-actions {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+}
+
+@media (max-width: 800px) {
+    .ub-common-note-editor .company-section-header {
+        flex-direction: column;
+    }
+
+    .ub-common-note-editor .company-note-row {
+        grid-template-columns: 32px minmax(0, 1fr);
+    }
+
+    .ub-common-note-editor .company-note-actions {
+        grid-column: 2;
+    }
+}

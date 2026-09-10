@@ -1,0 +1,57 @@
+@using Microsoft.AspNetCore.Components
+
+<div class="ub-master-page">
+    <div class="ub-master-toolbar">
+        <div>
+            <h1>@Title</h1>
+            @if (SubtitleContent is not null)
+            {
+                <div class="ub-master-subtitle">@SubtitleContent</div>
+            }
+            else if (!string.IsNullOrWhiteSpace(Subtitle))
+            {
+                <div class="ub-master-subtitle">@Subtitle</div>
+            }
+        </div>
+
+        @if (Actions is not null)
+        {
+            <div class="ub-master-toolbar-actions">
+                @Actions
+            </div>
+        }
+    </div>
+
+    @if (ErrorContent is not null)
+    {
+        <div class="ub-master-error">@ErrorContent</div>
+    }
+    else if (!string.IsNullOrWhiteSpace(Error))
+    {
+        <div class="ub-master-error">@Error</div>
+    }
+
+    @if (Tabs is not null && Tabs.Count > 0)
+    {
+        <MasterTabs Items="Tabs"
+                    ActiveItem="ActiveTab"
+                    ActiveItemChanged="ActiveTabChanged" />
+    }
+
+    <div class="ub-master-content">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? SubtitleContent { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment? ErrorContent { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public IReadOnlyList<string>? Tabs { get; set; }
+    [Parameter] public string? ActiveTab { get; set; }
+    [Parameter] public EventCallback<string> ActiveTabChanged { get; set; }
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

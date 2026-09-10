@@ -1,0 +1,95 @@
+@using UB.Web.Data.Entities
+
+<section class="company-card ub-common-note-editor">
+    <div class="company-section-header">
+        <div>
+            <h2>@Title</h2>
+            @if (!string.IsNullOrWhiteSpace(HelpText))
+            {
+                <div class="company-section-help">@HelpText</div>
+            }
+        </div>
+        <button class="ub-btn ub-btn-primary" type="button" @onclick="AddNote">
+            + เพิ่มบันทึก
+        </button>
+    </div>
+
+    @if (Notes.Count == 0)
+    {
+        <div class="company-empty">ยังไม่มีบันทึกข้อความ</div>
+    }
+    else
+    {
+        <div class="company-note-list">
+            @for (var i = 0; i < Notes.Count; i++)
+            {
+                var index = i;
+                var note = Notes[index];
+                <div class="company-note-row">
+                    <div class="company-note-seq">@(index + 1)</div>
+                    <div class="company-note-main">
+                        <textarea class="ub-input ub-textarea company-note-input"
+                                  @bind="note.Description"></textarea>
+                        @if (note.NoteId > 0)
+                        {
+                            <div class="company-note-meta">
+                                <span>@(note.CreateByName ?? note.CreateBy?.ToString() ?? "-")</span>
+                                <span>@FormatDate(note.CreateTime)</span>
+                            </div>
+                        }
+                    </div>
+                    <div class="company-note-actions">
+                        <button class="ub-btn ub-btn-small" type="button"
+                                disabled="@(index == 0)"
+                                @onclick="() => MoveNote(index, -1)">↑</button>
+                        <button class="ub-btn ub-btn-small" type="button"
+                                disabled="@(index == Notes.Count - 1)"
+                                @onclick="() => MoveNote(index, 1)">↓</button>
+                        <button class="ub-btn ub-btn-small ub-btn-danger" type="button"
+                                @onclick="() => RemoveNote(index)">ลบ</button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<Note> Notes { get; set; } = [];
+    [Parameter] public string Title { get; set; } = "บันทึกข้อความ";
+    [Parameter] public string? HelpText { get; set; }
+    [Parameter] public long RefId { get; set; }
+    [Parameter] public string RefTable { get; set; } = "";
+
+    private void AddNote()
+    {
+        Notes.Add(new Note
+        {
+            RefId = RefId,
+            RefTable = RefTable,
+            Seq = Notes.Count + 1
+        });
+    }
+
+    private void RemoveNote(int index)
+    {
+        if (index < 0 || index >= Notes.Count) return;
+        Notes.RemoveAt(index);
+        Normalize();
+    }
+
+    private void MoveNote(int index, int direction)
+    {
+        var target = index + direction;
+        if (index < 0 || target < 0 || index >= Notes.Count || target >= Notes.Count) return;
+        (Notes[index], Notes[target]) = (Notes[target], Notes[index]);
+        Normalize();
+    }
+
+    private void Normalize()
+    {
+        for (var i = 0; i < Notes.Count; i++) Notes[i].Seq = i + 1;
+    }
+
+    private static string FormatDate(DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}

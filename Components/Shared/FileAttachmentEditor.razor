@@ -1,0 +1,163 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using UB.Web.Data.Entities
+@using UB.Web.Services.FileAttachment
+
+@inject IFileAttachmentService FileAttachmentService
+
+<section class="company-card file-attachments">
+    <div class="file-attachments-header">
+        <h2>ไฟล์แนบ</h2>
+
+        @if (RefId > 0)
+        {
+            <label class="ub-btn ub-btn-primary file-select-button">
+                + เพิ่มไฟล์
+                <InputFile OnChange="OnFileSelectedAsync"
+                           accept=".bmp,.jpg,.jpeg,.gif,.png,.txt,.doc,.docx,.pdf" />
+            </label>
+        }
+    </div>
+
+    @if (RefId <= 0)
+    {
+        <div class="file-attachments-empty">
+            กรุณาบันทึกบริษัทก่อน จึงจะสามารถเพิ่มไฟล์แนบได้
+        </div>
+    }
+    else if (_loading)
+    {
+        <div class="file-attachments-empty">กำลังโหลด...</div>
+    }
+    else if (_files.Count == 0)
+    {
+        <div class="file-attachments-empty">ยังไม่มีไฟล์แนบ</div>
+    }
+    else
+    {
+        <div class="file-table">
+            <div class="file-row file-header">
+                <div>ชื่อไฟล์</div>
+                <div>ประเภท</div>
+                <div class="file-size">ขนาด (KB)</div>
+                <div>ผู้แนบ</div>
+                <div>วันที่แนบ</div>
+                <div>จัดการ</div>
+            </div>
+
+            @foreach (var file in _files)
+            {
+                <div class="file-row">
+                    <div>
+                        <a href="@GetFileUrl(file.FileId)"
+                           target="_blank"
+                           rel="noopener">
+                            @file.FileName@GetExtension(file)
+                        </a>
+                    </div>
+                    <div>@file.FileType</div>
+                    <div class="file-size">@file.FileSize?.ToString("#,##0.00")</div>
+                    <div>@(file.CreateByUserName ?? "-")</div>
+                    <div>@FormatDate(file.CreateTime)</div>
+                    <div>
+                        <button class="ub-btn ub-btn-danger"
+                                type="button"
+                                @onclick="() => DeleteAsync(file)">
+                            ลบ
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @if (_error is not null)
+    {
+        <div class="company-error">@_error</div>
+    }
+</section>
+
+@code {
+    [Parameter] public long RefId { get; set; }
+    [Parameter] public string RefTable { get; set; } = "Company";
+
+    private List<FileAttachment> _files = [];
+    private bool _loading;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (RefId <= 0)
+        {
+            _files = [];
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _files = (await FileAttachmentService
+                .GetByReferenceAsync(RefTable, RefId))
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OnFileSelectedAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null)
+            return;
+
+        _error = null;
+
+        try
+        {
+            await FileAttachmentService.SaveAsync(RefTable, RefId, file);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task DeleteAsync(FileAttachment file)
+    {
+        _error = null;
+
+        try
+        {
+            await FileAttachmentService.DeleteAsync(file.FileId);
+            _files.RemoveAll(x => x.FileId == file.FileId);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static string GetExtension(FileAttachment file)
+        => string.IsNullOrWhiteSpace(file.FileType)
+            ? string.Empty
+            : "." + file.FileType;
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+
+    private static string GetFileUrl(long fileId)
+        => $"/api/files/{fileId}";
+}

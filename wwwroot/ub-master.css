@@ -1,0 +1,167 @@
+/* UB Master Visual Template - based on Company visual standard. */
+.ub-master-page {
+    width: min(1450px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 30px 0 42px;
+    color: #40566b;
+}
+
+.ub-master-toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.ub-master-toolbar h1 {
+    margin: 0;
+    color: #162f4b;
+    font-size: 25px;
+    line-height: 1.25;
+    font-weight: 700;
+}
+
+.ub-master-subtitle {
+    margin-top: 5px;
+    color: #7890a7;
+    font-size: 13px;
+}
+
+.ub-master-toolbar-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.ub-master-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 5px;
+    margin-bottom: 14px;
+    border: 1px solid #b9c9d9;
+    border-radius: 7px;
+    background: #dce8f5;
+}
+
+.ub-master-tab {
+    min-height: 36px;
+    padding: 7px 13px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: #234f78;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+}
+
+.ub-master-tab:hover { background: #cbdced; }
+
+.ub-master-tab.selected {
+    border-color: #b9c9d9;
+    background: #fff;
+    font-weight: 600;
+}
+
+.ub-master-content {
+    min-width: 0;
+}
+
+.ub-master-card {
+    padding: 18px;
+    border: 1px solid #cbd8e5;
+    border-radius: 7px;
+    background: #fff;
+}
+
+.ub-master-card + .ub-master-card { margin-top: 14px; }
+
+.ub-master-card > h2 {
+    margin: 0 0 18px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #dce4ec;
+    color: #173c63;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.ub-master-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+}
+
+.ub-master-field { min-width: 0; }
+.ub-master-field.wide { grid-column: 1 / -1; }
+
+.ub-master-field > label {
+    display: block;
+    margin-bottom: 6px;
+    color: #334e68;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ub-master-field > label .required { color: #c62828; }
+
+.ub-master-field > small {
+    display: block;
+    margin-top: 5px;
+    color: #7890a7;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.ub-master-field .ub-input,
+.ub-master-field input,
+.ub-master-field select,
+.ub-master-field textarea {
+    width: 100%;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid #b9c9d9;
+    border-radius: 5px;
+    background: #fff;
+    color: #253b53;
+    font: inherit;
+    font-size: 13px;
+}
+
+.ub-master-field textarea { min-height: 90px; resize: vertical; }
+
+.ub-master-field .ub-input:focus,
+.ub-master-field input:focus,
+.ub-master-field select:focus,
+.ub-master-field textarea:focus {
+    outline: none;
+    border-color: #4380b6;
+    box-shadow: 0 0 0 2px rgba(67,128,182,.10);
+}
+
+.ub-master-error {
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    border: 1px solid #e7b4b4;
+    border-radius: 7px;
+    background: #fff3f3;
+    color: #a02d2d;
+    font-size: 13px;
+}
+
+.ub-master-empty {
+    padding: 55px 20px;
+    border: 1px dashed #cbd8e5;
+    border-radius: 7px;
+    color: #718497;
+    text-align: center;
+}
+
+@media (max-width: 800px) {
+    .ub-master-page { width: calc(100% - 28px); padding: 20px 0 30px; }
+    .ub-master-toolbar { flex-direction: column; align-items: stretch; }
+    .ub-master-form-grid { grid-template-columns: 1fr; }
+    .ub-master-field.wide { grid-column: auto; }
+}

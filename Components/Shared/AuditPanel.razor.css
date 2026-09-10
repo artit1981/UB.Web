@@ -1,0 +1,34 @@
+.ub-audit-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.ub-audit-item {
+    min-height: 68px;
+    padding: 12px 14px;
+    border: 1px solid #d7e0e8;
+    border-radius: 5px;
+    background: #f8fafc;
+    box-sizing: border-box;
+}
+
+.ub-audit-label {
+    margin-bottom: 5px;
+    color: #6b7280;
+    font-size: 13px;
+}
+
+.ub-audit-value {
+    color: #173c63;
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    .ub-audit-panel {
+        grid-template-columns: 1fr;
+    }
+}

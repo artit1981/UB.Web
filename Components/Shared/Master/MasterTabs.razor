@@ -1,0 +1,22 @@
+@using Microsoft.AspNetCore.Components
+
+<div class="ub-master-tabs" role="tablist">
+    @foreach (var item in Items)
+    {
+        <button class="ub-master-tab @(item == ActiveItem ? "selected" : string.Empty)"
+                type="button"
+                role="tab"
+                aria-selected="@(item == ActiveItem)"
+                @onclick="() => SelectAsync(item)">
+            @item
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Items { get; set; } = Array.Empty<string>();
+    [Parameter] public string? ActiveItem { get; set; }
+    [Parameter] public EventCallback<string> ActiveItemChanged { get; set; }
+
+    private Task SelectAsync(string item) => ActiveItemChanged.InvokeAsync(item);
+}
