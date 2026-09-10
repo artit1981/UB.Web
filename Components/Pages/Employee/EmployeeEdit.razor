@@ -2,6 +2,8 @@
 @page "/employee/edit/{EmployeeId:long}"
 @rendermode InteractiveServer
 
+@using UB.Web.Data.Entities
+@using UB.Web.Components.Shared
 @using EmployeeEntity = UB.Web.Data.Entities.Employee
 
 @inject UB.Web.Services.Employee.IEmployeeService EmployeeService
@@ -122,6 +124,10 @@
                 </div>
             </section>
         }
+        else if (_activeTab == "ข้อมูลส่วนตัว")
+        {
+            <HistoryEditor Value="_employee.History!" />
+        }
         else if (_activeTab == "ข้อมูลการทำงาน")
         {
             <section class="company-card">
@@ -148,14 +154,7 @@
                             จะแทนด้วยรายการ Territory เมื่อ Master พร้อมใช้งาน
                         </small>
                     </div>
-                    <div class="field">
-                        <label>Address ID</label>
-                        <input class="ub-input" value="@FormatId(_employee.AddressId)" readonly />
-                    </div>
-                    <div class="field">
-                        <label>History ID</label>
-                        <input class="ub-input" value="@FormatId(_employee.HistoryId)" readonly />
-                    </div>
+
                 </div>
             </section>
         }
@@ -208,6 +207,10 @@
                     </div>
                 </div>
             </section>
+        }
+        else if (_activeTab == "ที่อยู่")
+        {
+            <AddressEditor Value="_employee.Address!" ProvinceOptions="_provinces" />
         }
         else if (_activeTab == "ผู้ใช้งานระบบ")
         {
@@ -268,15 +271,18 @@
     private static readonly string[] Tabs =
     [
         "ข้อมูลทั่วไป",
+        "ข้อมูลส่วนตัว",
         "ข้อมูลการทำงาน",
         "ข้อมูลภาษาอังกฤษ",
         "ข้อมูลการขาย",
+        "ที่อยู่",
         "ผู้ใช้งานระบบ",
         "ผู้บันทึก"
     ];
 
     private long _employeeId;
     private EmployeeEntity? _employee;
+    private List<Province> _provinces = [];
     private string _activeTab = "ข้อมูลทั่วไป";
     private bool _loading;
     private bool _saving;
@@ -309,6 +315,7 @@
 
         try
         {
+            _provinces = (await EmployeeService.GetProvincesAsync()).ToList();
             if (_employeeId == 0)
             {
                 _employee = new EmployeeEntity
@@ -317,7 +324,9 @@
                     IsInActive = 0,
                     IsDelete = 0,
                     WorkingStatus = "ทำงาน",
-                    ViewLevel = 3
+                    ViewLevel = 3,
+                    Address = new Address { Country = "ไทย" },
+                    History = new History()
                 };
             }
             else
@@ -326,6 +335,11 @@
 
                 if (_employee is null)
                     _error = "ไม่พบข้อมูลพนักงาน";
+                else
+                {
+                    _employee.Address ??= new Address { Country = "ไทย" };
+                    _employee.History ??= new History();
+                }
             }
         }
         catch (Exception ex)

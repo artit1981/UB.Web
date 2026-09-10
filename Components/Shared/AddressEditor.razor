@@ -1,0 +1,107 @@
+@using UB.Web.Data.Entities
+
+<section class="ub-common-card">
+    <h2>ที่อยู่</h2>
+
+    <div class="ub-common-form-grid">
+        <div class="ub-common-field ub-common-field-wide">
+            <label>ชื่อที่อยู่</label>
+            <input class="ub-input" @bind="Value.AddressName" />
+        </div>
+
+        <div class="ub-common-field">
+            <label>เลขที่</label>
+            <input class="ub-input" @bind="Value.AddressNo" />
+        </div>
+        <div class="ub-common-field">
+            <label>หมู่</label>
+            <input class="ub-input" @bind="Value.GroupNo" />
+        </div>
+        <div class="ub-common-field">
+            <label>อาคาร</label>
+            <input class="ub-input" @bind="Value.Building" />
+        </div>
+        <div class="ub-common-field">
+            <label>ซอย</label>
+            <input class="ub-input" @bind="Value.Lane" />
+        </div>
+        <div class="ub-common-field">
+            <label>ถนน</label>
+            <input class="ub-input" @bind="Value.Street" />
+        </div>
+        <div class="ub-common-field">
+            <label>ตำบล</label>
+            <input class="ub-input" @bind="Value.District" />
+        </div>
+        <div class="ub-common-field">
+            <label>อำเภอ</label>
+            <input class="ub-input" @bind="Value.Amphur" />
+        </div>
+        <div class="ub-common-field">
+            <label>จังหวัด</label>
+            <select class="ub-input" @bind="Value.Province">
+                <option value="">-- เลือกจังหวัด --</option>
+                @foreach (var province in ProvinceOptions)
+                {
+                    <option value="@province.ProvinceName">@province.ProvinceName</option>
+                }
+            </select>
+        </div>
+        <div class="ub-common-field">
+            <label>รหัสไปรษณีย์</label>
+            <input class="ub-input" @bind="Value.PostalCode" />
+        </div>
+        <div class="ub-common-field">
+            <label>ประเทศ</label>
+            <input class="ub-input" @bind="Value.Country" />
+        </div>
+        <div class="ub-common-field">
+            <label>ผู้ติดต่อ</label>
+            <input class="ub-input" @bind="Value.ContactName" />
+        </div>
+        <div class="ub-common-field">
+            <label>มือถือ</label>
+            <input class="ub-input" @bind="Value.MobilePhone" />
+        </div>
+        <div class="ub-common-field">
+            <label>โทรศัพท์ 1</label>
+            <input class="ub-input" @bind="Value.Phone1" />
+        </div>
+        <div class="ub-common-field">
+            <label>โทรศัพท์ 2</label>
+            <input class="ub-input" @bind="Value.Phone2" />
+        </div>
+        <div class="ub-common-field">
+            <label>โทรศัพท์ 3</label>
+            <input class="ub-input" @bind="Value.Phone3" />
+        </div>
+        <div class="ub-common-field">
+            <label>Fax</label>
+            <input class="ub-input" @bind="Value.Fax" />
+        </div>
+        <div class="ub-common-field">
+            <label>Email 1</label>
+            <input class="ub-input" @bind="Value.Email1" />
+        </div>
+        <div class="ub-common-field">
+            <label>Email 2</label>
+            <input class="ub-input" @bind="Value.Email2" />
+        </div>
+        <div class="ub-common-field">
+            <label>Email 3</label>
+            <input class="ub-input" @bind="Value.Email3" />
+        </div>
+        <div class="ub-common-field ub-common-field-wide">
+            <label>Website</label>
+            <input class="ub-input" @bind="Value.Website" />
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public Address Value { get; set; } = new();
+
+    [Parameter]
+    public IReadOnlyList<Province> ProvinceOptions { get; set; } = [];
+}

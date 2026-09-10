@@ -19,4 +19,7 @@ public interface IEmployeeService
     Task DeleteAsync(
         long employeeId,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UB.Web.Data.Entities.Province>> GetProvincesAsync(
+        CancellationToken cancellationToken = default);
 }

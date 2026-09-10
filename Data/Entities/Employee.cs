@@ -1,4 +1,6 @@
-﻿namespace UB.Web.Data.Entities;
+﻿using System.ComponentModel.DataAnnotations.Schema;
+
+namespace UB.Web.Data.Entities;
 
 public sealed class Employee
 {
@@ -56,7 +58,11 @@ public sealed class Employee
 
     public decimal? TargetPerMonth { get; set; }
 
-    public ICollection<AdminUser> Users { get; set; } = [];
-
+    [NotMapped]
     public Address? Address { get; set; }
+
+    [NotMapped]
+    public History? History { get; set; }
+
+    public ICollection<AdminUser> Users { get; set; } = [];
 }

@@ -7,7 +7,6 @@
 @using UB.Web.Components.Shared
 @using CompanyEntity = UB.Web.Data.Entities.Company
 @using NoteEntity = UB.Web.Data.Entities.Note
-@using HistoryEntity = UB.Web.Data.Entities.History
 
 
 @inject ICompanyService CompanyService
@@ -168,128 +167,11 @@
         }
         else if (_activeTab == "ข้อมูลบริษัท")
         {
-            <CompanyHistory Model="_company.History!" />
+            <HistoryEditor Value="_company.History!" Title="ข้อมูลบริษัท" />
         }
         else if (_activeTab == "ที่อยู่")
         {
-            <section class="company-card">
-                <h2>ที่อยู่</h2>
-
-                <div class="company-form-grid">
-                    <div class="field field-wide">
-                        <label>ชื่อที่อยู่</label>
-                        <input class="ub-input" @bind="_company.Address!.AddressName" />
-                    </div>
-
-                    <div class="field">
-                        <label>เลขที่</label>
-                        <input class="ub-input" @bind="_company.Address!.AddressNo" />
-                    </div>
-
-                    <div class="field">
-                        <label>หมู่</label>
-                        <input class="ub-input" @bind="_company.Address!.GroupNo" />
-                    </div>
-
-                    <div class="field">
-                        <label>อาคาร</label>
-                        <input class="ub-input" @bind="_company.Address!.Building" />
-                    </div>
-
-                    <div class="field">
-                        <label>ซอย</label>
-                        <input class="ub-input" @bind="_company.Address!.Lane" />
-                    </div>
-
-                    <div class="field">
-                        <label>ถนน</label>
-                        <input class="ub-input" @bind="_company.Address!.Street" />
-                    </div>
-
-                    <div class="field">
-                        <label>ตำบล</label>
-                        <input class="ub-input" @bind="_company.Address!.District" />
-                    </div>
-
-                    <div class="field">
-                        <label>อำเภอ</label>
-                        <input class="ub-input" @bind="_company.Address!.Amphur" />
-                    </div>
-
-                    <div class="field">
-                        <label>จังหวัด</label>
-                        <select class="ub-input" @bind="_company.Address!.Province">
-                            <option value="">-- เลือกจังหวัด --</option>
-                            @foreach (var province in _provinces)
-                            {
-                                <option value="@province.ProvinceName">
-                                    @province.ProvinceName
-                                </option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="field">
-                        <label>รหัสไปรษณีย์</label>
-                        <input class="ub-input" @bind="_company.Address!.PostalCode" />
-                    </div>
-
-                    <div class="field">
-                        <label>ประเทศ</label>
-                        <input class="ub-input" @bind="_company.Address!.Country" />
-                    </div>
-
-                    <div class="field">
-                        <label>ผู้ติดต่อ</label>
-                        <input class="ub-input" @bind="_company.Address!.ContactName" />
-                    </div>
-
-                    <div class="field">
-                        <label>มือถือ</label>
-                        <input class="ub-input" @bind="_company.Address!.MobilePhone" />
-                    </div>
-
-                    <div class="field">
-                        <label>โทรศัพท์ 1</label>
-                        <input class="ub-input" @bind="_company.Address!.Phone1" />
-                    </div>
-
-                    <div class="field">
-                        <label>โทรศัพท์ 2</label>
-                        <input class="ub-input" @bind="_company.Address!.Phone2" />
-                    </div>
-
-                    <div class="field">
-                        <label>โทรศัพท์ 3</label>
-                        <input class="ub-input" @bind="_company.Address!.Phone3" />
-                    </div>
-
-                    <div class="field">
-                        <label>Fax</label>
-                        <input class="ub-input" @bind="_company.Address!.Fax" />
-                    </div>
-
-                    <div class="field">
-                        <label>Email 1</label>
-                        <input class="ub-input" @bind="_company.Address!.Email1" />
-                    </div>
-
-                    <div class="field">
-                        <label>Email 2</label>
-                        <input class="ub-input" @bind="_company.Address!.Email2" />
-                    </div>
-
-                    <div class="field">
-                        <label>Email 3</label>
-                        <input class="ub-input" @bind="_company.Address!.Email3" />
-                    </div>
-
-                    <div class="field field-wide">
-                        <label>Website</label>
-                        <input class="ub-input" @bind="_company.Address!.Website" />
-                    </div>
-                </div>
-            </section>
+            <AddressEditor Value="_company.Address!" ProvinceOptions="_provinces" />
         }
         else if (_activeTab == "ข้อมูลการจดทะเบียน")
         {
