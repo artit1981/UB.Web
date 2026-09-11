@@ -16,6 +16,7 @@ using UB.Web.Services.Note;
 using UB.Web.Services.Master;
 using UB.Web.Services.Permission;
 using UB.Web.Services.Position;
+using UB.Web.Services.ProductBrandMaster;
 using UB.Web.Services.ProvinceMaster;
 using UB.Web.Services.Territory;
 using UB.Web.Services.Unit;
@@ -172,6 +173,10 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IPositionService,
     PositionService>();
+
+builder.Services.AddScoped<
+    IProductBrandService,
+    ProductBrandService>();
 builder.Services.AddScoped<
     ITerritoryService,
     TerritoryService>();

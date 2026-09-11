@@ -1,0 +1,254 @@
+@page "/master/product-brand/edit"
+@page "/master/product-brand/edit/{ProductBrandId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using UB.Web.Services.Note
+@using ProductBrandEntity = UB.Web.Data.Entities.ProductBrand
+
+@inject UB.Web.Services.ProductBrandMaster.IProductBrandService ProductBrandService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_productBrandId == 0 ? "เพิ่มยี่ห้อสินค้า" : "แก้ไขยี่ห้อสินค้า")</PageTitle>
+
+<MasterPage Title="@(_productBrandId == 0 ? "เพิ่มยี่ห้อสินค้า" : "แก้ไขยี่ห้อสินค้า")"
+            Subtitle="@($"ข้อมูลยี่ห้อสินค้า{(_productBrandId != 0 ? $" · ID: {_productBrandId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <MasterButton Text="กลับรายการยี่ห้อสินค้า" OnClick="Cancel" />
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_productBrand is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสยี่ห้อสินค้า" Required="true">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_productBrand.IdCode"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อยี่ห้อสินค้า" Required="true">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_productBrand.NameThai"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อยี่ห้อสินค้า (Eng)">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_productBrand.NameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea"
+                                      maxlength="100"
+                                      @bind="_productBrand.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_productBrand.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                            RefId="_productBrand.ProductBrandId"
+                            RefTable="ProductBrand"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับยี่ห้อสินค้า" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_productBrand.ProductBrandId"
+                                      RefTable="ProductBrand" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_productBrand.CreateBy"
+                                CreateByUserName="@_productBrand.CreateByUserName"
+                                CreateTime="@_productBrand.CreateTime"
+                                ModifiedById="@_productBrand.ModifiedBy"
+                                ModifiedByUserName="@_productBrand.ModifiedByUserName"
+                                ModifiedTime="@_productBrand.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? ProductBrandId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
+        "ผู้บันทึก"
+    ];
+
+    private long _productBrandId;
+    private ProductBrandEntity? _productBrand;
+    private List<Note> _notes = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _productBrandId = ProductBrandId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/product-brand");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลยี่ห้อสินค้า";
+            return;
+        }
+
+        _canSave = _productBrandId == 0 ? permission.CanAdd : permission.CanEdit;
+
+        if (!_canSave)
+        {
+            _error = _productBrandId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มยี่ห้อสินค้า"
+                : "คุณไม่มีสิทธิ์แก้ไขยี่ห้อสินค้า";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            if (_productBrandId == 0)
+            {
+                _productBrand = new ProductBrandEntity
+                {
+                    IsInActive = 0,
+                    IsDelete = 0
+                };
+            }
+            else
+            {
+                _productBrand = await ProductBrandService.GetByIdAsync(_productBrandId);
+
+                if (_productBrand is null)
+                {
+                    _error = "ไม่พบข้อมูลยี่ห้อสินค้าที่ต้องการแก้ไข";
+                    return;
+                }
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "ProductBrand",
+                    _productBrandId)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_productBrand is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_productBrand.IdCode))
+        {
+            _error = "กรุณาระบุรหัสยี่ห้อสินค้า";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_productBrand.NameThai))
+        {
+            _error = "กรุณาระบุชื่อยี่ห้อสินค้า";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var id = await ProductBrandService.SaveAsync(_productBrand);
+
+            await NoteService.SaveAsync(
+                "ProductBrand",
+                id,
+                _notes);
+
+            Navigation.NavigateTo("/master/product-brand");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/master/product-brand");
+    }
+}

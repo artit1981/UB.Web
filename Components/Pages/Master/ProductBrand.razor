@@ -1,0 +1,189 @@
+@page "/master/product-brand"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Components.Shared
+@using ProductBrandEntity = UB.Web.Data.Entities.ProductBrand
+
+@inject UB.Web.Services.ProductBrandMaster.IProductBrandService ProductBrandService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>ยี่ห้อสินค้า</PageTitle>
+
+<MasterListPage Title="ยี่ห้อสินค้า"
+                Subtitle="จัดการข้อมูลยี่ห้อสินค้า"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_items.Count">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มยี่ห้อสินค้า" Variant="Primary" OnClick="AddProductBrand" />
+        }
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="รหัส / ชื่อยี่ห้อ / ชื่ออังกฤษ"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลยี่ห้อสินค้า</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>รหัสยี่ห้อสินค้า</th>
+                        <th>ชื่อยี่ห้อสินค้า</th>
+                        <th>ชื่อยี่ห้อสินค้า (Eng)</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.ProductBrandId</td>
+                            <td>@item.IdCode</td>
+                            <td class="ub-master-name">@item.NameThai</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.NameEng) ? "-" : item.NameEng)</td>
+                            <td class="col-status">
+                                <MasterStatusBadge Active="@((item.IsInActive ?? 0) == 0)" />
+                            </td>
+                            <td class="col-date">@FormatDate(item.ModifiedTime)</td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข" Small="true" OnClick="() => EditProductBrand(item.ProductBrandId)" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => AskDelete(item)" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.NameThai ?? string.Empty)"
+                    BodyPrefix="ต้องการลบยี่ห้อสินค้า"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private List<ProductBrandEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private ProductBrandEntity? _deleteTarget;
+
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/master/product-brand");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลยี่ห้อสินค้า";
+            return;
+        }
+
+        _canAdd = permission.CanAdd;
+        _canEdit = permission.CanEdit;
+        _canDelete = permission.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = (await ProductBrandService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally { _loading = false; }
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await LoadAsync();
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        await LoadAsync();
+    }
+
+    private void AddProductBrand()
+    {
+        if (_canAdd) Navigation.NavigateTo("/master/product-brand/edit");
+    }
+
+    private void EditProductBrand(long id)
+    {
+        if (_canEdit) Navigation.NavigateTo($"/master/product-brand/edit/{id}");
+    }
+
+    private void AskDelete(ProductBrandEntity item)
+    {
+        if (_canDelete) _deleteTarget = item;
+    }
+
+    private void CloseDelete()
+    {
+        if (!_deleting) _deleteTarget = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting) return;
+        _deleting = true;
+        _error = null;
+        try
+        {
+            await ProductBrandService.DeleteAsync(_deleteTarget.ProductBrandId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _deleting = false; }
+    }
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}
