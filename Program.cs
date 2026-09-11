@@ -18,6 +18,7 @@ using UB.Web.Services.Permission;
 using UB.Web.Services.Position;
 using UB.Web.Services.ProvinceMaster;
 using UB.Web.Services.Territory;
+using UB.Web.Services.Unit;
 using UB.Web.State;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -171,13 +172,15 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IPositionService,
     PositionService>();
-
-builder.Services.AddScoped<
-    IProvinceService,
-    ProvinceService>();
 builder.Services.AddScoped<
     ITerritoryService,
     TerritoryService>();
+
+builder.Services.AddScoped<IProvinceService, ProvinceService>();
+
+builder.Services.AddScoped<
+    IUnitService,
+    UnitService>();
 
 builder.Services.AddScoped<
     IDepartmentService,

@@ -45,6 +45,9 @@ public static class MenuRouteRegistry
             ["Province"] = "/master/province",
             ["ProvinceControl"] = "/master/province",
             ["จังหวัด"] = "/master/province",
+            ["Unit"] = "/master/unit",
+            ["UnitControl"] = "/master/unit",
+            ["หน่วยนับ"] = "/master/unit",
         };
 
     public static bool TryGetRoute(
@@ -111,6 +114,13 @@ public static class MenuRouteRegistry
             key.Contains("จังหวัด", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/province";
+            return true;
+        }
+
+        if (key.Contains("unit", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("หน่วยนับ", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/unit";
             return true;
         }
 

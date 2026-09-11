@@ -21,6 +21,7 @@ public sealed class UBDbContext : DbContext
     public DbSet<Territory> Territories => Set<Territory>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Province> Provinces => Set<Province>();
+    public DbSet<Unit> Units => Set<Unit>();
     public DbSet<EmployeeLookupOption> EmployeeLookupOptions => Set<EmployeeLookupOption>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();
