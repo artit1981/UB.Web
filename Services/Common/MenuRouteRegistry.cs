@@ -28,6 +28,14 @@ public static class MenuRouteRegistry
             ["DepartmentControl"] = "/master/department",
             ["แผนก"] = "/master/department",
 
+            // Basic masters
+            ["Prefix"] = "/master/prefix",
+            ["PrefixControl"] = "/master/prefix",
+            ["คำนำหน้า"] = "/master/prefix",
+            ["Territory"] = "/master/territory",
+            ["TerritoryControl"] = "/master/territory",
+            ["เขตการขาย"] = "/master/territory",
+
             // Position
             ["Position"] = "/master/position",
             ["PositionControl"] = "/master/position",
@@ -70,6 +78,20 @@ public static class MenuRouteRegistry
             key.Contains("แผนก", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/department";
+            return true;
+        }
+
+        if (key.Contains("prefix", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("คำนำหน้า", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/prefix";
+            return true;
+        }
+
+        if (key.Contains("territory", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("เขตการขาย", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/territory";
             return true;
         }
 

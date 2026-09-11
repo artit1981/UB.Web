@@ -224,6 +224,35 @@
 
 .ub-master-filter-field {
     width: min(600px, 100%);
+    flex: 0 1 600px;
+    min-width: 0;
+}
+
+.ub-master-search-input {
+    width: 100%;
+}
+
+.ub-master-search-input .ub-input,
+.ub-master-search-input input,
+.ub-master-search-input select {
+    width: 100%;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid #b9c9d9;
+    border-radius: 5px;
+    background: #fff;
+    color: #253b53;
+    font: inherit;
+    font-size: 13px;
+}
+
+.ub-master-search-input .ub-input:focus,
+.ub-master-search-input input:focus,
+.ub-master-search-input select:focus {
+    outline: none;
+    border-color: #4380b6;
+    box-shadow: 0 0 0 2px rgba(67,128,182,.10);
 }
 
 .ub-master-filter-field label {
@@ -390,6 +419,7 @@
 
     .ub-master-filter-field {
         width: 100%;
+        flex: 1 1 auto;
     }
 
     .ub-master-filter-actions {

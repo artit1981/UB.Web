@@ -16,6 +16,7 @@ using UB.Web.Services.Note;
 using UB.Web.Services.Master;
 using UB.Web.Services.Permission;
 using UB.Web.Services.Position;
+using UB.Web.Services.Territory;
 using UB.Web.State;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -169,6 +170,9 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IPositionService,
     PositionService>();
+builder.Services.AddScoped<
+    ITerritoryService,
+    TerritoryService>();
 
 builder.Services.AddScoped<
     IDepartmentService,
