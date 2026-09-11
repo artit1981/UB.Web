@@ -22,4 +22,19 @@ public interface IEmployeeService
 
     Task<IReadOnlyList<UB.Web.Data.Entities.Province>> GetProvincesAsync(
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetPositionOptionsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetEmpGroupOptionsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetTerritoryOptionsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetPrefixThaiOptionsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetPrefixEngOptionsAsync(
+        CancellationToken cancellationToken = default);
 }

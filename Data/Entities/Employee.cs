@@ -59,6 +59,12 @@ public sealed class Employee
     public decimal? TargetPerMonth { get; set; }
 
     [NotMapped]
+    public string? CreateByUserName { get; set; }
+
+    [NotMapped]
+    public string? ModifiedByUserName { get; set; }
+
+    [NotMapped]
     public Address? Address { get; set; }
 
     [NotMapped]

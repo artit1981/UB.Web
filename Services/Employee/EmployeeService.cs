@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
 using UB.Web.Data.Entities;
 using UB.Web.Services.Common;
+using UB.Web.Services.Master;
+using UB.Web.Services.Position;
 
 using EmployeeEntity = UB.Web.Data.Entities.Employee;
 using FileAttachmentEntity = UB.Web.Data.Entities.FileAttachment;
@@ -15,15 +17,21 @@ public sealed class EmployeeService : IEmployeeService
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
     private readonly ICurrentMenuPermissionService _menuPermissionService;
     private readonly AuthenticationStateProvider _authenticationStateProvider;
+    private readonly IBasicMasterService _basicMasterService;
+    private readonly IPositionService _positionService;
 
     public EmployeeService(
         IDbContextFactory<UBDbContext> dbFactory,
         ICurrentMenuPermissionService menuPermissionService,
-        AuthenticationStateProvider authenticationStateProvider)
+        AuthenticationStateProvider authenticationStateProvider,
+        IBasicMasterService basicMasterService,
+        IPositionService positionService)
     {
         _dbFactory = dbFactory;
         _menuPermissionService = menuPermissionService;
         _authenticationStateProvider = authenticationStateProvider;
+        _basicMasterService = basicMasterService;
+        _positionService = positionService;
     }
 
     public async Task<IReadOnlyList<EmployeeEntity>> GetListAsync(
@@ -103,6 +111,8 @@ public sealed class EmployeeService : IEmployeeService
             .OrderBy(x => x.UserName)
             .ToListAsync(cancellationToken);
 
+        await LoadAuditNamesAsync(db, employee, cancellationToken);
+
         return employee;
     }
 
@@ -116,6 +126,83 @@ public sealed class EmployeeService : IEmployeeService
             .Where(x => (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0)
             .OrderBy(x => x.ProvinceName)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetPositionOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _positionService.GetListAsync(null, cancellationToken);
+        return items
+            .Where(x => (x.IsInActive ?? 0) == 0)
+            .Select(x => new UB.Web.Models.Employee.EmployeeLookupOption
+            {
+                Id = x.PositionId,
+                Code = x.Code,
+                Name = x.NameThai
+            })
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetEmpGroupOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _basicMasterService.GetListAsync("EmpGroup", true, cancellationToken);
+        return items
+            .Select(x => new UB.Web.Models.Employee.EmployeeLookupOption
+            {
+                Id = x.Id,
+                Code = x.CodeThai,
+                Name = x.CodeThai
+            })
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetTerritoryOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var connection = db.Database.GetDbConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT TerritoryID AS ID, TerritoryCode, NameThai " +
+            "FROM Territory WHERE IsDelete = 0 AND IsInActive = 0 " +
+            "ORDER BY TerritoryCode, NameThai";
+
+        var result = new List<UB.Web.Models.Employee.EmployeeLookupOption>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            result.Add(new UB.Web.Models.Employee.EmployeeLookupOption
+            {
+                Id = Convert.ToInt64(reader["ID"]),
+                Code = reader["TerritoryCode"] == DBNull.Value ? null : Convert.ToString(reader["TerritoryCode"]),
+                Name = reader["NameThai"] == DBNull.Value ? null : Convert.ToString(reader["NameThai"])
+            });
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetPrefixThaiOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _basicMasterService.GetListAsync("Prefix", true, cancellationToken);
+        return items.Select(x => new UB.Web.Models.Employee.EmployeeLookupOption
+        {
+            Id = x.Id, Code = x.CodeThai, Name = x.CodeThai
+        }).ToList();
+    }
+
+    public async Task<IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption>> GetPrefixEngOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _basicMasterService.GetListAsync("Prefix", true, cancellationToken);
+        return items.Select(x => new UB.Web.Models.Employee.EmployeeLookupOption
+        {
+            Id = x.Id, Code = x.CodeEng, Name = x.CodeEng
+        }).ToList();
     }
 
     public async Task<long> SaveAsync(
@@ -367,6 +454,36 @@ public sealed class EmployeeService : IEmployeeService
         }
 
         employee.HistoryId = history.HistoryId;
+    }
+
+    private static async Task LoadAuditNamesAsync(
+        UBDbContext db,
+        EmployeeEntity employee,
+        CancellationToken cancellationToken)
+    {
+        var ids = new[] { employee.CreateBy, employee.ModifiedBy }
+            .Where(x => x.HasValue && x.Value > 0)
+            .Select(x => x!.Value)
+            .Distinct()
+            .ToList();
+
+        foreach (var userId in ids)
+        {
+            var userName = await db.AdminUsers
+                .AsNoTracking()
+                .Where(x => x.UserId == userId && (x.IsDelete ?? 0) == 0)
+                .Select(x => x.UserName)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (employee.CreateBy == userId)
+                employee.CreateByUserName = userName;
+
+            if (employee.ModifiedBy == userId)
+                employee.ModifiedByUserName = userName;
+        }
+
+        if (employee.ModifiedBy == employee.CreateBy)
+            employee.ModifiedByUserName = employee.CreateByUserName;
     }
 
     private async Task<long?> GetCurrentUserIdAsync()

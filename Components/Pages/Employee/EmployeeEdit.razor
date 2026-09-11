@@ -2,8 +2,9 @@
 @page "/employee/edit/{EmployeeId:long}"
 @rendermode InteractiveServer
 
-@using UB.Web.Data.Entities
 @using UB.Web.Components.Shared
+@using UB.Web.Data.Entities
+@using UB.Web.Models.Employee
 @using EmployeeEntity = UB.Web.Data.Entities.Employee
 
 @inject UB.Web.Services.Employee.IEmployeeService EmployeeService
@@ -13,287 +14,255 @@
 
 <PageTitle>@(_employeeId == 0 ? "เพิ่มพนักงาน" : "แก้ไขพนักงาน")</PageTitle>
 
-<div class="company-page employee-edit-page">
-    <div class="company-toolbar">
-        <div>
-            <h1>@(_employeeId == 0 ? "เพิ่มพนักงาน" : "แก้ไขพนักงาน")</h1>
-            <div class="company-subtitle">
-                ข้อมูลพนักงาน
-                @if (_employeeId != 0)
-                {
-                    <span> · ID: @_employeeId</span>
-                }
-            </div>
-        </div>
+<MasterPage Title="@(_employeeId == 0 ? "เพิ่มพนักงาน" : "แก้ไขพนักงาน")"
+            Subtitle="@($"ข้อมูลพนักงาน{(_employeeId != 0 ? $" · ID: {_employeeId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
 
-        <div class="company-toolbar-actions">
-            @if (_canSave)
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="@SaveAsync" />
+        }
+        <MasterButton Text="ยกเลิก"
+                      Disabled="@_saving"
+                      OnClick="@Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <MasterButton Text="กลับรายการพนักงาน" OnClick="@Cancel" />
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard><div class="ub-master-empty">กำลังโหลดข้อมูล...</div></MasterCard>
+        }
+        else if (_employee is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
             {
-                <button class="ub-btn ub-btn-primary" type="button"
-                        @onclick="SaveAsync" disabled="@_saving">
-                    @(_saving ? "กำลังบันทึก..." : "บันทึก")
-                </button>
-            }
-            <button class="ub-btn" type="button"
-                    @onclick="Cancel" disabled="@_saving">
-                ยกเลิก
-            </button>
-        </div>
-    </div>
-
-    @if (_error is not null)
-    {
-        <div class="company-error">@_error</div>
-    }
-
-    @if (!_canSave && _error is not null)
-    {
-        <div class="company-card company-access-denied">
-            <h2>ไม่สามารถแก้ไขข้อมูล</h2>
-            <div>@_error</div>
-            <div class="company-toolbar-actions">
-                <button class="ub-btn" type="button" @onclick="Cancel">
-                    กลับรายการพนักงาน
-                </button>
-            </div>
-        </div>
-    }
-    else if (_loading)
-    {
-        <div class="company-card">
-            <div class="company-empty">กำลังโหลดข้อมูล...</div>
-        </div>
-    }
-    else if (_employee is not null)
-    {
-        <div class="company-tabs">
-            @foreach (var tab in Tabs)
-            {
-                <button class="company-tab @(tab == _activeTab ? "selected" : "")"
-                        type="button"
-                        @onclick="() => _activeTab = tab">
-                    @tab
-                </button>
-            }
-        </div>
-
-        @if (_activeTab == "ข้อมูลทั่วไป")
-        {
-            <section class="company-card">
-                <h2>ข้อมูลทั่วไป</h2>
-                <div class="company-form-grid">
-                    <div class="field">
-                        <label>รหัสพนักงาน <span>*</span></label>
-                        <input class="ub-input" @bind="_employee.EmpCode" />
-                    </div>
-                    <div class="field">
-                        <label>คำนำหน้า</label>
-                        <input class="ub-input" @bind="_employee.Title" />
-                    </div>
-                    <div class="field">
-                        <label>ชื่อ <span>*</span></label>
-                        <input class="ub-input" @bind="_employee.Firstname" />
-                    </div>
-                    <div class="field">
-                        <label>นามสกุล</label>
-                        <input class="ub-input" @bind="_employee.LastName" />
-                    </div>
-                    <div class="field">
-                        <label>ชื่อเล่น</label>
-                        <input class="ub-input" @bind="_employee.NickName" />
-                    </div>
-                    <div class="field">
-                        <label>วันที่เริ่มงาน</label>
-                        <input class="ub-input" type="date"
-                               value="@FormatDateInput(_employee.StartDate)"
-                               @onchange="SetStartDate" />
-                    </div>
-                    <div class="field">
-                        <label>สถานะการทำงาน</label>
-                        <input class="ub-input" @bind="_employee.WorkingStatus" />
-                    </div>
-                    <div class="field">
-                        <label>ระดับการมองเห็น <span>*</span></label>
-                        <input class="ub-input" type="number"
-                               @bind="_employee.ViewLevel" />
-                    </div>
-                    <div class="field field-wide">
-                        <label>หมายเหตุ</label>
-                        <textarea class="ub-input ub-textarea"
-                                  @bind="_employee.Remark"></textarea>
-                    </div>
-                </div>
-            </section>
-        }
-        else if (_activeTab == "ข้อมูลส่วนตัว")
-        {
-            <HistoryEditor Value="_employee.History!" />
-        }
-        else if (_activeTab == "ข้อมูลการทำงาน")
-        {
-            <section class="company-card">
-                <h2>ข้อมูลการทำงาน</h2>
-                <div class="company-form-grid">
-                    <div class="field">
-                        <label>ตำแหน่ง</label>
-                        <input class="ub-input" value="@FormatId(_employee.PositionId)" readonly />
-                        <small class="employee-field-help">
-                            จะแทนด้วยรายการ Position เมื่อ Master Position พร้อมใช้งาน
-                        </small>
-                    </div>
-                    <div class="field">
-                        <label>กลุ่มพนักงาน</label>
-                        <input class="ub-input" value="@FormatId(_employee.EmpGroupId)" readonly />
-                        <small class="employee-field-help">
-                            จะแทนด้วยรายการ EmpGroup เมื่อ Master พร้อมใช้งาน
-                        </small>
-                    </div>
-                    <div class="field">
-                        <label>เขตการขาย</label>
-                        <input class="ub-input" value="@FormatId(_employee.TerritoryId)" readonly />
-                        <small class="employee-field-help">
-                            จะแทนด้วยรายการ Territory เมื่อ Master พร้อมใช้งาน
-                        </small>
-                    </div>
-
-                </div>
-            </section>
-        }
-        else if (_activeTab == "ข้อมูลภาษาอังกฤษ")
-        {
-            <section class="company-card">
-                <h2>ข้อมูลภาษาอังกฤษ</h2>
-                <div class="company-form-grid">
-                    <div class="field">
-                        <label>คำนำหน้า (English)</label>
-                        <input class="ub-input" @bind="_employee.TitleEng" />
-                    </div>
-                    <div class="field">
-                        <label>ชื่อ (English)</label>
-                        <input class="ub-input" @bind="_employee.FirstnameEng" />
-                    </div>
-                    <div class="field">
-                        <label>นามสกุล (English)</label>
-                        <input class="ub-input" @bind="_employee.LastNameEng" />
-                    </div>
-                </div>
-            </section>
-        }
-        else if (_activeTab == "ข้อมูลการขาย")
-        {
-            <section class="company-card">
-                <h2>ข้อมูลการขาย</h2>
-                <div class="company-form-grid">
-                    <div class="field">
-                        <label>Commission</label>
-                        <input class="ub-input" type="number" step="0.01"
-                               @bind="_employee.Commission" />
-                    </div>
-                    <div class="field">
-                        <label>Commission ID</label>
-                        <input class="ub-input" type="number"
-                               @bind="_employee.CommissionId" />
-                    </div>
-                    <div class="field">
-                        <label>Target ต่อเดือน</label>
-                        <input class="ub-input" type="number" step="0.01"
-                               @bind="_employee.TargetPerMonth" />
-                    </div>
-                    <div class="field">
-                        <label>สถานะ</label>
-                        <select class="ub-input" @bind="_employee.IsInActive">
-                            <option value="0">ใช้งาน</option>
-                            <option value="1">ไม่ใช้งาน</option>
-                        </select>
-                    </div>
-                </div>
-            </section>
-        }
-        else if (_activeTab == "ที่อยู่")
-        {
-            <AddressEditor Value="_employee.Address!" ProvinceOptions="_provinces" />
-        }
-        else if (_activeTab == "ผู้ใช้งานระบบ")
-        {
-            <section class="company-card">
-                <h2>ผู้ใช้งานระบบ</h2>
-                @if (_employee.Users.Count == 0)
-                {
-                    <div class="company-placeholder">
-                        ยังไม่มีบัญชีผู้ใช้งานที่เชื่อมกับพนักงานรายนี้
-                    </div>
-                }
-                else
-                {
-                    <div class="company-table-wrap">
-                        <table class="company-table">
-                            <thead>
-                                <tr>
-                                    <th>User ID</th>
-                                    <th>Username</th>
-                                    <th>Privilege ID</th>
-                                    <th>สถานะ</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var user in _employee.Users)
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสพนักงาน" Required="true">
+                            <input class="ub-input" @bind="_employee.EmpCode" />
+                        </MasterField>
+                        <MasterField Label="คำนำหน้า">
+                            <select class="ub-input" @bind="_employee.Title">
+                                <option value="">-- เลือก --</option>
+                                @foreach (var x in _prefixThaiOptions)
                                 {
-                                    <tr>
-                                        <td>@user.UserId</td>
-                                        <td>@user.UserName</td>
-                                        <td>@(user.PrivilegeId?.ToString() ?? "-")</td>
-                                        <td>@((user.IsInActive ?? 0) == 0 ? "ใช้งาน" : "ไม่ใช้งาน")</td>
-                                    </tr>
+                                    <option value="@x.Name">@x.Name</option>
                                 }
-                            </tbody>
-                        </table>
+                            </select>
+                        </MasterField>
+                        <MasterField Label="ชื่อ" Required="true">
+                            <input class="ub-input" @bind="_employee.Firstname" />
+                        </MasterField>
+                        <MasterField Label="นามสกุล">
+                            <input class="ub-input" @bind="_employee.LastName" />
+                        </MasterField>
+                        <MasterField Label="ชื่อเล่น">
+                            <input class="ub-input" @bind="_employee.NickName" />
+                        </MasterField>
+                        <MasterField Label="วันที่เริ่มงาน">
+                            <input class="ub-input" type="date"
+                                   value="@FormatDateInput(_employee.StartDate)"
+                                   @onchange="SetStartDate" />
+                        </MasterField>
+                        <MasterField Label="สถานะการทำงาน">
+                            <select class="ub-input" @bind="_employee.WorkingStatus">
+                                <option value="">-- เลือก --</option>
+                                @foreach (var status in WorkingStatuses)
+                                {
+                                    <option value="@status">@status</option>
+                                }
+                            </select>
+                        </MasterField>
+                        <MasterField Label="ระดับการมองเห็น" Required="true">
+                            <select class="ub-input" @bind="_employee.ViewLevel">
+                                <option value="1">ระดับ 1</option>
+                                <option value="2">ระดับ 2</option>
+                                <option value="3">ระดับ 3</option>
+                            </select>
+                        </MasterField>
+                        <MasterField Label="หมายเหตุ" Wide="true">
+                            <textarea class="ub-input ub-textarea" @bind="_employee.Remark"></textarea>
+                        </MasterField>
                     </div>
-                }
-            </section>
+                </MasterCard>
+            }
+            else if (_activeTab == "ข้อมูลส่วนตัว")
+            {
+                <HistoryEditor Value="_employee.History!" />
+            }
+            else if (_activeTab == "ข้อมูลการทำงาน")
+            {
+                <MasterCard Title="ข้อมูลการทำงาน">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="ตำแหน่ง">
+                            <select class="ub-input" @bind="_employee.PositionId">
+                                <option value="">-- เลือกตำแหน่ง --</option>
+                                @foreach (var x in _positionOptions)
+                                {
+                                    <option value="@x.Id">@x.Code - @x.Name</option>
+                                }
+                            </select>
+                        </MasterField>
+                        <MasterField Label="กลุ่มพนักงาน">
+                            <select class="ub-input" @bind="_employee.EmpGroupId">
+                                <option value="">-- เลือกกลุ่มพนักงาน --</option>
+                                @foreach (var x in _empGroupOptions)
+                                {
+                                    <option value="@x.Id">@x.Code - @x.Name</option>
+                                }
+                            </select>
+                        </MasterField>
+                        <MasterField Label="เขตการขาย">
+                            <select class="ub-input" @bind="_employee.TerritoryId">
+                                <option value="">-- เลือกเขตการขาย --</option>
+                                @foreach (var x in _territoryOptions)
+                                {
+                                    <option value="@x.Id">@x.Code - @x.Name</option>
+                                }
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "ข้อมูลภาษาอังกฤษ")
+            {
+                <MasterCard Title="ข้อมูลภาษาอังกฤษ">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="คำนำหน้า (English)">
+                            <select class="ub-input" @bind="_employee.TitleEng">
+                                <option value="">-- Select --</option>
+                                @foreach (var x in _prefixEngOptions)
+                                {
+                                    <option value="@x.Name">@x.Name</option>
+                                }
+                            </select>
+                        </MasterField>
+                        <MasterField Label="ชื่อ (English)">
+                            <input class="ub-input" @bind="_employee.FirstnameEng" />
+                        </MasterField>
+                        <MasterField Label="นามสกุล (English)">
+                            <input class="ub-input" @bind="_employee.LastNameEng" />
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "ข้อมูลการขาย")
+            {
+                <MasterCard Title="ข้อมูลการขาย">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="Commission">
+                            <input class="ub-input" type="number" step="0.01" @bind="_employee.Commission" />
+                        </MasterField>
+                        <MasterField Label="Commission ID">
+                            <input class="ub-input" type="number" @bind="_employee.CommissionId" />
+                        </MasterField>
+                        <MasterField Label="Target ต่อเดือน">
+                            <input class="ub-input" type="number" step="0.01" @bind="_employee.TargetPerMonth" />
+                        </MasterField>
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input" @bind="_employee.IsInActive">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "ที่อยู่")
+            {
+                <AddressEditor Value="_employee.Address!" ProvinceOptions="_provinces" />
+            }
+            else if (_activeTab == "ผู้ใช้งานระบบ")
+            {
+                <MasterCard Title="ผู้ใช้งานระบบ">
+                    @if (_employee.Users.Count == 0)
+                    {
+                        <div class="ub-master-empty">ยังไม่มีบัญชีผู้ใช้งานที่เชื่อมกับพนักงานรายนี้</div>
+                    }
+                    else
+                    {
+                        <div class="ub-master-table-wrap">
+                            <table class="ub-master-table">
+                                <thead><tr><th>User ID</th><th>Username</th><th>Privilege ID</th><th>สถานะ</th></tr></thead>
+                                <tbody>
+                                    @foreach (var user in _employee.Users)
+                                    {
+                                        <tr>
+                                            <td>@user.UserId</td>
+                                            <td>@user.UserName</td>
+                                            <td>@(user.PrivilegeId?.ToString() ?? "-")</td>
+                                            <td><MasterStatusBadge Active="@((user.IsInActive ?? 0) == 0)" /></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes" RefId="_employee.EmpId" RefTable="Employee"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับพนักงานนี้" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_employee.EmpId" RefTable="Employee" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_employee.CreateBy"
+                                CreateByUserName="@_employee.CreateByUserName"
+                                CreateTime="@_employee.CreateTime"
+                                ModifiedById="@_employee.ModifiedBy"
+                                ModifiedByUserName="@_employee.ModifiedByUserName"
+                                ModifiedTime="@_employee.ModifiedTime" />
+                </MasterCard>
+            }
         }
-        else if (_activeTab == "บันทึกข้อความ")
-        {
-            <NoteEditor Notes="_notes"
-                        RefId="_employee.EmpId"
-                        RefTable="Employee"
-                        HelpText="บันทึกข้อความที่เกี่ยวข้องกับพนักงานนี้" />
-        }
-        else if (_activeTab == "ไฟล์แนบ")
-        {
-            <FileAttachmentEditor RefId="_employee.EmpId"
-                                  RefTable="Employee" />
-        }
-        else if (_activeTab == "ผู้บันทึก")
-        {
-            <AuditPanel CreateBy="_employee.CreateBy"
-                        CreateTime="_employee.CreateTime"
-                        ModifiedBy="_employee.ModifiedBy"
-                        ModifiedTime="_employee.ModifiedTime" />
-        }
-    }
-</div>
+    </ChildContent>
+</MasterPage>
 
 @code {
     [Parameter] public long? EmployeeId { get; set; }
 
     private static readonly string[] Tabs =
     [
-        "ข้อมูลทั่วไป",
-        "ข้อมูลส่วนตัว",
-        "ข้อมูลการทำงาน",
-        "ข้อมูลภาษาอังกฤษ",
-        "ข้อมูลการขาย",
-        "ที่อยู่",
-        "ผู้ใช้งานระบบ",
-        "บันทึกข้อความ",
-        "ไฟล์แนบ",
-        "ผู้บันทึก"
+        "ข้อมูลทั่วไป", "ข้อมูลส่วนตัว", "ข้อมูลการทำงาน", "ข้อมูลภาษาอังกฤษ",
+        "ข้อมูลการขาย", "ที่อยู่", "ผู้ใช้งานระบบ", "บันทึกข้อความ", "ไฟล์แนบ", "ผู้บันทึก"
+    ];
+
+    private static readonly string[] WorkingStatuses =
+    [
+        "ทำงาน", "ลาออก", "พักงาน", "เลิกจ้าง", "เกษียณอายุ", "โอนย้าย"
     ];
 
     private long _employeeId;
     private EmployeeEntity? _employee;
     private List<Province> _provinces = [];
     private List<Note> _notes = [];
+    private List<EmployeeLookupOption> _positionOptions = [];
+    private List<EmployeeLookupOption> _empGroupOptions = [];
+    private List<EmployeeLookupOption> _territoryOptions = [];
+    private List<EmployeeLookupOption> _prefixThaiOptions = [];
+    private List<EmployeeLookupOption> _prefixEngOptions = [];
     private string _activeTab = "ข้อมูลทั่วไป";
     private bool _loading;
     private bool _saving;
@@ -303,7 +272,6 @@
     protected override async Task OnInitializedAsync()
     {
         _employeeId = EmployeeId ?? 0;
-
         var permission = await MenuPermissionService.GetAsync("/employee");
 
         if (permission is null)
@@ -313,20 +281,25 @@
         }
 
         _canSave = _employeeId == 0 ? permission.CanAdd : permission.CanEdit;
-
         if (!_canSave)
         {
-            _error = _employeeId == 0
-                ? "คุณไม่มีสิทธิ์เพิ่มพนักงาน"
-                : "คุณไม่มีสิทธิ์แก้ไขพนักงาน";
+            _error = _employeeId == 0 ? "คุณไม่มีสิทธิ์เพิ่มพนักงาน" : "คุณไม่มีสิทธิ์แก้ไขพนักงาน";
             return;
         }
 
         _loading = true;
-
         try
         {
+            // The lookup methods return different result types, so Task.WhenAll
+            // cannot be used here (it resolves to the non-generic Task overload).
+            // Load them explicitly to keep the code strongly typed.
             _provinces = (await EmployeeService.GetProvincesAsync()).ToList();
+            _positionOptions = (await EmployeeService.GetPositionOptionsAsync()).ToList();
+            _empGroupOptions = (await EmployeeService.GetEmpGroupOptionsAsync()).ToList();
+            _territoryOptions = (await EmployeeService.GetTerritoryOptionsAsync()).ToList();
+            _prefixThaiOptions = (await EmployeeService.GetPrefixThaiOptionsAsync()).ToList();
+            _prefixEngOptions = (await EmployeeService.GetPrefixEngOptionsAsync()).ToList();
+
             if (_employeeId == 0)
             {
                 _employee = new EmployeeEntity
@@ -339,12 +312,10 @@
                     Address = new Address { Country = "ไทย" },
                     History = new History()
                 };
-                _notes = [];
             }
             else
             {
                 _employee = await EmployeeService.GetByIdAsync(_employeeId);
-
                 if (_employee is null)
                     _error = "ไม่พบข้อมูลพนักงาน";
                 else
@@ -355,58 +326,61 @@
                 }
             }
         }
-        catch (Exception ex)
-        {
-            _error = ex.Message;
-        }
-        finally
-        {
-            _loading = false;
-        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
     }
 
     private async Task SaveAsync()
     {
-        if (!_canSave || _employee is null || _saving)
+        if (!_canSave || _employee is null || _saving) return;
+
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_employee.EmpCode))
+        {
+            _error = "กรุณาระบุรหัสพนักงาน";
+            _activeTab = "ข้อมูลทั่วไป";
             return;
+        }
+        if (string.IsNullOrWhiteSpace(_employee.Firstname))
+        {
+            _error = "กรุณาระบุชื่อพนักงาน";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+        if (_employee.ViewLevel is null || _employee.ViewLevel <= 0)
+        {
+            _error = "กรุณาระบุสิทธิในลูกค้า";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (_employee.Commission is < 0) _employee.Commission = 0;
+        if (_employee.Commission > 100) _employee.Commission = 100;
 
         _saving = true;
-        _error = null;
-
         try
         {
             var id = await EmployeeService.SaveAsync(_employee);
             await NoteService.SaveAsync("Employee", id, _notes);
-            Navigation.NavigateTo($"/employee/edit/{id}", true);
+            Navigation.NavigateTo("/employee");
         }
-        catch (Exception ex)
-        {
-            _error = ex.Message;
-        }
-        finally
-        {
-            _saving = false;
-        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
     }
 
-    private void Cancel()
-        => Navigation.NavigateTo("/employee");
+    private void Cancel() => Navigation.NavigateTo("/employee");
 
     private void SetStartDate(ChangeEventArgs e)
     {
-        if (DateTime.TryParse(e.Value?.ToString(), out var date) &&
-            _employee is not null)
-        {
+        if (DateTime.TryParse(e.Value?.ToString(), out var date) && _employee is not null)
             _employee.StartDate = date;
-        }
     }
 
-    private static string FormatDateInput(DateTime? value)
-        => value?.ToString("yyyy-MM-dd") ?? string.Empty;
-
-    private static string FormatDateTime(DateTime? value)
-        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
-
-    private static string FormatId(long? value)
-        => value?.ToString() ?? "-";
+    private static string FormatDateInput(DateTime? value) => value?.ToString("yyyy-MM-dd") ?? string.Empty;
 }
