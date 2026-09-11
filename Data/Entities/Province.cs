@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace UB.Web.Data.Entities;
 
 public sealed class Province
@@ -14,4 +16,10 @@ public sealed class Province
     public long? ModifiedBy { get; set; }
     public DateTime? ModifiedTime { get; set; }
     public string? Remark { get; set; }
+
+    [NotMapped]
+    public string? CreateByUserName { get; set; }
+
+    [NotMapped]
+    public string? ModifiedByUserName { get; set; }
 }

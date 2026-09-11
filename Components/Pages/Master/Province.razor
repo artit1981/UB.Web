@@ -1,0 +1,212 @@
+@page "/master/province"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Components.Shared.Master
+@using ProvinceEntity = UB.Web.Data.Entities.Province
+
+@inject UB.Web.Services.ProvinceMaster.IProvinceService ProvinceService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>จังหวัด</PageTitle>
+
+<MasterListPage Title="จังหวัด"
+                Subtitle="จัดการข้อมูลจังหวัด"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_items.Count">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มจังหวัด" Variant="Primary" OnClick="AddProvince" />
+        }
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="รหัส / จังหวัด / จังหวัด (Eng)"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลจังหวัด</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>รหัสจังหวัด</th>
+                        <th>จังหวัด</th>
+                        <th>จังหวัด (Eng)</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.ProvinceId</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.ProvinceCode) ? "-" : item.ProvinceCode)</td>
+                            <td class="ub-master-name">@item.ProvinceName</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.ProvinceNameEng) ? "-" : item.ProvinceNameEng)</td>
+                            <td class="col-status">
+                                <MasterStatusBadge Active="@((item.IsInActive ?? 0) == 0)" />
+                            </td>
+                            <td class="col-date">@FormatDate(item.ModifiedTime)</td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข"
+                                                      Small="true"
+                                                      OnClick="() => EditProvince(item.ProvinceId ?? 0)" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ"
+                                                      Variant="Danger"
+                                                      Small="true"
+                                                      OnClick="() => AskDelete(item)" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.ProvinceName ?? string.Empty)"
+                    BodyPrefix="ต้องการลบจังหวัด"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private List<ProvinceEntity> _items = [];
+    private ProvinceEntity? _deleteTarget;
+    private string _searchText = string.Empty;
+    private string? _error;
+    private bool _loading;
+    private bool _deleting;
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var menu = await MenuPermissionService.GetAsync("/master/province");
+
+        if (menu is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลจังหวัด";
+            return;
+        }
+
+        _canAdd = menu.CanAdd;
+        _canEdit = menu.CanEdit;
+        _canDelete = menu.CanDelete;
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _items = (await ProvinceService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _items = [];
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await LoadAsync();
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        await LoadAsync();
+    }
+
+    private void AddProvince()
+    {
+        if (_canAdd)
+            Navigation.NavigateTo("/master/province/edit");
+    }
+
+    private void EditProvince(int provinceId)
+    {
+        if (_canEdit && provinceId > 0)
+            Navigation.NavigateTo($"/master/province/edit/{provinceId}");
+    }
+
+    private void AskDelete(ProvinceEntity item)
+    {
+        if (_canDelete)
+            _deleteTarget = item;
+    }
+
+    private void CloseDelete()
+    {
+        if (!_deleting)
+            _deleteTarget = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget?.ProvinceId is not int provinceId || _deleting)
+            return;
+
+        _deleting = true;
+        _error = null;
+
+        try
+        {
+            await ProvinceService.DeleteAsync(provinceId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}

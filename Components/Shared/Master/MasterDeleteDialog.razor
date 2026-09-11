@@ -23,19 +23,14 @@
             </div>
 
             <div class="ub-master-modal-actions">
-                <button class="ub-btn"
-                        type="button"
-                        @onclick="Cancel"
-                        disabled="@Busy">
-                    @CancelText
-                </button>
+                <MasterButton Text="@CancelText"
+                              Disabled="@Busy"
+                              OnClick="Cancel" />
 
-                <button class="ub-btn ub-btn-danger"
-                        type="button"
-                        @onclick="Confirm"
-                        disabled="@Busy">
-                    @(Busy ? BusyText : ConfirmText)
-                </button>
+                <MasterButton Text="@(Busy ? BusyText : ConfirmText)"
+                              Variant="Danger"
+                              Disabled="@Busy"
+                              OnClick="Confirm" />
             </div>
         </div>
     </div>

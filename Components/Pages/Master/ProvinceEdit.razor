@@ -1,0 +1,221 @@
+@page "/master/province/edit"
+@page "/master/province/edit/{ProvinceId:int}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using ProvinceEntity = UB.Web.Data.Entities.Province
+
+@inject UB.Web.Services.ProvinceMaster.IProvinceService ProvinceService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_provinceId == 0 ? "เพิ่มจังหวัด" : "แก้ไขจังหวัด")</PageTitle>
+
+<MasterPage Title="@(_provinceId == 0 ? "เพิ่มจังหวัด" : "แก้ไขจังหวัด")"
+            Subtitle="@($"ข้อมูลจังหวัด{(_provinceId != 0 ? $" · ID: {_provinceId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Variant="Primary"
+                          OnClick="SaveAsync"
+                          Disabled="@_saving">
+                @(_saving ? "กำลังบันทึก..." : "บันทึก")
+            </MasterButton>
+        }
+
+        <MasterButton OnClick="Cancel" Disabled="@_saving">ยกเลิก</MasterButton>
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <MasterButton OnClick="Cancel">กลับรายการจังหวัด</MasterButton>
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_province is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="จังหวัด" Required="true">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_province.ProvinceName"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="จังหวัด (Eng)">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_province.ProvinceNameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea"
+                                      maxlength="100"
+                                      @bind="_province.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_province.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_province.CreateBy"
+                                CreateByUserName="@_province.CreateByUserName"
+                                CreateTime="@_province.CreateTime"
+                                ModifiedById="@_province.ModifiedBy"
+                                ModifiedByUserName="@_province.ModifiedByUserName"
+                                ModifiedTime="@_province.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public int? ProvinceId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "ผู้บันทึก"
+    ];
+
+    private int _provinceId;
+    private ProvinceEntity? _province;
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _provinceId = ProvinceId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/province");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลจังหวัด";
+            return;
+        }
+
+        _canSave = _provinceId == 0
+            ? permission.CanAdd
+            : permission.CanEdit;
+
+        if (!_canSave)
+        {
+            _error = _provinceId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มจังหวัด"
+                : "คุณไม่มีสิทธิ์แก้ไขจังหวัด";
+            return;
+        }
+
+        _loading = true;
+
+        try
+        {
+            if (_provinceId == 0)
+            {
+                _province = new ProvinceEntity
+                {
+                    GeoId = 0,
+                    IsInActive = 0,
+                    IsDelete = 0
+                };
+            }
+            else
+            {
+                _province = await ProvinceService.GetByIdAsync(_provinceId);
+
+                if (_province is null)
+                {
+                    _error = "ไม่พบข้อมูลจังหวัดที่ต้องการแก้ไข";
+                    return;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_province is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_province.ProvinceName))
+        {
+            _error = "กรุณาระบุจังหวัด";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+
+        try
+        {
+            await ProvinceService.SaveAsync(_province);
+            Navigation.NavigateTo("/master/province");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _activeTab = "ข้อมูลทั่วไป";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        if (!_saving)
+            Navigation.NavigateTo("/master/province");
+    }
+}
