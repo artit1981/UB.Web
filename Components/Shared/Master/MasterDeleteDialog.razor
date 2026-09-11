@@ -1,0 +1,68 @@
+@if (Visible)
+{
+    <div class="ub-master-modal ub-master-modal-backdrop" @onclick="HandleBackdropClick">
+        <div class="ub-master-delete-modal"
+             role="dialog"
+             aria-modal="true"
+             @onclick:stopPropagation="true">
+
+            <div class="ub-master-modal-title">@Title</div>
+
+            <div class="ub-master-modal-body">
+                @if (!string.IsNullOrWhiteSpace(BodyPrefix))
+                {
+                    <span>@BodyPrefix </span>
+                }
+                <strong>@ItemName</strong>
+                <span> @BodySuffix</span>
+
+                @if (!string.IsNullOrWhiteSpace(Note))
+                {
+                    <div class="ub-master-modal-note">@Note</div>
+                }
+            </div>
+
+            <div class="ub-master-modal-actions">
+                <button class="ub-btn"
+                        type="button"
+                        @onclick="Cancel"
+                        disabled="@Busy">
+                    @CancelText
+                </button>
+
+                <button class="ub-btn ub-btn-danger"
+                        type="button"
+                        @onclick="Confirm"
+                        disabled="@Busy">
+                    @(Busy ? BusyText : ConfirmText)
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+
+    [Parameter] public string Title { get; set; } = "ยืนยันการลบข้อมูล";
+    [Parameter] public string BodyPrefix { get; set; } = "ต้องการลบข้อมูล";
+    [Parameter] public string ItemName { get; set; } = string.Empty;
+    [Parameter] public string BodySuffix { get; set; } = "ใช่หรือไม่?";
+    [Parameter] public string Note { get; set; } =
+        "ระบบจะใช้การลบแบบ Soft Delete และข้อมูลจะไม่แสดงในรายการอีก";
+
+    [Parameter] public string ConfirmText { get; set; } = "ยืนยันลบ";
+    [Parameter] public string CancelText { get; set; } = "ยกเลิก";
+    [Parameter] public string BusyText { get; set; } = "กำลังลบ...";
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Task Confirm() => OnConfirm.InvokeAsync();
+
+    private Task Cancel() => OnCancel.InvokeAsync();
+
+    private Task HandleBackdropClick()
+        => Busy ? Task.CompletedTask : OnCancel.InvokeAsync();
+}

@@ -1,7 +1,193 @@
 @page "/master/position"
 @rendermode InteractiveServer
-@using UB.Web.Components.Shared.Master
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Data.Entities
+@using UB.Web.Components.Shared
+@using PositionEntity = UB.Web.Data.Entities.Position
+
+@inject UB.Web.Services.Position.IPositionService PositionService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
 
 <PageTitle>ตำแหน่ง</PageTitle>
 
-<BasicMasterPage MasterKey="Position" />
+<MasterListPage Title="ตำแหน่ง"
+                Subtitle="จัดการข้อมูลตำแหน่ง"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_items.Count">
+
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มตำแหน่ง" Variant="Primary" OnClick="AddPosition" />
+        }
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="รหัส / ชื่อตำแหน่ง / แผนก"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลตำแหน่ง</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>รหัสตำแหน่ง</th>
+                        <th>ชื่อตำแหน่ง</th>
+                        <th>ชื่อตำแหน่ง (Eng)</th>
+                        <th>แผนก</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.PositionId</td>
+                            <td>@item.Code</td>
+                            <td class="ub-master-name">@item.NameThai</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.NameEng) ? "-" : item.NameEng)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.DepartmentName) ? "-" : item.DepartmentName)</td>
+                            <td class="col-status">
+                                <MasterStatusBadge Active="@((item.IsInActive ?? 0) == 0)" />
+                            </td>
+                            <td class="col-date">@FormatDate(item.ModifiedTime)</td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข" Small="true" OnClick="() => EditPosition(item.PositionId)" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => AskDelete(item)" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.NameThai ?? string.Empty)"
+                    BodyPrefix="ต้องการลบตำแหน่ง"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private List<PositionEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private PositionEntity? _deleteTarget;
+
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var menu = await MenuPermissionService.GetAsync("/master/position");
+
+        if (menu is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลตำแหน่ง";
+            return;
+        }
+
+        _canAdd = menu.CanAdd;
+        _canEdit = menu.CanEdit;
+        _canDelete = menu.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = (await PositionService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally { _loading = false; }
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await LoadAsync();
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        await LoadAsync();
+    }
+
+    private void AddPosition()
+    {
+        if (_canAdd) Navigation.NavigateTo("/master/position/edit");
+    }
+
+    private void EditPosition(long id)
+    {
+        if (_canEdit) Navigation.NavigateTo($"/master/position/edit/{id}");
+    }
+
+    private void AskDelete(PositionEntity item)
+    {
+        if (_canDelete) _deleteTarget = item;
+    }
+
+    private void CloseDelete()
+    {
+        if (!_deleting) _deleteTarget = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting) return;
+        _deleting = true;
+        _error = null;
+        try
+        {
+            await PositionService.DeleteAsync(_deleteTarget.PositionId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _deleting = false; }
+    }
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}

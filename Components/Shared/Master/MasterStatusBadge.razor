@@ -1,0 +1,9 @@
+@using Microsoft.AspNetCore.Components
+
+<span class="ub-master-status @(Active ? "active" : "inactive")">
+    @(Active ? "ใช้งาน" : "ไม่ใช้งาน")
+</span>
+
+@code {
+    [Parameter] public bool Active { get; set; }
+}

@@ -36,19 +36,11 @@ else
                      OnDelete="@BeginDelete" />
 }
 
-@if (_deleteId > 0)
-{
-    <div class="ub-master-modal-backdrop">
-        <div class="ub-master-modal" role="dialog" aria-modal="true">
-            <h3>ยืนยันการลบ</h3>
-            <p>ต้องการลบข้อมูล <strong>@_deleteName</strong> ใช่หรือไม่?</p>
-            <div class="ub-master-modal-actions">
-                <button class="ub-btn ub-btn-danger" type="button" @onclick="DeleteAsync" disabled="@_deleting">ลบข้อมูล</button>
-                <button class="ub-btn" type="button" @onclick="CancelDelete" disabled="@_deleting">ยกเลิก</button>
-            </div>
-        </div>
-    </div>
-}
+<MasterDeleteDialog Visible="@(_deleteId > 0)"
+                    ItemName="@_deleteName"
+                    Busy="@_deleting"
+                    OnConfirm="@DeleteAsync"
+                    OnCancel="@CancelDelete" />
 
 @code {
     [Parameter, EditorRequired] public string MasterKey { get; set; } = string.Empty;
@@ -284,11 +276,3 @@ else
     }
 }
 
-<style>
-    .ub-master-modal-backdrop{position:fixed;inset:0;background:rgba(20,42,65,.32);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
-    .ub-master-modal{width:min(460px,100%);background:#fff;border:1px solid #bfd0e2;border-radius:7px;box-shadow:0 12px 36px rgba(24,55,86,.18);padding:22px;color:#173b63}
-    .ub-master-modal h3{margin:0 0 10px;font-size:20px}
-    .ub-master-modal p{margin:0 0 20px;color:#5f7388}
-    .ub-master-modal-actions{display:flex;justify-content:flex-end;gap:8px}
-    .ub-btn-danger{border-color:#c94444;color:#b42323}
-</style>

@@ -285,6 +285,11 @@
         }
     }
 
+    private static string GetDeleteName(CompanyEntity item)
+        => string.IsNullOrWhiteSpace(item.CompanyName)
+            ? item.CompanyId.ToString()
+            : item.CompanyName;
+
     private static string FormatDate(DateTime? value)
         => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
 }

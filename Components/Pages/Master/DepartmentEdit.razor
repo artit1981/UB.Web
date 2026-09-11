@@ -3,6 +3,7 @@
 @rendermode InteractiveServer
 
 @using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
 @using UB.Web.Data.Entities
 @using UB.Web.Models.Department
 @using DepartmentEntity = UB.Web.Data.Entities.Department
@@ -24,19 +25,11 @@
     <Actions>
         @if (_canSave)
         {
-            <button class="ub-btn ub-btn-primary"
-                    type="button"
-                    @onclick="SaveAsync"
-                    disabled="@_saving">
-                @(_saving ? "กำลังบันทึก..." : "บันทึก")
-            </button>
+            <MasterButton Variant="Primary" OnClick="SaveAsync" Disabled="@_saving">@(_saving ? "กำลังบันทึก..." : "บันทึก")
+            </MasterButton>
         }
-        <button class="ub-btn"
-                type="button"
-                @onclick="Cancel"
-                disabled="@_saving">
-            ยกเลิก
-        </button>
+        <MasterButton OnClick="Cancel" Disabled="@_saving">ยกเลิก
+        </MasterButton>
     </Actions>
 
     <ChildContent>
@@ -45,9 +38,8 @@
             <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
                 <div>@_error</div>
                 <div class="ub-master-toolbar-actions" style="margin-top:14px;">
-                    <button class="ub-btn" type="button" @onclick="Cancel">
-                        กลับรายการแผนก
-                    </button>
+                    <MasterButton OnClick="Cancel">กลับรายการแผนก
+                    </MasterButton>
                 </div>
             </MasterCard>
         }

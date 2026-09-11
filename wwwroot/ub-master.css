@@ -33,49 +33,6 @@
     gap: 8px;
     align-items: center;
 }
-/* Common master action buttons - shared by Company-style master pages. */
-.ub-master-page .ub-btn {
-    min-height: 38px;
-    padding: 7px 14px;
-    border: 1px solid #b8c5d2;
-    border-radius: 5px;
-    background: #fff;
-    color: #173c63;
-    cursor: pointer;
-    box-sizing: border-box;
-    font: inherit;
-    font-size: 13px;
-}
-
-.ub-master-page .ub-btn:hover {
-    background: #f4f8fb;
-}
-
-.ub-master-page .ub-btn-primary {
-    border-color: #2c6aa0;
-    background: #2c6aa0;
-    color: #fff;
-}
-
-.ub-master-page .ub-btn-primary:hover {
-    background: #245d91;
-}
-
-.ub-master-page .ub-btn-danger {
-    border-color: #c44b4b;
-    background: #fff;
-    color: #b33b3b;
-}
-
-.ub-master-page .ub-btn-danger:hover {
-    background: #fff4f4;
-}
-
-.ub-master-page .ub-btn:disabled {
-    opacity: .6;
-    cursor: not-allowed;
-}
-
 
 .ub-master-tabs {
     display: flex;
@@ -207,4 +164,235 @@
     .ub-master-toolbar { flex-direction: column; align-items: stretch; }
     .ub-master-form-grid { grid-template-columns: 1fr; }
     .ub-master-field.wide { grid-column: auto; }
+}
+
+.ub-master-modal .ub-btn {
+    min-height: 38px;
+    padding: 7px 14px;
+    border: 1px solid #b8c5d2;
+    border-radius: 5px;
+    background: #fff;
+    color: #173c63;
+    cursor: pointer;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 13px;
+}
+
+.ub-master-modal .ub-btn:hover {
+    background: #f4f8fb;
+}
+
+.ub-master-modal .ub-btn-primary {
+    border-color: #2c6aa0;
+    background: #2c6aa0;
+    color: #fff;
+}
+
+.ub-master-modal .ub-btn-primary:hover {
+    background: #245d91;
+}
+
+.ub-master-modal .ub-btn-danger {
+    border-color: #c44b4b;
+    background: #fff;
+    color: #b33b3b;
+}
+
+.ub-master-modal .ub-btn-danger:hover {
+    background: #fff4f4;
+}
+
+.ub-master-modal .ub-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+
+
+/* Common Master List Template: mirrors the accepted Company list layout. */
+.ub-master-list-filter {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 15px 16px;
+    margin-bottom: 12px;
+    border: 1px solid #cbd8e5;
+    border-radius: 7px;
+    background: #f8fafc;
+}
+
+.ub-master-filter-field {
+    width: min(600px, 100%);
+}
+
+.ub-master-filter-field label {
+    display: block;
+    margin-bottom: 6px;
+    color: #334e68;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ub-master-filter-actions {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+}
+
+.ub-master-list-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 12px 0 8px;
+    color: #71859a;
+    font-size: 13px;
+}
+
+.ub-master-list-card {
+    overflow: hidden;
+    padding: 0;
+}
+
+.ub-master-table-wrap {
+    overflow-x: auto;
+}
+
+.ub-master-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.ub-master-table th {
+    padding: 10px 11px;
+    border-bottom: 1px solid #b9c9d9;
+    background: #e8f0f7;
+    color: #244d73;
+    text-align: left;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ub-master-table td {
+    padding: 10px 11px;
+    border-bottom: 1px solid #e3eaf1;
+    color: #40566b;
+    vertical-align: middle;
+}
+
+.ub-master-table tbody tr:hover {
+    background: #f8fbfd;
+}
+
+.ub-master-name {
+    color: #204f7c;
+    font-weight: 600;
+}
+
+.ub-master-row-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.ub-master-table .col-id {
+    width: 70px;
+    text-align: center;
+}
+
+.ub-master-table .col-status {
+    width: 105px;
+    text-align: center;
+}
+
+.ub-master-table .col-date {
+    width: 150px;
+    white-space: nowrap;
+}
+
+.ub-master-table .col-action {
+    width: 145px;
+}
+
+.ub-master-button {
+    min-height: 36px;
+    padding: 7px 14px;
+    border: 1px solid #b9c9d9;
+    border-radius: 6px;
+    background: #fff;
+    color: #234f78;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+}
+
+.ub-master-button:hover {
+    background: #f4f8fb;
+}
+
+.ub-master-button-primary {
+    border-color: #2d6da5;
+    background: #2d6da5;
+    color: #fff;
+}
+
+.ub-master-button-primary:hover {
+    background: #245d91;
+}
+
+.ub-master-button-danger {
+    border-color: #b9c9d9;
+    background: #fff;
+    color: #b13b3b;
+}
+
+.ub-master-button-danger:hover {
+    background: #fff4f4;
+}
+
+.ub-master-button-small {
+    min-height: 32px;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+}
+
+.ub-master-button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.ub-master-status {
+    display: inline-block;
+    min-width: 62px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    text-align: center;
+}
+
+.ub-master-status.active {
+    background: #e5f3e9;
+    color: #2b7541;
+}
+
+.ub-master-status.inactive {
+    background: #f0f2f4;
+    color: #6d747b;
+}
+
+@media (max-width: 800px) {
+    .ub-master-list-filter {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .ub-master-filter-field {
+        width: 100%;
+    }
+
+    .ub-master-filter-actions {
+        justify-content: flex-end;
+    }
 }

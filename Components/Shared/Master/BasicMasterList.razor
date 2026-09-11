@@ -1,4 +1,5 @@
 @using UB.Web.Models.Master
+@using UB.Web.Components.Shared.Master
 
 <div class="ub-master-page">
     <div class="ub-master-toolbar">
@@ -11,10 +12,10 @@
         </div>
 
         <div class="ub-master-toolbar-actions">
-            <button class="ub-btn" type="button" @onclick="OnRefresh" disabled="@Loading">รีเฟรช</button>
+            <MasterButton OnClick="OnRefresh" Disabled="@Loading">รีเฟรช</MasterButton>
             @if (CanAdd)
             {
-                <button class="ub-btn ub-btn-primary" type="button" @onclick="OnAdd">@($"+ เพิ่ม{Definition.Title}")</button>
+                <MasterButton Variant="Primary" OnClick="OnAdd">@($"+ เพิ่ม{Definition.Title}")</MasterButton>
             }
         </div>
     </div>
@@ -25,8 +26,8 @@
             <input class="ub-input" value="@SearchText" @oninput="OnSearchInput" placeholder="@(Definition.SearchPlaceholder)" @onkeydown="OnSearchKeyDown" />
         </div>
         <div class="ub-master-filter-actions">
-            <button class="ub-btn ub-btn-primary" type="button" @onclick="OnSearch" disabled="@Loading">ค้นหา</button>
-            <button class="ub-btn" type="button" @onclick="OnClear" disabled="@Loading">ล้าง</button>
+            <MasterButton Variant="Primary" OnClick="OnSearch" Disabled="@Loading">ค้นหา</MasterButton>
+            <MasterButton OnClick="OnClear" Disabled="@Loading">ล้าง</MasterButton>
         </div>
     </div>
 
@@ -76,7 +77,7 @@
                                 <td>@(string.IsNullOrWhiteSpace(item.CodeEng) ? "-" : item.CodeEng)</td>
                                 <td class="ub-master-name">@(string.IsNullOrWhiteSpace(item.Remark) ? "-" : item.Remark)</td>
                                 <td class="ub-master-col-status">
-                                    <span class="ub-status-badge @(item.IsInactive ? "inactive" : "active")">@(item.IsInactive ? "ไม่ใช้งาน" : "ใช้งาน")</span>
+                                    <MasterStatusBadge Active="@(!item.IsInactive)" />
                                 </td>
                                 <td class="ub-master-col-date">@(item.ModifiedTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
                                 <td class="ub-master-col-action">

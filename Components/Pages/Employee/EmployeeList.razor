@@ -273,6 +273,11 @@
     private static string GetFullName(EmployeeEntity employee)
         => $"{employee.Title}{employee.Firstname} {employee.LastName}".Trim();
 
+    private static string GetDeleteName(EmployeeEntity item)
+        => string.IsNullOrWhiteSpace(item.EmpCode)
+            ? item.EmpId.ToString()
+            : item.EmpCode;
+
     private static string FormatDate(DateTime? value)
         => value?.ToString("dd/MM/yyyy") ?? "-";
 }

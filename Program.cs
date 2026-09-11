@@ -15,6 +15,7 @@ using UB.Web.Services.FileAttachment;
 using UB.Web.Services.Note;
 using UB.Web.Services.Master;
 using UB.Web.Services.Permission;
+using UB.Web.Services.Position;
 using UB.Web.State;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -164,6 +165,10 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IEmployeeService,
     EmployeeService>();
+
+builder.Services.AddScoped<
+    IPositionService,
+    PositionService>();
 
 builder.Services.AddScoped<
     IDepartmentService,
