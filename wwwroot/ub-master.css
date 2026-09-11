@@ -33,6 +33,49 @@
     gap: 8px;
     align-items: center;
 }
+/* Common master action buttons - shared by Company-style master pages. */
+.ub-master-page .ub-btn {
+    min-height: 38px;
+    padding: 7px 14px;
+    border: 1px solid #b8c5d2;
+    border-radius: 5px;
+    background: #fff;
+    color: #173c63;
+    cursor: pointer;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 13px;
+}
+
+.ub-master-page .ub-btn:hover {
+    background: #f4f8fb;
+}
+
+.ub-master-page .ub-btn-primary {
+    border-color: #2c6aa0;
+    background: #2c6aa0;
+    color: #fff;
+}
+
+.ub-master-page .ub-btn-primary:hover {
+    background: #245d91;
+}
+
+.ub-master-page .ub-btn-danger {
+    border-color: #c44b4b;
+    background: #fff;
+    color: #b33b3b;
+}
+
+.ub-master-page .ub-btn-danger:hover {
+    background: #fff4f4;
+}
+
+.ub-master-page .ub-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
 
 .ub-master-tabs {
     display: flex;

@@ -24,6 +24,14 @@ public static class MenuRouteRegistry
             ["EmpGroup"] = "/master/emp-group",
             ["EmpGroupControl"] = "/master/emp-group",
             ["กลุ่มพนักงาน"] = "/master/emp-group",
+            ["Department"] = "/master/department",
+            ["DepartmentControl"] = "/master/department",
+            ["แผนก"] = "/master/department",
+
+            // Position
+            ["Position"] = "/master/position",
+            ["PositionControl"] = "/master/position",
+            ["ตำแหน่ง"] = "/master/position",
         };
 
     public static bool TryGetRoute(
@@ -55,6 +63,20 @@ public static class MenuRouteRegistry
             key.Contains("กลุ่มพนักงาน", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/emp-group";
+            return true;
+        }
+
+        if (key.Contains("department", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("แผนก", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/department";
+            return true;
+        }
+
+        if (key.Contains("position", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("ตำแหน่ง", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/position";
             return true;
         }
 

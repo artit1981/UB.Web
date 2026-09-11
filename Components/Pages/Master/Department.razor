@@ -1,0 +1,294 @@
+@page "/master/department"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Data.Entities
+@using DepartmentEntity = UB.Web.Data.Entities.Department
+
+@inject UB.Web.Services.Department.IDepartmentService DepartmentService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>แผนก</PageTitle>
+
+<MasterPage Title="แผนก"
+            Subtitle="จัดการข้อมูลแผนก"
+            Error="@_error">
+
+    <Actions>
+        <button class="ub-btn"
+                type="button"
+                @onclick="LoadAsync"
+                disabled="@_loading">
+            รีเฟรช
+        </button>
+
+        @if (_canAdd)
+        {
+            <button class="ub-btn ub-btn-primary"
+                    type="button"
+                    @onclick="AddDepartment">
+                + เพิ่มแผนก
+            </button>
+        }
+    </Actions>
+
+    <ChildContent>
+        <MasterCard>
+            <div class="ub-master-form-grid">
+                <MasterField Label="ค้นหา" Wide="true">
+                    <div style="display:flex;gap:8px;align-items:end;">
+                        <input class="ub-input"
+                               placeholder="รหัส / ชื่อแผนก / หัวหน้าแผนก"
+                               @bind="_searchText"
+                               @bind:event="oninput"
+                               @onkeydown="HandleSearchKeyDown" />
+                        <button class="ub-btn ub-btn-primary"
+                                type="button"
+                                @onclick="LoadAsync"
+                                disabled="@_loading">
+                            ค้นหา
+                        </button>
+                        <button class="ub-btn"
+                                type="button"
+                                @onclick="ClearSearch"
+                                disabled="@_loading">
+                            ล้าง
+                        </button>
+                    </div>
+                </MasterField>
+            </div>
+        </MasterCard>
+
+        <div style="height:12px;"></div>
+
+        <MasterCard>
+            <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:10px;color:#71859a;font-size:13px;">
+                <span>จำนวนข้อมูล: <strong>@_items.Count</strong> รายการ</span>
+                @if (_loading)
+                {
+                    <span>กำลังโหลด...</span>
+                }
+            </div>
+
+            @if (_loading && _items.Count == 0)
+            {
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            }
+            else if (_items.Count == 0)
+            {
+                <div class="ub-master-empty">ไม่พบข้อมูลแผนก</div>
+            }
+            else
+            {
+                <div style="overflow-x:auto;">
+                    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                        <thead>
+                            <tr>
+                                <th style="@HeaderStyle("70px")">ID</th>
+                                <th style="@HeaderStyle()">รหัสแผนก</th>
+                                <th style="@HeaderStyle()">ชื่อแผนก</th>
+                                <th style="@HeaderStyle()">ชื่อแผนก (Eng)</th>
+                                <th style="@HeaderStyle()">หัวหน้าแผนก</th>
+                                <th style="@HeaderStyle("100px")">สถานะ</th>
+                                <th style="@HeaderStyle("150px")">แก้ไขล่าสุด</th>
+                                <th style="@HeaderStyle("145px")">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in _items)
+                            {
+                                <tr>
+                                    <td style="@CellStyle("center")">@item.DepartmentId</td>
+                                    <td style="@CellStyle()">@item.Code</td>
+                                    <td style="@CellStyle("left","font-weight:600;color:#204f7c;")">@item.NameThai</td>
+                                    <td style="@CellStyle()">@(!string.IsNullOrWhiteSpace(item.NameEng) ? item.NameEng : "-")</td>
+                                    <td style="@CellStyle()">@(!string.IsNullOrWhiteSpace(item.ManagerName) ? item.ManagerName : "-")</td>
+                                    <td style="@CellStyle("center")">
+                                        <span style="@StatusStyle((item.IsInActive ?? 0) == 0)">
+                                            @((item.IsInActive ?? 0) == 0 ? "ใช้งาน" : "ไม่ใช้งาน")
+                                        </span>
+                                    </td>
+                                    <td style="@CellStyle()">@FormatDate(item.ModifiedTime)</td>
+                                    <td style="@CellStyle()">
+                                        <div style="display:flex;gap:6px;">
+                                            @if (_canEdit)
+                                            {
+                                                <button class="ub-btn"
+                                                        style="min-height:32px;padding:5px 10px;"
+                                                        type="button"
+                                                        @onclick="() => EditDepartment(item.DepartmentId)">
+                                                    แก้ไข
+                                                </button>
+                                            }
+                                            @if (_canDelete)
+                                            {
+                                                <button class="ub-btn ub-btn-danger"
+                                                        style="min-height:32px;padding:5px 10px;"
+                                                        type="button"
+                                                        @onclick="() => AskDelete(item)">
+                                                    ลบ
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@if (_deleteTarget is not null)
+{
+    <div style="position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,35,50,.35);"
+         @onclick="CloseDelete">
+        <div style="width:min(460px,100%);border:1px solid #cbd8e5;border-radius:8px;background:#fff;box-shadow:0 18px 45px rgba(0,0,0,.18);"
+             @onclick:stopPropagation="true">
+            <div style="padding:15px 18px;border-bottom:1px solid #dfe7ee;color:#214c74;font-size:16px;font-weight:700;">
+                ยืนยันการลบข้อมูล
+            </div>
+            <div style="padding:18px;color:#40566b;line-height:1.7;">
+                ต้องการลบแผนก <strong>@_deleteTarget.NameThai</strong> ใช่หรือไม่?
+                <div style="margin-top:10px;color:#77899a;font-size:12px;">
+                    ระบบจะใช้การลบแบบ Soft Delete
+                </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #dfe7ee;">
+                <button class="ub-btn" type="button" @onclick="CloseDelete" disabled="@_deleting">
+                    ยกเลิก
+                </button>
+                <button class="ub-btn ub-btn-danger" type="button" @onclick="DeleteAsync" disabled="@_deleting">
+                    @(_deleting ? "กำลังลบ..." : "ยืนยันลบ")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<DepartmentEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private DepartmentEntity? _deleteTarget;
+
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var menu = await MenuPermissionService.GetAsync("/master/department");
+
+        if (menu is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลแผนก";
+            return;
+        }
+
+        _canAdd = menu.CanAdd;
+        _canEdit = menu.CanEdit;
+        _canDelete = menu.CanDelete;
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _items = (await DepartmentService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await LoadAsync();
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        await LoadAsync();
+    }
+
+    private void AddDepartment()
+    {
+        if (_canAdd)
+            Navigation.NavigateTo("/master/department/edit");
+    }
+
+    private void EditDepartment(long id)
+    {
+        if (_canEdit)
+            Navigation.NavigateTo($"/master/department/edit/{id}");
+    }
+
+    private void AskDelete(DepartmentEntity item)
+    {
+        if (_canDelete)
+            _deleteTarget = item;
+    }
+
+    private void CloseDelete()
+    {
+        if (!_deleting)
+            _deleteTarget = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting)
+            return;
+
+        _deleting = true;
+        _error = null;
+
+        try
+        {
+            await DepartmentService.DeleteAsync(_deleteTarget.DepartmentId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+
+    private static string HeaderStyle(string width = "")
+        => $"padding:10px 11px;border-bottom:1px solid #b9c9d9;background:#e8f0f7;color:#244d73;text-align:left;font-weight:600;white-space:nowrap;{(string.IsNullOrWhiteSpace(width) ? "" : $"width:{width};")}";
+
+    private static string CellStyle(string align = "left", string extra = "")
+        => $"padding:10px 11px;border-bottom:1px solid #e3eaf1;color:#40566b;vertical-align:middle;text-align:{align};{extra}";
+
+    private static string StatusStyle(bool active)
+        => active
+            ? "display:inline-block;min-width:62px;padding:4px 8px;border-radius:12px;font-size:11px;text-align:center;background:#e5f3e9;color:#2b7541;"
+            : "display:inline-block;min-width:62px;padding:4px 8px;border-radius:12px;font-size:11px;text-align:center;background:#f0f2f4;color:#6d747b;";
+}

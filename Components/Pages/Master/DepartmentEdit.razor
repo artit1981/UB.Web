@@ -1,0 +1,284 @@
+@page "/master/department/edit"
+@page "/master/department/edit/{DepartmentId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Data.Entities
+@using UB.Web.Models.Department
+@using DepartmentEntity = UB.Web.Data.Entities.Department
+
+@inject UB.Web.Services.Department.IDepartmentService DepartmentService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Note.INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_departmentId == 0 ? "เพิ่มแผนก" : "แก้ไขแผนก")</PageTitle>
+
+<MasterPage Title="@(_departmentId == 0 ? "เพิ่มแผนก" : "แก้ไขแผนก")"
+            Subtitle="@($"ข้อมูลแผนก{(_departmentId != 0 ? $" · ID: {_departmentId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+
+    <Actions>
+        @if (_canSave)
+        {
+            <button class="ub-btn ub-btn-primary"
+                    type="button"
+                    @onclick="SaveAsync"
+                    disabled="@_saving">
+                @(_saving ? "กำลังบันทึก..." : "บันทึก")
+            </button>
+        }
+        <button class="ub-btn"
+                type="button"
+                @onclick="Cancel"
+                disabled="@_saving">
+            ยกเลิก
+        </button>
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <button class="ub-btn" type="button" @onclick="Cancel">
+                        กลับรายการแผนก
+                    </button>
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_department is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+
+                        <MasterField Label="รหัสแผนก" Required="true">
+                            <input class="ub-input"
+                                   maxlength="20"
+                                   @bind="_department.Code"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อแผนก" Required="true">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_department.NameThai"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อแผนก (Eng)">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_department.NameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="หัวหน้าแผนก">
+                            <select class="ub-input"
+                                    @bind="_department.ManagerId"
+                                    disabled="@_saving">
+                                <option value="">-- เลือกหัวหน้าแผนก --</option>
+                                @foreach (var manager in _managerOptions)
+                                {
+                                    <option value="@manager.Id">
+                                        @manager.Code - @manager.Name
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea"
+                                      maxlength="100"
+                                      @bind="_department.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_department.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                            RefId="_department.DepartmentId"
+                            RefTable="Department"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับแผนกนี้" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_department.DepartmentId"
+                                      RefTable="Department" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_department.CreateBy"
+                                CreateByUserName="@_department.CreateByUserName"
+                                CreateTime="@_department.CreateTime"
+                                ModifiedById="@_department.ModifiedBy"
+                                ModifiedByUserName="@_department.ModifiedByUserName"
+                                ModifiedTime="@_department.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? DepartmentId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
+        "ผู้บันทึก"
+    ];
+
+    private long _departmentId;
+    private DepartmentEntity? _department;
+    private List<DepartmentManagerOption> _managerOptions = [];
+    private List<Note> _notes = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _departmentId = DepartmentId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/department");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลแผนก";
+            return;
+        }
+
+        _canSave = _departmentId == 0 ? permission.CanAdd : permission.CanEdit;
+
+        if (!_canSave)
+        {
+            _error = _departmentId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มแผนก"
+                : "คุณไม่มีสิทธิ์แก้ไขแผนก";
+            return;
+        }
+
+        _loading = true;
+
+        try
+        {
+            _managerOptions = (await DepartmentService.GetManagerOptionsAsync()).ToList();
+
+            if (_departmentId == 0)
+            {
+                _department = new DepartmentEntity
+                {
+                    IsInActive = 0,
+                    IsDelete = 0
+                };
+            }
+            else
+            {
+                _department = await DepartmentService.GetByIdAsync(_departmentId);
+
+                if (_department is null)
+                {
+                    _error = "ไม่พบข้อมูลแผนกที่ต้องการแก้ไข";
+                    return;
+                }
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "Department",
+                    _departmentId)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_department is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_department.Code))
+        {
+            _error = "กรุณาระบุรหัสแผนก";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_department.NameThai))
+        {
+            _error = "กรุณาระบุชื่อแผนก";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+
+        try
+        {
+            var id = await DepartmentService.SaveAsync(_department);
+
+            await NoteService.SaveAsync(
+                "Department",
+                id,
+                _notes);
+
+            Navigation.NavigateTo("/master/department");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/master/department");
+    }
+}

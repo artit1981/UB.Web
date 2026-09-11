@@ -17,6 +17,7 @@ public sealed class UBDbContext : DbContext
     public DbSet<Privilege> Privileges => Set<Privilege>();
 
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<Department> Departments => Set<Department>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<EmployeeLookupOption> EmployeeLookupOptions => Set<EmployeeLookupOption>();
