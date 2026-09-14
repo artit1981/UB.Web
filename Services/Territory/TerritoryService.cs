@@ -76,6 +76,68 @@ public sealed class TerritoryService : ITerritoryService
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<(IReadOnlyList<TerritoryEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var menu = await _permission.GetAsync(Route);
+        if (menu is null) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลทีมขาย");
+
+        page = Math.Max(1, page);
+        pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var query =
+            from t in db.Set<TerritoryEntity>().AsNoTracking()
+            join e in db.Employees.AsNoTracking()
+                on t.ManagerId equals (long?)e.EmpId into employees
+            from e in employees.DefaultIfEmpty()
+            where (t.IsDelete ?? 0) == 0
+            select new TerritoryEntity
+            {
+                TerritoryId = t.TerritoryId,
+                ManagerId = t.ManagerId,
+                CommissionId = t.CommissionId,
+                Code = t.Code,
+                NameThai = t.NameThai,
+                NameEng = t.NameEng,
+                Remark = t.Remark,
+                CreateBy = t.CreateBy,
+                CreateTime = t.CreateTime,
+                ModifiedBy = t.ModifiedBy,
+                ModifiedTime = t.ModifiedTime,
+                IsInActive = t.IsInActive,
+                IsDelete = t.IsDelete,
+                ManagerName = e == null
+                    ? null
+                    : ((e.Title ?? "") + (e.Firstname ?? "") + " " + (e.LastName ?? "")).Trim()
+            };
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var k = searchText.Trim();
+            query = query.Where(x =>
+                (x.Code ?? "").Contains(k) ||
+                (x.NameThai ?? "").Contains(k) ||
+                (x.NameEng ?? "").Contains(k) ||
+                (x.ManagerName ?? "").Contains(k));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(x => x.Code)
+            .ThenBy(x => x.NameThai)
+            .ThenBy(x => x.TerritoryId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public async Task<TerritoryEntity?> GetByIdAsync(long territoryId, CancellationToken cancellationToken = default)
     {
         var menu = await _permission.GetAsync(Route);

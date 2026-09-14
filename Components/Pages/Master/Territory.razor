@@ -16,7 +16,12 @@
                 Subtitle="จัดการข้อมูลทีมขาย"
                 Error="@_error"
                 Loading="@_loading"
-                ItemCount="@_items.Count">
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
     <Actions>
         <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
         @if (_canAdd)
@@ -32,7 +37,7 @@
                @onkeydown="HandleSearchKeyDown" />
     </SearchContent>
     <FilterActions>
-        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
         <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
     </FilterActions>
     <EmptyContent><div class="ub-master-empty">ไม่พบข้อมูลทีมขาย</div></EmptyContent>
@@ -91,6 +96,9 @@
 
 @code {
     private List<TerritoryEntity> _items = [];
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
     private TerritoryEntity? _deleteTarget;
     private string _searchText = string.Empty;
     private string? _error;
@@ -107,19 +115,58 @@
     private async Task LoadAsync()
     {
         _loading = true; _error = null;
-        try { _items = (await TerritoryService.GetListAsync(_searchText)).ToList(); }
+        try
+        {
+            var result = await TerritoryService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await TerritoryService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
+        }
         catch (Exception ex) { _error = ex.Message; _items = []; }
         finally { _loading = false; }
     }
 
     private async Task HandleSearchKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter") await LoadAsync();
+        if (e.Key == "Enter")
+        {
+            _currentPage = 1;
+            await LoadAsync();
+        }
     }
 
     private async Task ClearSearch()
     {
         _searchText = string.Empty;
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page == _currentPage) return;
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        _pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        _currentPage = 1;
         await LoadAsync();
     }
 
