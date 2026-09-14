@@ -16,7 +16,12 @@
                 Subtitle="จัดการข้อมูลแผนก"
                 Error="@_error"
                 Loading="@_loading"
-                ItemCount="@_items.Count">
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
 
     <Actions>
         <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
@@ -103,6 +108,9 @@
     private string _searchText = string.Empty;
     private bool _loading;
     private bool _deleting;
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
     private string? _error;
     private DepartmentEntity? _deleteTarget;
 
@@ -132,7 +140,18 @@
         _error = null;
         try
         {
-            _items = (await DepartmentService.GetListAsync(_searchText)).ToList();
+            var result = await DepartmentService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await DepartmentService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
         }
         catch (Exception ex)
         {
@@ -144,12 +163,31 @@
 
     private async Task HandleSearchKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter") await LoadAsync();
+        if (e.Key == "Enter")
+        {
+            _currentPage = 1;
+            await LoadAsync();
+        }
     }
 
     private async Task ClearSearch()
     {
         _searchText = string.Empty;
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page == _currentPage || _loading) return;
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        _pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        _currentPage = 1;
         await LoadAsync();
     }
 

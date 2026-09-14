@@ -82,6 +82,69 @@ public sealed class DepartmentService : IDepartmentService
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<(IReadOnlyList<DepartmentEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var permission = await _menuPermissionService.GetAsync(PermissionRoute);
+        if (permission is null)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลแผนก");
+
+        page = Math.Max(1, page);
+        pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var query =
+            from department in db.Set<DepartmentEntity>().AsNoTracking()
+            join employee in db.Employees.AsNoTracking()
+                on department.ManagerId equals (long?)employee.EmpId into employees
+            from employee in employees.DefaultIfEmpty()
+            where (department.IsDelete ?? 0) == 0
+            select new DepartmentEntity
+            {
+                DepartmentId = department.DepartmentId,
+                ManagerId = department.ManagerId,
+                Code = department.Code,
+                NameThai = department.NameThai,
+                NameEng = department.NameEng,
+                Remark = department.Remark,
+                CreateBy = department.CreateBy,
+                CreateTime = department.CreateTime,
+                ModifiedBy = department.ModifiedBy,
+                ModifiedTime = department.ModifiedTime,
+                IsInActive = department.IsInActive,
+                IsDelete = department.IsDelete,
+                ManagerName = employee == null
+                    ? null
+                    : ((employee.Title ?? "") + " " +
+                       (employee.Firstname ?? "") + " " +
+                       (employee.LastName ?? "")).Trim()
+            };
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var keyword = searchText.Trim();
+            query = query.Where(x =>
+                (x.Code ?? string.Empty).Contains(keyword) ||
+                (x.NameThai ?? string.Empty).Contains(keyword) ||
+                (x.NameEng ?? string.Empty).Contains(keyword) ||
+                (x.ManagerName ?? string.Empty).Contains(keyword));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(x => x.Code)
+            .ThenBy(x => x.DepartmentId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public async Task<DepartmentEntity?> GetByIdAsync(
         long departmentId,
         CancellationToken cancellationToken = default)

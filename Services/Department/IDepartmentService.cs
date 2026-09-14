@@ -9,6 +9,12 @@ public interface IDepartmentService
         string? searchText = null,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<DepartmentEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<DepartmentEntity?> GetByIdAsync(
         long departmentId,
         CancellationToken cancellationToken = default);
