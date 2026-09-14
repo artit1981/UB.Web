@@ -34,6 +34,20 @@ public sealed class EmployeeService : IEmployeeService
         _positionService = positionService;
     }
 
+    public async Task<(IReadOnlyList<EmployeeEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var permission = await _menuPermissionService.GetAsync("/employee");
+        if (permission is null) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าพนักงาน");
+        page = Math.Max(1, page); pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var query = db.Employees.AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0);
+        if (!string.IsNullOrWhiteSpace(searchText)) { var keyword = searchText.Trim(); query = query.Where(x => (x.EmpCode ?? string.Empty).Contains(keyword) || (x.Firstname ?? string.Empty).Contains(keyword) || (x.LastName ?? string.Empty).Contains(keyword) || (x.NickName ?? string.Empty).Contains(keyword) || (x.FirstnameEng ?? string.Empty).Contains(keyword) || (x.LastNameEng ?? string.Empty).Contains(keyword)); }
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.EmpCode).ThenBy(x => x.Firstname).ThenBy(x => x.LastName).ThenBy(x => x.EmpId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task<IReadOnlyList<EmployeeEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default)

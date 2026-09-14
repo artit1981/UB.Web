@@ -25,6 +25,20 @@ public sealed class ProductTypeService : IProductTypeService
         _authenticationStateProvider = authenticationStateProvider;
     }
 
+    public async Task<(IReadOnlyList<ProductTypeEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var permission = await _menuPermissionService.GetAsync(PermissionRoute);
+        if (permission is null) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลประเภทสินค้า");
+        page = Math.Max(1, page); pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var query = db.Set<ProductTypeEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0);
+        if (!string.IsNullOrWhiteSpace(searchText)) { var keyword = searchText.Trim(); query = query.Where(x => (x.IdCode ?? string.Empty).Contains(keyword) || (x.NameThai ?? string.Empty).Contains(keyword) || (x.NameEng ?? string.Empty).Contains(keyword)); }
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.IdCode).ThenBy(x => x.NameThai).ThenBy(x => x.ProductTypeId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task<IReadOnlyList<ProductTypeEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default)

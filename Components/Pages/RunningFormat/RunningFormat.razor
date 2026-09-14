@@ -15,7 +15,12 @@
                 Subtitle="กำหนดรูปแบบการสร้างรหัสของแต่ละเมนู"
                 Error="@_error"
                 Loading="@_loading"
-                ItemCount="@_items.Count">
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
     <Actions>
         <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
     </Actions>
@@ -29,7 +34,7 @@
     </SearchContent>
 
     <FilterActions>
-        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
         <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
     </FilterActions>
 
@@ -75,6 +80,10 @@
 </MasterListPage>
 
 @code {
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
+
     private List<RunningFormatEntity> _items = [];
     private string _searchText = string.Empty;
     private bool _loading;
@@ -107,7 +116,17 @@
         _error = null;
         try
         {
-            _items = (await RunningFormatService.GetListAsync(_searchText)).ToList();
+            var result = await RunningFormatService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await RunningFormatService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
         }
         catch (Exception ex)
         {
@@ -123,12 +142,16 @@
     private async Task HandleSearchKeyDown(KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
+        {
+            _currentPage = 1;
             await LoadAsync();
+        }
     }
 
     private async Task ClearSearch()
     {
         _searchText = string.Empty;
+        _currentPage = 1;
         await LoadAsync();
     }
 
@@ -152,5 +175,26 @@
         var count = Math.Clamp(item.RunningCount ?? 0, 0, 10);
         var number = count > 0 ? new string('0', count) : "0";
         return $"{front}{date}{middle}{number}";
+    }
+
+    private async Task SearchAsync()
+    {
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page == _currentPage) return;
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        if (pageSize is not (25 or 50 or 100)) pageSize = 50;
+        _pageSize = pageSize;
+        _currentPage = 1;
+        await LoadAsync();
     }
 }

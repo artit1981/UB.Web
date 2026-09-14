@@ -4,6 +4,12 @@ namespace UB.Web.Services.LocationMaster;
 
 public interface ILocationService
 {
+    Task<(IReadOnlyList<LocationEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<LocationEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default);

@@ -4,6 +4,12 @@ namespace UB.Web.Services.Employee;
 
 public interface IEmployeeService
 {
+    Task<(IReadOnlyList<EmployeeEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<EmployeeEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default);

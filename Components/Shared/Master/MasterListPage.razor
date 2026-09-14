@@ -73,7 +73,14 @@
                 </select>
 
                 <button type="button"
-                        class="ub-master-page-button"
+                        class="ub-master-page-button ub-master-page-nav"
+                        disabled="@(CurrentPage <= 1 || Loading)"
+                        @onclick="() => ChangePage(1)">
+                    หน้าแรก
+                </button>
+
+                <button type="button"
+                        class="ub-master-page-button ub-master-page-nav"
                         disabled="@(CurrentPage <= 1 || Loading)"
                         @onclick="() => ChangePage(CurrentPage - 1)">
                     ก่อนหน้า
@@ -90,10 +97,17 @@
                 }
 
                 <button type="button"
-                        class="ub-master-page-button"
+                        class="ub-master-page-button ub-master-page-nav"
                         disabled="@(CurrentPage >= TotalPages || Loading)"
                         @onclick="() => ChangePage(CurrentPage + 1)">
                     ถัดไป
+                </button>
+
+                <button type="button"
+                        class="ub-master-page-button ub-master-page-nav"
+                        disabled="@(CurrentPage >= TotalPages || Loading)"
+                        @onclick="() => ChangePage(TotalPages)">
+                    หน้าสุดท้าย
                 </button>
 
                 <span class="ub-master-pagination-current">
@@ -112,7 +126,7 @@
     [Parameter] public bool Loading { get; set; }
     [Parameter] public int ItemCount { get; set; }
 
-    [Parameter] public bool EnablePagination { get; set; }
+    [Parameter] public bool EnablePagination { get; set; } = true;
     [Parameter] public int CurrentPage { get; set; } = 1;
     [Parameter] public int PageSize { get; set; } = 50;
     [Parameter] public EventCallback<int> PageChanged { get; set; }

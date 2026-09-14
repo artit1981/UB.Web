@@ -8,6 +8,12 @@ public interface IRunningFormatService
         string? searchText = null,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<RunningFormatEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<RunningFormatEntity?> GetByMenuIdAsync(
         long menuId,
         CancellationToken cancellationToken = default);

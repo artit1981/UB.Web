@@ -5,6 +5,12 @@ namespace UB.Web.Services.Position;
 
 public interface IPositionService
 {
+    Task<(IReadOnlyList<PositionEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PositionEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default);

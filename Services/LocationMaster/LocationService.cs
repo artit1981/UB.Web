@@ -26,6 +26,20 @@ public sealed class LocationService : ILocationService
         _authStateProvider = authStateProvider;
     }
 
+    public async Task<(IReadOnlyList<LocationEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var permission = await _permissionService.GetAsync(PermissionRoute);
+        if (permission is null) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลคลังสินค้า");
+        page = Math.Max(1, page); pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var query = db.Set<LocationEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0);
+        if (!string.IsNullOrWhiteSpace(searchText)) { var keyword = searchText.Trim(); query = query.Where(x => (x.IdCode ?? string.Empty).Contains(keyword) || (x.NameThai ?? string.Empty).Contains(keyword) || (x.NameEng ?? string.Empty).Contains(keyword)); }
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.IdCode).ThenBy(x => x.NameThai).ThenBy(x => x.LocationId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task<IReadOnlyList<LocationEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default)

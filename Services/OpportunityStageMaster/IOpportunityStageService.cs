@@ -4,6 +4,12 @@ namespace UB.Web.Services.OpportunityStageMaster;
 
 public interface IOpportunityStageService
 {
+    Task<(IReadOnlyList<OpportunityStageEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<OpportunityStageEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default);

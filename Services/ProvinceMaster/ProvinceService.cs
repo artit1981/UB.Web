@@ -26,6 +26,20 @@ public sealed class ProvinceService : IProvinceService
         _auth = auth;
     }
 
+    public async Task<(IReadOnlyList<ProvinceEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var menu = await _permission.GetAsync(Route);
+        if (menu is null) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลจังหวัด");
+        page = Math.Max(1, page); pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var query = db.Provinces.AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0);
+        if (!string.IsNullOrWhiteSpace(searchText)) { var keyword = searchText.Trim(); query = query.Where(x => (x.ProvinceCode ?? string.Empty).Contains(keyword) || (x.ProvinceName ?? string.Empty).Contains(keyword) || (x.ProvinceNameEng ?? string.Empty).Contains(keyword)); }
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.ProvinceName).ThenBy(x => x.ProvinceId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task<IReadOnlyList<ProvinceEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default)

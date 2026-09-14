@@ -14,7 +14,12 @@
                 Subtitle="จัดการข้อมูลพนักงาน"
                 Error="@_error"
                 Loading="@_loading"
-                ItemCount="@_items.Count">
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
 
     <Actions>
         <MasterButton Text="รีเฟรช"
@@ -40,7 +45,7 @@
         <MasterButton Text="ค้นหา"
                       Variant="Primary"
                       Disabled="@_loading"
-                      OnClick="@LoadAsync" />
+                      OnClick="@SearchAsync" />
         <MasterButton Text="ล้าง"
                       Disabled="@_loading"
                       OnClick="@ClearSearch" />
@@ -107,6 +112,10 @@
                     OnCancel="@CloseDelete" />
 
 @code {
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
+
     private List<EmployeeEntity> _items = [];
     private string _searchText = string.Empty;
     private bool _loading;
@@ -138,7 +147,17 @@
         _error = null;
         try
         {
-            _items = (await EmployeeService.GetListAsync(_searchText)).ToList();
+            var result = await EmployeeService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await EmployeeService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
         }
         catch (Exception ex)
         {
@@ -151,12 +170,17 @@
     private async Task ClearSearch()
     {
         _searchText = string.Empty;
+        _currentPage = 1;
         await LoadAsync();
     }
 
     private async Task HandleSearchKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter") await LoadAsync();
+        if (e.Key == "Enter")
+        {
+            _currentPage = 1;
+            await LoadAsync();
+        }
     }
 
     private void AddEmployee()
@@ -199,4 +223,25 @@
 
     private static string FormatDate(DateTime? value)
         => value?.ToString("dd/MM/yyyy") ?? "-";
+
+    private async Task SearchAsync()
+    {
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page == _currentPage) return;
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        if (pageSize is not (25 or 50 or 100)) pageSize = 50;
+        _pageSize = pageSize;
+        _currentPage = 1;
+        await LoadAsync();
+    }
 }

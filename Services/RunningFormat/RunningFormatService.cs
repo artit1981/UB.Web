@@ -60,6 +60,20 @@ public sealed class RunningFormatService : IRunningFormatService
         return items;
     }
 
+    public async Task<(IReadOnlyList<RunningFormatEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        await RequirePermissionAsync();
+        page = Math.Max(1, page); pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var query = db.RunningFormats.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(searchText)) { var keyword = searchText.Trim(); query = query.Where(x => (x.System ?? string.Empty).Contains(keyword) || (x.Module ?? string.Empty).Contains(keyword) || (x.MenuDisplay ?? string.Empty).Contains(keyword)); }
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.System).ThenBy(x => x.MenuDisplay).ThenBy(x => x.MenuId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        foreach (var item in items) item.LastNo = await GetLastNoAsync(db, item, cancellationToken);
+        return (items, total);
+    }
+
     public async Task<RunningFormatEntity?> GetByMenuIdAsync(
         long menuId,
         CancellationToken cancellationToken = default)

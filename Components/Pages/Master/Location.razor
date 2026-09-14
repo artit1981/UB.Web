@@ -13,7 +13,12 @@
                 Subtitle="จัดการข้อมูลคลังสินค้า"
                 Error="@_error"
                 Loading="@_loading"
-                ItemCount="@_items.Count">
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
     <Actions>
         <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
         @if (_canAdd)
@@ -31,7 +36,7 @@
     </SearchContent>
 
     <FilterActions>
-        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
         <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
     </FilterActions>
 
@@ -95,6 +100,10 @@
                     OnCancel="CloseDelete" />
 
 @code {
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
+
     private List<LocationEntity> _items = [];
     private LocationEntity? _deleteTarget;
     private string _searchText = string.Empty;
@@ -126,7 +135,17 @@
         _error = null;
         try
         {
-            _items = (await LocationService.GetListAsync(_searchText)).ToList();
+            var result = await LocationService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await LocationService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
         }
         catch (Exception ex)
         {
@@ -179,9 +198,33 @@
         Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
+        {
+            _currentPage = 1;
             await LoadAsync();
+        }
     }
 
     private static string FormatDate(DateTime? value) =>
         value.HasValue ? value.Value.ToString("dd/MM/yyyy HH:mm") : "-";
+
+    private async Task SearchAsync()
+    {
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page == _currentPage) return;
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        if (pageSize is not (25 or 50 or 100)) pageSize = 50;
+        _pageSize = pageSize;
+        _currentPage = 1;
+        await LoadAsync();
+    }
 }

@@ -27,6 +27,24 @@ public sealed class PositionService : IPositionService
         _authenticationStateProvider = authenticationStateProvider;
     }
 
+    public async Task<(IReadOnlyList<PositionEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var permission = await _menuPermissionService.GetAsync(PermissionRoute);
+        if (permission is null) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลตำแหน่ง");
+        page = Math.Max(1, page); pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var query = from position in db.Set<PositionEntity>().AsNoTracking()
+                    join department in db.Set<UB.Web.Data.Entities.Department>().AsNoTracking() on position.DepartmentId equals (long?)department.DepartmentId into departments
+                    from department in departments.DefaultIfEmpty()
+                    where (position.IsDelete ?? 0) == 0
+                    select new PositionEntity { PositionId=position.PositionId, DepartmentId=position.DepartmentId, Code=position.Code, NameThai=position.NameThai, NameEng=position.NameEng, Remark=position.Remark, CreateBy=position.CreateBy, CreateTime=position.CreateTime, ModifiedBy=position.ModifiedBy, ModifiedTime=position.ModifiedTime, IsInActive=position.IsInActive, IsDelete=position.IsDelete, DepartmentName=department == null ? null : department.NameThai };
+        if (!string.IsNullOrWhiteSpace(searchText)) { var keyword = searchText.Trim(); query = query.Where(x => (x.Code ?? string.Empty).Contains(keyword) || (x.NameThai ?? string.Empty).Contains(keyword) || (x.NameEng ?? string.Empty).Contains(keyword) || (x.DepartmentName ?? string.Empty).Contains(keyword)); }
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.Code).ThenBy(x => x.NameThai).ThenBy(x => x.PositionId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task<IReadOnlyList<PositionEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default)

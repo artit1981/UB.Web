@@ -26,6 +26,20 @@ public sealed class UnitService : IUnitService
         _authenticationStateProvider = authenticationStateProvider;
     }
 
+    public async Task<(IReadOnlyList<UnitEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var permission = await _menuPermissionService.GetAsync(PermissionRoute);
+        if (permission is null) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลหน่วยนับ");
+        page = Math.Max(1, page); pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var query = db.Units.AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0);
+        if (!string.IsNullOrWhiteSpace(searchText)) { var keyword = searchText.Trim(); query = query.Where(x => (x.UnitCode ?? string.Empty).Contains(keyword) || (x.CodeThai ?? string.Empty).Contains(keyword) || (x.CodeEng ?? string.Empty).Contains(keyword)); }
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.UnitCode).ThenBy(x => x.CodeThai).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task<IReadOnlyList<UnitEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default)

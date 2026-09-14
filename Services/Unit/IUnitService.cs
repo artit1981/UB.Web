@@ -5,6 +5,12 @@ namespace UB.Web.Services.Unit;
 
 public interface IUnitService
 {
+    Task<(IReadOnlyList<UnitEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<UnitEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default);

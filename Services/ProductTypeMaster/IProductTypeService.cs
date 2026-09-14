@@ -4,6 +4,12 @@ namespace UB.Web.Services.ProductTypeMaster;
 
 public interface IProductTypeService
 {
+    Task<(IReadOnlyList<ProductTypeEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ProductTypeEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default);

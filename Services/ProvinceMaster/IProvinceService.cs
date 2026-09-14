@@ -4,6 +4,12 @@ namespace UB.Web.Services.ProvinceMaster;
 
 public interface IProvinceService
 {
+    Task<(IReadOnlyList<ProvinceEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ProvinceEntity>> GetListAsync(
         string? searchText = null,
         CancellationToken cancellationToken = default);
