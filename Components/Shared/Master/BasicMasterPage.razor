@@ -103,7 +103,9 @@ else
         ? "/master/emp-group"
         : MasterKey.Equals("Position", StringComparison.OrdinalIgnoreCase)
             ? "/master/position"
-            : $"/master/{MasterKey.ToLowerInvariant()}";
+            : MasterKey.Equals("ProductGroup", StringComparison.OrdinalIgnoreCase)
+                ? "/master/product-group"
+                : $"/master/{MasterKey.ToLowerInvariant()}";
 
     private async Task LoadAsync()
     {

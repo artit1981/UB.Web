@@ -46,6 +46,14 @@ public static class BasicMasterCatalog
                 Title = "คำนำหน้า",
                 Subtitle = "จัดการข้อมูลคำนำหน้า",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["ProductGroup"] = new()
+            {
+                Key = "ProductGroup",
+                TableName = "ProductGroup",
+                Title = "กลุ่มสินค้า",
+                Subtitle = "จัดการข้อมูลกลุ่มสินค้า",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             }
         };
 

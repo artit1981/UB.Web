@@ -20,8 +20,12 @@ public sealed class UBDbContext : DbContext
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<Territory> Territories => Set<Territory>();
     public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<Location> Locations => Set<Location>();
+    public DbSet<LocationDetail> LocationDetails => Set<LocationDetail>();
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<ProductType> ProductTypes => Set<ProductType>();
+    public DbSet<OpportunityStage> OpportunityStages => Set<OpportunityStage>();
     public DbSet<EmployeeLookupOption> EmployeeLookupOptions => Set<EmployeeLookupOption>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();

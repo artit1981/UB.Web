@@ -1,0 +1,389 @@
+@page "/master/location/edit"
+@page "/master/location/edit/{LocationId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using UB.Web.Services.Note
+@using LocationEntity = UB.Web.Data.Entities.Location
+@using LocationDetailEntity = UB.Web.Data.Entities.LocationDetail
+
+@inject UB.Web.Services.LocationMaster.ILocationService LocationService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Employee.IEmployeeService EmployeeService
+@inject INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_locationId == 0 ? "เพิ่มคลังสินค้า" : "แก้ไขคลังสินค้า")</PageTitle>
+
+<MasterPage Title="@(_locationId == 0 ? "เพิ่มคลังสินค้า" : "แก้ไขคลังสินค้า")"
+            Subtitle="@($"ข้อมูลคลังสินค้า{(_locationId != 0 ? $" · ID: {_locationId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_location is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสคลัง" Required="true">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_location.IdCode"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อคลัง" Required="true">
+                            <input class="ub-input" maxlength="100"
+                                   @bind="_location.NameThai"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อคลัง (Eng)">
+                            <input class="ub-input" maxlength="100"
+                                   @bind="_location.NameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ผู้ดูแล">
+                            <select class="ub-input"
+                                    @bind="_location.EmpId"
+                                    disabled="@_saving">
+                                <option value="">-- เลือกผู้ดูแล --</option>
+                                @foreach (var employee in _employees)
+                                {
+                                    <option value="@employee.EmpId">
+                                        @(string.IsNullOrWhiteSpace(employee.EmpCode)
+                                            ? $"{employee.Title}{employee.Firstname} {employee.LastName}"
+                                            : $"{employee.EmpCode} - {employee.Title}{employee.Firstname} {employee.LastName}")
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="กลุ่มพนักงาน">
+                            <select class="ub-input"
+                                    @bind="_location.EmpGroupId"
+                                    disabled="@_saving">
+                                <option value="">-- เลือกกลุ่มพนักงาน --</option>
+                                @foreach (var group in _empGroups)
+                                {
+                                    <option value="@group.Id">
+                                        @(string.IsNullOrWhiteSpace(group.Code)
+                                            ? group.Name
+                                            : $"{group.Code} - {group.Name}")
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="สิทธิ์การใช้งาน">
+                            <select class="ub-input"
+                                    @bind="_location.PrivilegeBy"
+                                    disabled="@_saving">
+                                <option value="ใช้ได้ทุกกลุ่มพนักงาน">ใช้ได้ทุกกลุ่มพนักงาน</option>
+                                <option value="ใช้ได้เฉพาะกลุ่มที่กำหนด">ใช้ได้เฉพาะกลุ่มที่กำหนด</option>
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea" maxlength="255"
+                                      @bind="_location.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_location.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "ตำแหน่งเก็บ")
+            {
+                <MasterCard Title="ตำแหน่งเก็บ">
+                    <div class="ub-master-toolbar-actions" style="margin-bottom:14px;">
+                        <MasterButton Text="+ เพิ่มตำแหน่งเก็บ" Variant="Primary" OnClick="AddDetail" />
+                    </div>
+
+                    @if (_location.Details.Count == 0)
+                    {
+                        <div class="ub-master-empty">ยังไม่มีตำแหน่งเก็บ</div>
+                    }
+                    else
+                    {
+                        <div class="ub-master-table-wrap">
+                            <table class="ub-master-table">
+                                <thead>
+                                    <tr>
+                                        <th>รหัส</th>
+                                        <th>ชื่อตำแหน่งเก็บ</th>
+                                        <th>รายละเอียด</th>
+                                        <th class="col-action">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var detail in _location.Details)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <input class="ub-input"
+                                                       maxlength="50"
+                                                       @bind="detail.IdCode"
+                                                       disabled="@_saving" />
+                                            </td>
+                                            <td>
+                                                <input class="ub-input"
+                                                       maxlength="100"
+                                                       @bind="detail.NameThai"
+                                                       disabled="@_saving" />
+                                            </td>
+                                            <td>
+                                                <input class="ub-input"
+                                                       maxlength="255"
+                                                       @bind="detail.Remark"
+                                                       disabled="@_saving" />
+                                            </td>
+                                            <td class="col-action">
+                                                <MasterButton Text="ลบ"
+                                                              Variant="Danger"
+                                                              Small="true"
+                                                              OnClick="() => RemoveDetail(detail)" />
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </MasterCard>
+            }
+            else if (_activeTab == "ที่อยู่")
+            {
+                <AddressEditor Value="_location.Address"
+                               ProvinceOptions="_provinces" />
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                            RefId="_location.LocationId"
+                            RefTable="Product_Location"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับคลังสินค้า" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_location.LocationId"
+                                      RefTable="Product_Location" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_location.CreateBy"
+                                CreateByUserName="@_location.CreateByUserName"
+                                CreateTime="@_location.CreateTime"
+                                ModifiedById="@_location.ModifiedBy"
+                                ModifiedByUserName="@_location.ModifiedByUserName"
+                                ModifiedTime="@_location.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? LocationId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "ตำแหน่งเก็บ",
+        "ที่อยู่",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
+        "ผู้บันทึก"
+    ];
+
+    private long _locationId;
+    private LocationEntity? _location;
+    private List<Note> _notes = [];
+    private IReadOnlyList<Employee> _employees = [];
+    private IReadOnlyList<UB.Web.Models.Employee.EmployeeLookupOption> _empGroups = [];
+    private IReadOnlyList<UB.Web.Data.Entities.Province> _provinces = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _locationId = LocationId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/location");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลคลังสินค้า";
+            return;
+        }
+
+        _canSave = _locationId == 0 ? permission.CanAdd : permission.CanEdit;
+        if (!_canSave)
+        {
+            _error = _locationId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มข้อมูลคลังสินค้า"
+                : "คุณไม่มีสิทธิ์แก้ไขข้อมูลคลังสินค้า";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            _employees = (await EmployeeService.GetListAsync()).ToList();
+            _empGroups = await EmployeeService.GetEmpGroupOptionsAsync();
+            _provinces = await EmployeeService.GetProvincesAsync();
+
+            if (_locationId == 0)
+            {
+                _location = new LocationEntity
+                {
+                    IsInActive = 0,
+                    IsDelete = 0,
+                    PrivilegeBy = "ใช้ได้ทุกกลุ่มพนักงาน",
+                    Address = new Address()
+                };
+            }
+            else
+            {
+                _location = await LocationService.GetByIdAsync(_locationId);
+                if (_location is null)
+                {
+                    _error = "ไม่พบข้อมูลคลังที่ต้องการแก้ไข";
+                    return;
+                }
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "Product_Location",
+                    _locationId)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private void AddDetail()
+    {
+        if (_location is null || _saving)
+            return;
+
+        _location.Details.Add(new LocationDetailEntity
+        {
+            IdCode = string.Empty,
+            NameThai = string.Empty,
+            Remark = string.Empty
+        });
+    }
+
+    private void RemoveDetail(LocationDetailEntity detail)
+    {
+        _location?.Details.Remove(detail);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_location is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_location.IdCode))
+        {
+            _error = "กรุณาระบุรหัสคลัง";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_location.NameThai))
+        {
+            _error = "กรุณาระบุชื่อคลัง";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (_location.Details.Count == 0)
+        {
+            _error = "กรุณาระบุตำแหน่งเก็บ";
+            _activeTab = "ตำแหน่งเก็บ";
+            return;
+        }
+
+        if (_location.Details.Any(x => string.IsNullOrWhiteSpace(x.IdCode) ||
+                                       string.IsNullOrWhiteSpace(x.NameThai)))
+        {
+            _error = "กรุณาระบุรหัสและชื่อตำแหน่งเก็บให้ครบถ้วน";
+            _activeTab = "ตำแหน่งเก็บ";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var id = await LocationService.SaveAsync(_location);
+
+            await NoteService.SaveAsync(
+                "Product_Location",
+                id,
+                _notes);
+
+            Navigation.NavigateTo("/master/location");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/master/location");
+    }
+}

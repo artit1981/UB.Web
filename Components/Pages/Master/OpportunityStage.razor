@@ -1,0 +1,187 @@
+@page "/master/opportunity-stage"
+@rendermode InteractiveServer
+
+@using OpportunityStageEntity = UB.Web.Data.Entities.OpportunityStage
+
+@inject UB.Web.Services.OpportunityStageMaster.IOpportunityStageService OpportunityStageService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>ช่วงโอกาส</PageTitle>
+
+<MasterListPage Title="ช่วงโอกาส"
+                Subtitle="จัดการข้อมูลช่วงโอกาส"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_items.Count">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มช่วงโอกาส" Variant="Primary" OnClick="AddAsync" />
+        }
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="ชื่อช่วงโอกาส / ชื่ออังกฤษ"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลช่วงโอกาส</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>ชื่อช่วงโอกาส</th>
+                        <th>ชื่อช่วงโอกาส (Eng)</th>
+                        <th class="col-status">%</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.OpportunityStageId</td>
+                            <td class="ub-master-name">@item.NameThai</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.NameEng) ? "-" : item.NameEng)</td>
+                            <td class="col-status">@((item.Percents ?? 0).ToString("0.##"))</td>
+                            <td class="col-status">
+                                <MasterStatusBadge Active="@((item.IsInActive ?? 0) == 0)" />
+                            </td>
+                            <td class="col-date">@FormatDate(item.ModifiedTime)</td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข" Small="true"
+                                                      OnClick="() => EditAsync(item.OpportunityStageId)" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ" Variant="Danger" Small="true"
+                                                      OnClick="() => AskDelete(item)" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.NameThai ?? string.Empty)"
+                    BodyPrefix="ต้องการลบช่วงโอกาส"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private List<OpportunityStageEntity> _items = [];
+    private OpportunityStageEntity? _deleteTarget;
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/master/opportunity-stage");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลช่วงโอกาส";
+            return;
+        }
+
+        _canAdd = permission.CanAdd;
+        _canEdit = permission.CanEdit;
+        _canDelete = permission.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = (await OpportunityStageService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void AddAsync() => Navigation.NavigateTo("/master/opportunity-stage/edit");
+
+    private void EditAsync(long id) =>
+        Navigation.NavigateTo($"/master/opportunity-stage/edit/{id}");
+
+    private void AskDelete(OpportunityStageEntity item) => _deleteTarget = item;
+
+    private void CloseDelete() => _deleteTarget = null;
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting)
+            return;
+
+        _deleting = true;
+        try
+        {
+            await OpportunityStageService.DeleteAsync(_deleteTarget.OpportunityStageId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private void ClearSearch()
+    {
+        _searchText = string.Empty;
+        _ = LoadAsync();
+    }
+
+    private async Task HandleSearchKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await LoadAsync();
+    }
+
+    private static string FormatDate(DateTime? value) =>
+        value.HasValue ? value.Value.ToString("dd/MM/yyyy HH:mm") : "-";
+}

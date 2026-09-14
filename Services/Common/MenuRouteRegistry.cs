@@ -53,6 +53,15 @@ public static class MenuRouteRegistry
             ["ProductBrand"] = "/master/product-brand",
             ["ProductBrandControl"] = "/master/product-brand",
             ["ยี่ห้อสินค้า"] = "/master/product-brand",
+            ["ProductType"] = "/master/product-type",
+            ["ProductTypeControl"] = "/master/product-type",
+            ["ประเภทสินค้า"] = "/master/product-type",
+            ["ProductGroup"] = "/master/product-group",
+            ["Location"] = "/master/location",
+            ["LocationControl"] = "/master/location",
+            ["คลังสินค้า"] = "/master/location",
+            ["ProductGroupControl"] = "/master/product-group",
+            ["กลุ่มสินค้า"] = "/master/product-group",
         };
 
     public static bool TryGetRoute(
@@ -127,6 +136,29 @@ public static class MenuRouteRegistry
             key.Contains("ยี่ห้อสินค้า", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/product-brand";
+            return true;
+        }
+
+        if (key.Contains("location", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("คลังสินค้า", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/location";
+            return true;
+        }
+
+        if (key.Contains("productgroup", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("product group", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("กลุ่มสินค้า", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/product-group";
+            return true;
+        }
+
+        if (key.Contains("producttype", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("product type", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("ประเภทสินค้า", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/product-type";
             return true;
         }
 

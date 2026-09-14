@@ -131,23 +131,58 @@
         }
     </nav>
 
-    @if (!string.IsNullOrWhiteSpace(_activeSystem))
+    @if (_showContextNav && !string.IsNullOrWhiteSpace(_activeSystem))
     {
+        var activeSystemGroup = SystemGroups.FirstOrDefault(x => x.Key == _activeSystem);
+        var moduleGroups = activeSystemGroup is null
+            ? Enumerable.Empty<IGrouping<string, MenuItemModel>>()
+            : GetModuleMenus(activeSystemGroup);
+        var activeModuleGroup = moduleGroups.FirstOrDefault(x =>
+            string.Equals(x.Key, _activeModule, StringComparison.OrdinalIgnoreCase))
+            ?? moduleGroups.FirstOrDefault();
+
         <div class="ub-context-nav">
             <div class="ub-context-nav-inner">
-                @foreach (var moduleGroup in GetModuleMenus(
-                    SystemGroups.First(x => x.Key == _activeSystem)))
-                {
-                    <div class="ub-context-group">
-                        @if (!string.IsNullOrWhiteSpace(moduleGroup.Key))
+                <aside class="ub-context-modules">
+                    <div class="ub-context-system">
+                        <span class="ub-context-system-icon">@GetSystemIcon(_activeSystem)</span>
+                        <div>
+                            <strong>@_activeSystem</strong>
+                            <small>เมนูระบบ</small>
+                        </div>
+                    </div>
+
+                    <div class="ub-context-module-list">
+                        @foreach (var moduleGroup in moduleGroups)
                         {
-                            <div class="ub-context-group-title">
-                                @moduleGroup.Key
-                            </div>
+                            var moduleName = string.IsNullOrWhiteSpace(moduleGroup.Key) ? "ทั่วไป" : moduleGroup.Key;
+                            <button type="button"
+                                    class="ub-context-module @(string.Equals(moduleGroup.Key, activeModuleGroup?.Key, StringComparison.OrdinalIgnoreCase) ? "active" : "")"
+                                    @onclick="() => SelectModule(moduleGroup.Key)">
+                                <span class="ub-context-module-icon">@GetModuleIcon(moduleName)</span>
+                                <span class="ub-context-module-text">
+                                    <strong>@moduleName</strong>
+                                    <small>@moduleGroup.Count() เมนู</small>
+                                </span>
+                                <span class="ub-context-module-arrow">›</span>
+                            </button>
                         }
+                    </div>
+                </aside>
+
+                <section class="ub-context-content">
+                    @if (activeModuleGroup is not null)
+                    {
+                        <div class="ub-context-content-header">
+                            <div>
+                                <h2>@(string.IsNullOrWhiteSpace(activeModuleGroup.Key) ? "ทั่วไป" : activeModuleGroup.Key)</h2>
+                                <p>เลือกเมนูที่ต้องการใช้งาน</p>
+                            </div>
+                            <span class="ub-context-count">@activeModuleGroup.Count() เมนู</span>
+                        </div>
 
                         <div class="ub-context-items">
-                            @foreach (var menu in moduleGroup)
+                            @foreach (var menu in activeModuleGroup)
                             {
                                 <button type="button"
                                         class="ub-context-item @(IsActiveMenu(menu) ? "active" : "")"
@@ -155,12 +190,13 @@
                                         title="@menu.MenuDisplay"
                                         @onclick="() => OpenMenu(menu)">
                                     <span class="ub-context-icon">@GetMenuIcon(menu)</span>
-                                    <span>@menu.MenuDisplay</span>
+                                    <span class="ub-context-item-text">@menu.MenuDisplay</span>
+                                    <span class="ub-context-item-arrow">›</span>
                                 </button>
                             }
                         </div>
-                    </div>
-                }
+                    }
+                </section>
             </div>
         </div>
     }
@@ -320,6 +356,8 @@
     private bool _sidebarCollapsed;
     private bool _sidebarOpen;
     private string? _activeSystem;
+    private string? _activeModule;
+    private bool _showContextNav;
 
     private bool _databaseConnected;
     private string _databaseName = "-";
@@ -486,8 +524,18 @@
     private void SelectSystem(string systemName)
     {
         _activeSystem = systemName;
+        _showContextNav = true;
         _menuMessage = null;
         _sidebarOpen = false;
+
+        var group = SystemGroups.FirstOrDefault(x => x.Key == systemName);
+        _activeModule = group is null ? null : GetModuleMenus(group).FirstOrDefault()?.Key;
+    }
+
+    private void SelectModule(string moduleName)
+    {
+        _activeModule = moduleName;
+        _menuMessage = null;
     }
 
     private bool IsSystemActive(string systemName)
@@ -504,14 +552,20 @@
             MenuRouteRegistry.TryGetRoute(x, out var route) &&
             route.Equals(path, StringComparison.OrdinalIgnoreCase));
 
-        // The Home tab is selected only on /main.
-        // For any child page, select the system that owns that page.
         _activeSystem = menu?.System;
+        _activeModule = menu?.Module;
+        _showContextNav = false;
 
         if (path.Equals("/main", StringComparison.OrdinalIgnoreCase) ||
             string.IsNullOrWhiteSpace(path))
         {
             _activeSystem = null;
+            _activeModule = null;
+        }
+        else if (string.IsNullOrWhiteSpace(_activeModule) && !string.IsNullOrWhiteSpace(_activeSystem))
+        {
+            var group = SystemGroups.FirstOrDefault(x => x.Key == _activeSystem);
+            _activeModule = group is null ? null : GetModuleMenus(group).FirstOrDefault()?.Key;
         }
     }
 
@@ -523,9 +577,9 @@
         }
 
         _menuMessage = null;
-        _activeSystem = string.IsNullOrWhiteSpace(menu.System)
-            ? _activeSystem
-            : menu.System;
+        _activeSystem = string.IsNullOrWhiteSpace(menu.System) ? _activeSystem : menu.System;
+        _activeModule = menu.Module;
+        _showContextNav = false;
 
         if (MenuRouteRegistry.TryGetRoute(menu, out var route))
         {
@@ -534,8 +588,7 @@
             return;
         }
 
-        _menuMessage =
-            $"ยังไม่ได้กำหนดหน้าจอสำหรับเมนู: {menu.MenuDisplay}";
+        _menuMessage = $"ยังไม่ได้กำหนดหน้าจอสำหรับเมนู: {menu.MenuDisplay}";
     }
 
     private void SwitchCompany()
@@ -624,6 +677,20 @@
             return "▤";
 
         return "•";
+    }
+
+    private static string GetModuleIcon(string moduleName)
+    {
+        var text = moduleName.ToLowerInvariant();
+
+        if (text.Contains("product") || text.Contains("สินค้า")) return "◇";
+        if (text.Contains("sale") || text.Contains("ขาย")) return "↗";
+        if (text.Contains("purchase") || text.Contains("ซื้อ")) return "↙";
+        if (text.Contains("check") || text.Contains("เช็ค") || text.Contains("ธนาคาร")) return "▣";
+        if (text.Contains("report") || text.Contains("รายงาน")) return "▤";
+        if (text.Contains("admin") || text.Contains("จัดการ")) return "⚙";
+
+        return "●";
     }
 
     private static string GetInitials(string? employeeName, string? username)

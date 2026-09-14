@@ -1,0 +1,188 @@
+@page "/master/product-type"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using ProductTypeEntity = UB.Web.Data.Entities.ProductType
+
+@inject UB.Web.Services.ProductTypeMaster.IProductTypeService ProductTypeService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>ประเภทสินค้า</PageTitle>
+
+<MasterListPage Title="ประเภทสินค้า"
+                Subtitle="จัดการข้อมูลประเภทสินค้า"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_items.Count">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มประเภทสินค้า" Variant="Primary" OnClick="AddProductType" />
+        }
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="รหัส / ชื่อประเภท / ชื่ออังกฤษ"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลประเภทสินค้า</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>รหัสประเภทสินค้า</th>
+                        <th>ชื่อประเภทสินค้า</th>
+                        <th>ชื่อประเภทสินค้า (Eng)</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.ProductTypeId</td>
+                            <td>@item.IdCode</td>
+                            <td class="ub-master-name">@item.NameThai</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.NameEng) ? "-" : item.NameEng)</td>
+                            <td class="col-status">
+                                <MasterStatusBadge Active="@((item.IsInActive ?? 0) == 0)" />
+                            </td>
+                            <td class="col-date">@FormatDate(item.ModifiedTime)</td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข" Small="true" OnClick="() => EditProductType(item.ProductTypeId)" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => AskDelete(item)" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.NameThai ?? string.Empty)"
+                    BodyPrefix="ต้องการลบประเภทสินค้า"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private List<ProductTypeEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private ProductTypeEntity? _deleteTarget;
+
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/master/product-type");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลประเภทสินค้า";
+            return;
+        }
+
+        _canAdd = permission.CanAdd;
+        _canEdit = permission.CanEdit;
+        _canDelete = permission.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = (await ProductTypeService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally { _loading = false; }
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await LoadAsync();
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        await LoadAsync();
+    }
+
+    private void AddProductType()
+    {
+        if (_canAdd) Navigation.NavigateTo("/master/product-type/edit");
+    }
+
+    private void EditProductType(long id)
+    {
+        if (_canEdit) Navigation.NavigateTo($"/master/product-type/edit/{id}");
+    }
+
+    private void AskDelete(ProductTypeEntity item)
+    {
+        if (_canDelete) _deleteTarget = item;
+    }
+
+    private void CloseDelete()
+    {
+        if (!_deleting) _deleteTarget = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting) return;
+        _deleting = true;
+        _error = null;
+        try
+        {
+            await ProductTypeService.DeleteAsync(_deleteTarget.ProductTypeId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _deleting = false; }
+    }
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}

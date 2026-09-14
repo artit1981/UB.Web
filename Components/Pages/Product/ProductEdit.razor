@@ -1,0 +1,478 @@
+@page "/product/edit"
+@page "/product/edit/{ProductId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using ProductEntity = UB.Web.Data.Entities.Product
+@using ProductBrandEntity = UB.Web.Data.Entities.ProductBrand
+@using ProductTypeEntity = UB.Web.Data.Entities.ProductType
+@using UnitEntity = UB.Web.Data.Entities.Unit
+@using BasicMasterItem = UB.Web.Models.Master.BasicMasterItem
+
+@inject UB.Web.Services.Product.IProductService ProductService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.ProductBrandMaster.IProductBrandService ProductBrandService
+@inject UB.Web.Services.ProductTypeMaster.IProductTypeService ProductTypeService
+@inject UB.Web.Services.Unit.IUnitService UnitService
+@inject UB.Web.Services.Master.IBasicMasterService BasicMasterService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_productId == 0 ? "เพิ่มสินค้า" : "แก้ไขสินค้า")</PageTitle>
+
+<MasterPage Title="@(_productId == 0 ? "เพิ่มสินค้า" : "แก้ไขสินค้า")"
+            Subtitle="@($"ข้อมูลสินค้า{(_productId != 0 ? $" · ID: {_productId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_product is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสสินค้า" Required="true">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_product.ProductCode"
+                                   disabled="@(_saving || _productId != 0)" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อสินค้า" Required="true">
+                            <input class="ub-input" maxlength="500"
+                                   @bind="_product.ProductName"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อสินค้า (Eng)">
+                            <input class="ub-input" maxlength="500"
+                                   @bind="_product.ProductNameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="Barcode">
+                            <input class="ub-input" maxlength="100"
+                                   @bind="_product.BarCode"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ประเภทสินค้า">
+                            <select class="ub-input"
+                                    @bind="_product.ProductTypeId"
+                                    disabled="@_saving">
+                                <option value="">-- เลือกประเภทสินค้า --</option>
+                                @foreach (var item in _types)
+                                {
+                                    <option value="@item.ProductTypeId">
+                                        @(string.IsNullOrWhiteSpace(item.IdCode)
+                                            ? item.NameThai
+                                            : $"{item.IdCode} - {item.NameThai}")
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="กลุ่มสินค้า">
+                            <select class="ub-input"
+                                    @bind="_product.ProductGroupId"
+                                    disabled="@_saving">
+                                <option value="">-- เลือกกลุ่มสินค้า --</option>
+                                @foreach (var item in _groups)
+                                {
+                                    <option value="@item.Id">
+                                        @(string.IsNullOrWhiteSpace(item.CodeThai)
+                                            ? item.CodeEng
+                                            : $"{item.CodeThai} - {item.CodeEng}")
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="ยี่ห้อสินค้า">
+                            <select class="ub-input"
+                                    @bind="_product.ProductBrandId"
+                                    disabled="@_saving">
+                                <option value="">-- เลือกยี่ห้อสินค้า --</option>
+                                @foreach (var item in _brands)
+                                {
+                                    <option value="@item.ProductBrandId">
+                                        @(string.IsNullOrWhiteSpace(item.IdCode)
+                                            ? item.NameThai
+                                            : $"{item.IdCode} - {item.NameThai}")
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="หน่วยขายหลัก" Required="true">
+                            <select class="ub-input"
+                                    @bind="_product.UnitMainId"
+                                    disabled="@_saving">
+                                <option value="">-- เลือกหน่วย --</option>
+                                @foreach (var item in _units)
+                                {
+                                    <option value="@item.UnitId">
+                                        @(string.IsNullOrWhiteSpace(item.CodeThai)
+                                            ? item.CodeEng
+                                            : $"{item.CodeThai} - {item.CodeEng}")
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="หน่วยซื้อหลัก" Required="true">
+                            <select class="ub-input"
+                                    @bind="_product.UnitMainIdBuy"
+                                    disabled="@_saving">
+                                <option value="">-- เลือกหน่วย --</option>
+                                @foreach (var item in _units)
+                                {
+                                    <option value="@item.UnitId">
+                                        @(string.IsNullOrWhiteSpace(item.CodeThai)
+                                            ? item.CodeEng
+                                            : $"{item.CodeThai} - {item.CodeEng}")
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="หน่วยรอง">
+                            <select class="ub-input"
+                                    @bind="_product.UnitSecondId"
+                                    disabled="@_saving">
+                                <option value="">-- ไม่ระบุ --</option>
+                                @foreach (var item in _units)
+                                {
+                                    <option value="@item.UnitId">
+                                        @(string.IsNullOrWhiteSpace(item.CodeThai)
+                                            ? item.CodeEng
+                                            : $"{item.CodeThai} - {item.CodeEng}")
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="ต้นทุนมาตรฐาน">
+                            <input class="ub-input" type="number" min="0" step="0.01"
+                                   @bind="_product.PriceStandard"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ประเภทต้นทุน">
+                            <select class="ub-input"
+                                    @bind="_product.CostType"
+                                    disabled="@_saving">
+                                <option value="1">Average</option>
+                                <option value="2">FIFO</option>
+                                <option value="3">LOT</option>
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="VAT">
+                            <select class="ub-input"
+                                    @bind="_product.TaxType"
+                                    disabled="@_saving">
+                                <option value="1">คิด VAT</option>
+                                <option value="0">ยกเว้น VAT</option>
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="Serial Number">
+                            <select class="ub-input"
+                                    @bind="_product.IsSN"
+                                    disabled="@_saving">
+                                <option value="0">ไม่ใช้</option>
+                                <option value="1">ใช้</option>
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="สินค้าเป็นชุด">
+                            <select class="ub-input"
+                                    @bind="_product.IsProductSet"
+                                    disabled="@_saving">
+                                <option value="0">ไม่ใช่</option>
+                                <option value="1">ใช่</option>
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_product.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="น้ำหนัก">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_product.Weight"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ขนาด">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_product.Size"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="รุ่น">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_product.Generation"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="สี">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_product.Color"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea" maxlength="500"
+                                      @bind="_product.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "ราคาขาย")
+            {
+                <MasterCard Title="ราคาขาย">
+                    <div class="ub-master-form-grid">
+                        @for (var i = 1; i <= 6; i++)
+                        {
+                            <MasterField Label="@($"ราคา {i}")">
+                                <input class="ub-input" type="number" min="0" step="0.01"
+                                       value="@GetPrice(i)"
+                                       @onchange="e => SetPrice(i, e)"
+                                       disabled="@_saving" />
+                            </MasterField>
+                        }
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "SKU")
+            {
+                <MasterCard Title="SKU">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="SKU 1"><input class="ub-input" maxlength="100" @bind="_product.Sku1" disabled="@_saving" /></MasterField>
+                        <MasterField Label="SKU 2"><input class="ub-input" maxlength="100" @bind="_product.Sku2" disabled="@_saving" /></MasterField>
+                        <MasterField Label="SKU 3"><input class="ub-input" maxlength="100" @bind="_product.Sku3" disabled="@_saving" /></MasterField>
+                        <MasterField Label="SKU 4"><input class="ub-input" maxlength="100" @bind="_product.Sku4" disabled="@_saving" /></MasterField>
+                        <MasterField Label="SKU 5"><input class="ub-input" maxlength="100" @bind="_product.Sku5" disabled="@_saving" /></MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "Audit")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_product.CreateBy"
+                                CreateByUserName="@_product.CreateByUserName"
+                                CreateTime="@_product.CreateTime"
+                                ModifiedById="@_product.ModifiedBy"
+                                ModifiedByUserName="@_product.ModifiedByUserName"
+                                ModifiedTime="@_product.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? ProductId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "ราคาขาย",
+        "SKU",
+        "Audit"
+    ];
+
+    private long _productId;
+    private ProductEntity? _product;
+    private IReadOnlyList<ProductBrandEntity> _brands = [];
+    private IReadOnlyList<ProductTypeEntity> _types = [];
+    private IReadOnlyList<UnitEntity> _units = [];
+    private IReadOnlyList<BasicMasterItem> _groups = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _productId = ProductId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/product");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลสินค้า";
+            return;
+        }
+
+        _canSave = _productId == 0 ? permission.CanAdd : permission.CanEdit;
+        if (!_canSave)
+        {
+            _error = _productId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มสินค้า"
+                : "คุณไม่มีสิทธิ์แก้ไขสินค้า";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            _brands = await ProductBrandService.GetListAsync();
+            _types = await ProductTypeService.GetListAsync();
+            _units = await UnitService.GetListAsync();
+            _groups = await BasicMasterService.GetListAsync("ProductGroup", true);
+
+            if (_productId == 0)
+            {
+                _product = new ProductEntity
+                {
+                    CostType = 1,
+                    TaxType = 1,
+                    IsSN = 0,
+                    IsProductSet = 0,
+                    IsInActive = 0,
+                    PriceStandard = 0,
+                    Price1 = 0,
+                    Price2 = 0,
+                    Price3 = 0,
+                    Price4 = 0,
+                    Price5 = 0,
+                    Price6 = 0
+                };
+            }
+            else
+            {
+                _product = await ProductService.GetByIdAsync(_productId);
+                if (_product is null)
+                {
+                    _error = "ไม่พบข้อมูลสินค้าที่ต้องการแก้ไข";
+                    return;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private decimal GetPrice(int index) => index switch
+    {
+        1 => _product?.Price1 ?? 0,
+        2 => _product?.Price2 ?? 0,
+        3 => _product?.Price3 ?? 0,
+        4 => _product?.Price4 ?? 0,
+        5 => _product?.Price5 ?? 0,
+        6 => _product?.Price6 ?? 0,
+        _ => 0
+    };
+
+    private void SetPrice(int index, Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        if (_product is null)
+            return;
+
+        if (!decimal.TryParse(e.Value?.ToString(), out var value))
+            value = 0;
+
+        switch (index)
+        {
+            case 1: _product.Price1 = value; break;
+            case 2: _product.Price2 = value; break;
+            case 3: _product.Price3 = value; break;
+            case 4: _product.Price4 = value; break;
+            case 5: _product.Price5 = value; break;
+            case 6: _product.Price6 = value; break;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_product is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_product.ProductCode))
+        {
+            _error = "กรุณาระบุรหัสสินค้า";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_product.ProductName))
+        {
+            _error = "กรุณาระบุชื่อสินค้า";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (!_product.UnitMainId.HasValue || _product.UnitMainId.Value <= 0)
+        {
+            _error = "กรุณาระบุหน่วยขายหลัก";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (!_product.UnitMainIdBuy.HasValue || _product.UnitMainIdBuy.Value <= 0)
+        {
+            _error = "กรุณาระบุหน่วยซื้อหลัก";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            await ProductService.SaveAsync(_product);
+            Navigation.NavigateTo("/product");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/product");
+}

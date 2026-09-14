@@ -16,7 +16,10 @@ using UB.Web.Services.Note;
 using UB.Web.Services.Master;
 using UB.Web.Services.Permission;
 using UB.Web.Services.Position;
+using UB.Web.Services.LocationMaster;
 using UB.Web.Services.ProductBrandMaster;
+using UB.Web.Services.ProductTypeMaster;
+using UB.Web.Services.OpportunityStageMaster;
 using UB.Web.Services.ProvinceMaster;
 using UB.Web.Services.Territory;
 using UB.Web.Services.Unit;
@@ -178,6 +181,13 @@ builder.Services.AddScoped<
     IProductBrandService,
     ProductBrandService>();
 builder.Services.AddScoped<
+    IProductTypeService,
+    ProductTypeService>();
+
+builder.Services.AddScoped<
+    IOpportunityStageService,
+    OpportunityStageService>();
+builder.Services.AddScoped<
     ITerritoryService,
     TerritoryService>();
 
@@ -204,6 +214,7 @@ builder.Services.AddScoped<
     NoteService>();
 
 builder.Services.AddScoped<IFileAttachmentService, FileAttachmentService>();
+builder.Services.AddScoped<ILocationService, LocationService>();
 
 builder.Services.AddScoped<IBasicMasterService, BasicMasterService>();
 

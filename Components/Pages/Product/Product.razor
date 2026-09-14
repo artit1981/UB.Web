@@ -1,0 +1,191 @@
+@page "/product"
+@rendermode InteractiveServer
+
+@using ProductEntity = UB.Web.Data.Entities.Product
+
+@inject UB.Web.Services.Product.IProductService ProductService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>สินค้า</PageTitle>
+
+<MasterListPage Title="สินค้า"
+                Subtitle="จัดการข้อมูลสินค้า"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_items.Count">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มสินค้า" Variant="Primary" OnClick="Add" />
+        }
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="ค้นหารหัส / ชื่อ / Barcode"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลสินค้า</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>รหัสสินค้า</th>
+                        <th>ชื่อสินค้า</th>
+                        <th>Barcode</th>
+                        <th>ราคามาตรฐาน</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.ProductId</td>
+                            <td>@item.ProductCode</td>
+                            <td class="ub-master-name">@item.ProductName</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.BarCode) ? "-" : item.BarCode)</td>
+                            <td>@((item.PriceStandard ?? 0).ToString("N2"))</td>
+                            <td class="col-status">
+                                <MasterStatusBadge Active="@((item.IsInActive ?? 0) == 0)" />
+                            </td>
+                            <td class="col-date">
+                                @(item.ModifiedTime.HasValue
+                                    ? item.ModifiedTime.Value.ToString("dd/MM/yyyy HH:mm")
+                                    : "-")
+                            </td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข" Small="true"
+                                                      OnClick="() => Edit(item.ProductId)" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ" Variant="Danger" Small="true"
+                                                      OnClick="() => AskDelete(item)" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.ProductName ?? string.Empty)"
+                    BodyPrefix="ต้องการลบสินค้า"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private List<ProductEntity> _items = [];
+    private ProductEntity? _deleteTarget;
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/product");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลสินค้า";
+            return;
+        }
+
+        _canAdd = permission.CanAdd;
+        _canEdit = permission.CanEdit;
+        _canDelete = permission.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _items = (await ProductService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Add() => Navigation.NavigateTo("/product/edit");
+
+    private void Edit(long id) => Navigation.NavigateTo($"/product/edit/{id}");
+
+    private void AskDelete(ProductEntity item) => _deleteTarget = item;
+
+    private void CloseDelete() => _deleteTarget = null;
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting)
+            return;
+
+        _deleting = true;
+        try
+        {
+            await ProductService.DeleteAsync(_deleteTarget.ProductId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private void ClearSearch()
+    {
+        _searchText = string.Empty;
+        _ = LoadAsync();
+    }
+
+    private async Task HandleSearchKeyDown(
+        Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await LoadAsync();
+    }
+}

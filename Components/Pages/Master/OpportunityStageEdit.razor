@@ -1,0 +1,229 @@
+@page "/master/opportunity-stage/edit"
+@page "/master/opportunity-stage/edit/{OpportunityStageId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using UB.Web.Services.Note
+@using OpportunityStageEntity = UB.Web.Data.Entities.OpportunityStage
+
+
+@inject UB.Web.Services.OpportunityStageMaster.IOpportunityStageService OpportunityStageService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Note.INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>ช่วงโอกาส</PageTitle>
+
+<MasterPage Title="@(_opportunityStageId == 0 ? "เพิ่มช่วงโอกาส" : "แก้ไขช่วงโอกาส")"
+            Subtitle="ข้อมูลช่วงโอกาส"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_item is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="ชื่อช่วงโอกาส" Required="true">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_item.NameThai"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อช่วงโอกาส (Eng)">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_item.NameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ความเป็นไปได้ %" Required="true">
+                            <input class="ub-input" type="number" min="0" step="0.01"
+                                   @bind="_item.Percents"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea" maxlength="100"
+                                      @bind="_item.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_item.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                            RefId="_item.OpportunityStageId"
+                            RefTable="OpportunityStage"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับช่วงโอกาส" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_item.OpportunityStageId"
+                                      RefTable="OpportunityStage" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_item.CreateBy"
+                                CreateByUserName="@_item.CreateByUserName"
+                                CreateTime="@_item.CreateTime"
+                                ModifiedById="@_item.ModifiedBy"
+                                ModifiedByUserName="@_item.ModifiedByUserName"
+                                ModifiedTime="@_item.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? OpportunityStageId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
+        "ผู้บันทึก"
+    ];
+
+    private long _opportunityStageId;
+    private OpportunityStageEntity? _item;
+    private List<Note> _notes = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _opportunityStageId = OpportunityStageId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/opportunity-stage");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลช่วงโอกาส";
+            return;
+        }
+
+        _canSave = _opportunityStageId == 0 ? permission.CanAdd : permission.CanEdit;
+        if (!_canSave)
+        {
+            _error = _opportunityStageId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มข้อมูลช่วงโอกาส"
+                : "คุณไม่มีสิทธิ์แก้ไขข้อมูลช่วงโอกาส";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            if (_opportunityStageId == 0)
+            {
+                _item = new OpportunityStageEntity
+                {
+                    Percents = 0,
+                    IsInActive = 0,
+                    IsDelete = 0
+                };
+            }
+            else
+            {
+                _item = await OpportunityStageService.GetByIdAsync(_opportunityStageId);
+                if (_item is null)
+                {
+                    _error = "ไม่พบข้อมูลช่วงโอกาสที่ต้องการแก้ไข";
+                    return;
+                }
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "OpportunityStage",
+                    _opportunityStageId)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_item is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_item.NameThai))
+        {
+            _error = "กรุณาระบุชื่อช่วงโอกาส";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if ((_item.Percents ?? 0) < 0)
+        {
+            _error = "ความเป็นไปได้ต้องมากกว่าหรือเท่ากับ 0";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var id = await OpportunityStageService.SaveAsync(_item);
+            await NoteService.SaveAsync("OpportunityStage", id, _notes);
+            Navigation.NavigateTo("/master/opportunity-stage");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/master/opportunity-stage");
+}
