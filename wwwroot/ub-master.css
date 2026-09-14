@@ -426,3 +426,86 @@
         justify-content: flex-end;
     }
 }
+
+/* Optional server-side pagination for large master lists */
+.ub-master-pagination {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid #d2dfeb;
+    border-radius: 7px;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ub-master-pagination-info {
+    color: #5c7184;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.ub-master-pagination-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.ub-master-page-size,
+.ub-master-page-button {
+    min-height: 32px;
+    border: 1px solid #b9c9d9;
+    border-radius: 5px;
+    background: #fff;
+    color: #234f78;
+    font: inherit;
+    font-size: 12px;
+}
+
+.ub-master-page-size {
+    padding: 5px 8px;
+    margin-right: 4px;
+}
+
+.ub-master-page-button {
+    min-width: 32px;
+    padding: 5px 9px;
+    cursor: pointer;
+}
+
+.ub-master-page-button:hover:not(:disabled) {
+    background: #f4f8fb;
+}
+
+.ub-master-page-button.active {
+    border-color: #2d6da5;
+    background: #2d6da5;
+    color: #fff;
+}
+
+.ub-master-page-button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.ub-master-pagination-current {
+    margin-left: 4px;
+    color: #5c7184;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+    .ub-master-pagination {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .ub-master-pagination-controls {
+        justify-content: flex-start;
+    }
+}

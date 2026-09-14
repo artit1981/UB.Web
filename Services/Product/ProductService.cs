@@ -54,6 +54,48 @@ public sealed class ProductService : IProductService
             .ToListAsync(cancellationToken);
     }
 
+
+    public async Task<(IReadOnlyList<ProductEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var permission = await _permissionService.GetAsync(PermissionRoute);
+        if (permission is null)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลสินค้า");
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 10, 200);
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var query = db.Set<ProductEntity>()
+            .AsNoTracking()
+            .Where(x => (x.IsDelete ?? 0) == 0);
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var keyword = searchText.Trim();
+            query = query.Where(x =>
+                (x.ProductCode ?? string.Empty).Contains(keyword) ||
+                (x.ProductName ?? string.Empty).Contains(keyword) ||
+                (x.ProductNameEng ?? string.Empty).Contains(keyword) ||
+                (x.BarCode ?? string.Empty).Contains(keyword));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderBy(x => x.ProductCode)
+            .ThenBy(x => x.ProductId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public async Task<ProductEntity?> GetByIdAsync(
         long productId,
         CancellationToken cancellationToken = default)

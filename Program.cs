@@ -19,6 +19,7 @@ using UB.Web.Services.Position;
 using UB.Web.Services.LocationMaster;
 using UB.Web.Services.ProductBrandMaster;
 using UB.Web.Services.ProductTypeMaster;
+using UB.Web.Services.Product;
 using UB.Web.Services.OpportunityStageMaster;
 using UB.Web.Services.ProvinceMaster;
 using UB.Web.Services.Territory;
@@ -183,6 +184,10 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IProductTypeService,
     ProductTypeService>();
+
+builder.Services.AddScoped<
+    IProductService,
+    ProductService>();
 
 builder.Services.AddScoped<
     IOpportunityStageService,

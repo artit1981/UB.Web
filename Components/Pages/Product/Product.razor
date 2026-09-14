@@ -13,7 +13,12 @@
                 Subtitle="จัดการข้อมูลสินค้า"
                 Error="@_error"
                 Loading="@_loading"
-                ItemCount="@_items.Count">
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
     <Actions>
         <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
         @if (_canAdd)
@@ -104,12 +109,16 @@
     private List<ProductEntity> _items = [];
     private ProductEntity? _deleteTarget;
     private string _searchText = string.Empty;
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
     private bool _loading;
     private bool _deleting;
     private bool _canAdd;
     private bool _canEdit;
     private bool _canDelete;
     private string? _error;
+
 
     protected override async Task OnInitializedAsync()
     {
@@ -133,7 +142,26 @@
 
         try
         {
-            _items = (await ProductService.GetListAsync(_searchText)).ToList();
+            var result = await ProductService.GetPageAsync(
+                _searchText,
+                _currentPage,
+                _pageSize);
+
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+
+            var totalPages = GetTotalPages();
+            if (_currentPage > totalPages && totalPages > 0)
+            {
+                _currentPage = totalPages;
+                var adjusted = await ProductService.GetPageAsync(
+                    _searchText,
+                    _currentPage,
+                    _pageSize);
+
+                _items = adjusted.Items.ToList();
+                _totalCount = adjusted.TotalCount;
+            }
         }
         catch (Exception ex)
         {
@@ -179,13 +207,37 @@
     private void ClearSearch()
     {
         _searchText = string.Empty;
+        _currentPage = 1;
         _ = LoadAsync();
     }
+
+    private async Task GoToPage(int page)
+    {
+        var totalPages = GetTotalPages();
+        if (page < 1 || page > totalPages || page == _currentPage)
+            return;
+
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        _pageSize = Math.Clamp(pageSize, 10, 200);
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private int GetTotalPages() =>
+        _totalCount <= 0 ? 1 : (int)Math.Ceiling(_totalCount / (double)_pageSize);
 
     private async Task HandleSearchKeyDown(
         Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
+        {
+            _currentPage = 1;
             await LoadAsync();
+        }
     }
 }

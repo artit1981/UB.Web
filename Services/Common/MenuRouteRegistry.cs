@@ -49,6 +49,12 @@ public static class MenuRouteRegistry
             ["UnitControl"] = "/master/unit",
             ["หน่วยนับ"] = "/master/unit",
 
+            // Product
+            ["Product"] = "/product",
+            ["ProductControl"] = "/product",
+            ["ProductList"] = "/product",
+            ["สินค้า"] = "/product",
+
             // Product masters
             ["ProductBrand"] = "/master/product-brand",
             ["ProductBrandControl"] = "/master/product-brand",
@@ -128,6 +134,15 @@ public static class MenuRouteRegistry
             key.Contains("จังหวัด", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/province";
+            return true;
+        }
+
+        if (key.Equals("product", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("สินค้า", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("product list", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("product control", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/product";
             return true;
         }
 

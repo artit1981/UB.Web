@@ -8,6 +8,12 @@ public interface IProductService
         string? searchText = null,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<ProductEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<ProductEntity?> GetByIdAsync(
         long productId,
         CancellationToken cancellationToken = default);
