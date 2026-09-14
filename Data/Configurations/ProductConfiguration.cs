@@ -31,8 +31,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.ProductBrandId).HasColumnName("ProductBrandID");
         builder.Property(x => x.ProductGroupId).HasColumnName("ProductGroupID");
         builder.Property(x => x.ProductTypeId).HasColumnName("ProductTypeID");
-        builder.Property(x => x.ProductGuaranteeId).HasColumnName("ProductGuaranteeID");
-        builder.Property(x => x.UnitMainIdBuy).HasColumnName("UnitMainIDBuy");
+builder.Property(x => x.UnitMainIdBuy).HasColumnName("UnitMainIDBuy");
         builder.Property(x => x.Weight).HasColumnName("Weight").HasMaxLength(50);
         builder.Property(x => x.Size).HasColumnName("Size").HasMaxLength(50);
         builder.Property(x => x.Generation).HasColumnName("Generation").HasMaxLength(50);

@@ -5,6 +5,7 @@
 @using UB.Web.Components.Shared
 @using UB.Web.Components.Shared.Master
 @using UB.Web.Data.Entities
+@using UB.Web.Services.Note
 @using ProductEntity = UB.Web.Data.Entities.Product
 @using ProductBrandEntity = UB.Web.Data.Entities.ProductBrand
 @using ProductTypeEntity = UB.Web.Data.Entities.ProductType
@@ -17,6 +18,7 @@
 @inject UB.Web.Services.ProductTypeMaster.IProductTypeService ProductTypeService
 @inject UB.Web.Services.Unit.IUnitService UnitService
 @inject UB.Web.Services.Master.IBasicMasterService BasicMasterService
+@inject INoteService NoteService
 @inject NavigationManager Navigation
 
 <PageTitle>@(_productId == 0 ? "เพิ่มสินค้า" : "แก้ไขสินค้า")</PageTitle>
@@ -180,7 +182,7 @@
                         <MasterField Label="ประเภทต้นทุน">
                             <select class="ub-input"
                                     @bind="_product.CostType"
-                                    disabled="@_saving">
+                                    disabled="@(_saving || _productId != 0)">
                                 <option value="1">Average</option>
                                 <option value="2">FIFO</option>
                                 <option value="3">LOT</option>
@@ -261,10 +263,11 @@
                     <div class="ub-master-form-grid">
                         @for (var i = 1; i <= 6; i++)
                         {
-                            <MasterField Label="@($"ราคา {i}")">
+                            var priceIndex = i;
+                            <MasterField Label="@($"ราคา {priceIndex}")">
                                 <input class="ub-input" type="number" min="0" step="0.01"
-                                       value="@GetPrice(i)"
-                                       @onchange="e => SetPrice(i, e)"
+                                       value="@GetPrice(priceIndex)"
+                                       @onchange="e => SetPrice(priceIndex, e)"
                                        disabled="@_saving" />
                             </MasterField>
                         }
@@ -281,6 +284,21 @@
                         <MasterField Label="SKU 4"><input class="ub-input" maxlength="100" @bind="_product.Sku4" disabled="@_saving" /></MasterField>
                         <MasterField Label="SKU 5"><input class="ub-input" maxlength="100" @bind="_product.Sku5" disabled="@_saving" /></MasterField>
                     </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <MasterCard Title="บันทึกข้อความ">
+                    <NoteEditor Notes="_notes"
+                                RefId="_productId"
+                                RefTable="Product"
+                                HelpText="บันทึกข้อความเพิ่มเติมของสินค้า" />
+                </MasterCard>
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <MasterCard Title="ไฟล์แนบ">
+                    <FileAttachmentEditor RefId="_productId" RefTable="Product" />
                 </MasterCard>
             }
             else if (_activeTab == "Audit")
@@ -306,6 +324,8 @@
         "ข้อมูลทั่วไป",
         "ราคาขาย",
         "SKU",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
         "Audit"
     ];
 
@@ -315,6 +335,7 @@
     private IReadOnlyList<ProductTypeEntity> _types = [];
     private IReadOnlyList<UnitEntity> _units = [];
     private IReadOnlyList<BasicMasterItem> _groups = [];
+    private List<Note> _notes = [];
     private string _activeTab = "ข้อมูลทั่วไป";
     private bool _loading;
     private bool _saving;
@@ -375,6 +396,10 @@
                     _error = "ไม่พบข้อมูลสินค้าที่ต้องการแก้ไข";
                     return;
                 }
+
+                _notes = (await NoteService
+                    .GetByReferenceAsync("Product", _productId))
+                    .ToList();
             }
         }
         catch (Exception ex)
@@ -461,7 +486,21 @@
         _saving = true;
         try
         {
-            await ProductService.SaveAsync(_product);
+            var savedProductId = await ProductService.SaveAsync(_product);
+
+            // Notes can be entered before the first Product save.
+            // Use the newly assigned ProductId when persisting them.
+            foreach (var note in _notes)
+            {
+                note.RefId = savedProductId;
+                note.RefTable = "Product";
+            }
+
+            await NoteService.SaveAsync(
+                "Product",
+                savedProductId,
+                _notes);
+
             Navigation.NavigateTo("/product");
         }
         catch (Exception ex)

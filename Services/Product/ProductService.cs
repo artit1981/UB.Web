@@ -264,7 +264,6 @@ public sealed class ProductService : IProductService
         target.ProductBrandId = source.ProductBrandId;
         target.ProductGroupId = source.ProductGroupId;
         target.ProductTypeId = source.ProductTypeId;
-        target.ProductGuaranteeId = source.ProductGuaranteeId;
         target.UnitMainIdBuy = source.UnitMainIdBuy;
         target.Weight = source.Weight;
         target.Size = source.Size;

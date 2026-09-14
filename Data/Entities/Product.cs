@@ -24,7 +24,6 @@ public sealed class Product
     public long? ProductBrandId { get; set; }
     public long? ProductGroupId { get; set; }
     public long? ProductTypeId { get; set; }
-    public long? ProductGuaranteeId { get; set; }
     public long? UnitMainIdBuy { get; set; }
     public string? Weight { get; set; }
     public string? Size { get; set; }
