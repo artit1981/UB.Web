@@ -1,0 +1,156 @@
+@page "/running-format"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Components.Shared
+@using RunningFormatEntity = UB.Web.Data.Entities.RunningFormat
+
+@inject UB.Web.Services.RunningFormat.IRunningFormatService RunningFormatService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>Running Format</PageTitle>
+
+<MasterListPage Title="Running Format"
+                Subtitle="กำหนดรูปแบบการสร้างรหัสของแต่ละเมนู"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_items.Count">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="ระบบ / เมนู"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูล Running Format</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">MenuID</th>
+                        <th>ระบบ</th>
+                        <th>เมนู</th>
+                        <th>รูปแบบรหัส</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.MenuId</td>
+                            <td>@item.System</td>
+                            <td class="ub-master-name">@item.MenuDisplay</td>
+                            <td>@FormatSummary(item)</td>
+                            <td class="col-action">
+                                @if (_canEdit)
+                                {
+                                    <div class="ub-master-row-actions">
+                                        <MasterButton Text="แก้ไข" Small="true"
+                                                      OnClick="() => Edit(item.MenuId)" />
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+@code {
+    private List<RunningFormatEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private string? _error;
+    private bool _canEdit;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var permission = await MenuPermissionService.GetAsync("/running-format");
+            if (permission is null)
+            {
+                _error = "คุณไม่มีสิทธิ์เข้าใช้งาน Running Format";
+                return;
+            }
+
+            _canEdit = permission.CanEdit;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = (await RunningFormatService.GetListAsync(_searchText)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await LoadAsync();
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        await LoadAsync();
+    }
+
+    private void Edit(long menuId)
+    {
+        if (_canEdit)
+            Navigation.NavigateTo($"/running-format/edit/{menuId}");
+    }
+
+    private static string FormatSummary(RunningFormatEntity item)
+    {
+        var front = string.Equals(item.FormatFront, "None", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : item.FormatFront ?? string.Empty;
+        var date = string.Equals(item.FormatDate, "None", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : item.FormatDate ?? string.Empty;
+        var middle = string.Equals(item.FormatMidle, "None", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : item.FormatMidle ?? string.Empty;
+        var count = Math.Clamp(item.RunningCount ?? 0, 0, 10);
+        var number = count > 0 ? new string('0', count) : "0";
+        return $"{front}{date}{middle}{number}";
+    }
+}

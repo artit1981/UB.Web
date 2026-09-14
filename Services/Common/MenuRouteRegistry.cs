@@ -49,6 +49,11 @@ public static class MenuRouteRegistry
             ["UnitControl"] = "/master/unit",
             ["หน่วยนับ"] = "/master/unit",
 
+            // Running format
+            ["RunningFormat"] = "/running-format",
+            ["Running Format"] = "/running-format",
+            ["รูปแบบการสร้างรหัส"] = "/running-format",
+
             // Product
             ["Product"] = "/product",
             ["ProductControl"] = "/product",

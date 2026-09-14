@@ -3,7 +3,10 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
 using UB.Web.Services.Common;
+using UB.Web.Services.RunningFormat;
+using System.Globalization;
 using ProductEntity = UB.Web.Data.Entities.Product;
+using RunningFormatEntity = UB.Web.Data.Entities.RunningFormat;
 
 namespace UB.Web.Services.Product;
 
@@ -96,6 +99,69 @@ public sealed class ProductService : IProductService
         return (items, totalCount);
     }
 
+    public async Task<string?> GetNextCodeAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var permission = await _permissionService.GetAsync(PermissionRoute);
+        if (permission is null || !permission.CanAdd)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เพิ่มสินค้า");
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var format = await db.RunningFormats
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.MenuId == 22, cancellationToken);
+
+        if (format is null)
+            return null;
+
+        var lastNo = 0L;
+        if (format.IsReset != 1 && format.RunningCount.GetValueOrDefault() > 0)
+        {
+            var width = Math.Clamp(format.RunningCount!.Value, 1, 10);
+            var codes = await db.Products
+                .AsNoTracking()
+                .Where(x => (x.IsDelete ?? 0) == 0 && x.ProductCode != null)
+                .Select(x => x.ProductCode)
+                .ToListAsync(cancellationToken);
+
+            foreach (var code in codes)
+            {
+                if (string.IsNullOrWhiteSpace(code) || code.Length < width)
+                    continue;
+
+                var suffix = code[^width..];
+                if (long.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > lastNo)
+                    lastNo = value;
+            }
+        }
+
+        var nextNo = lastNo + 1;
+        var result = string.Empty;
+
+        if (!string.Equals(format.FormatFront, "None", StringComparison.OrdinalIgnoreCase))
+            result += format.FormatFront ?? string.Empty;
+
+        if (!string.Equals(format.FormatDate, "None", StringComparison.OrdinalIgnoreCase))
+        {
+            var pattern = (format.FormatDate ?? string.Empty).Replace("mm", "MM", StringComparison.Ordinal);
+            var culture = string.Equals(format.FormatYear, "TH", StringComparison.OrdinalIgnoreCase)
+                ? new CultureInfo("th-TH")
+                : new CultureInfo("en-US");
+            result += DateTime.Now.ToString(pattern, culture);
+        }
+
+        if (!string.Equals(format.FormatMidle, "None", StringComparison.OrdinalIgnoreCase))
+            result += format.FormatMidle ?? string.Empty;
+
+        var count = Math.Clamp(format.RunningCount ?? 0, 0, 10);
+        result += count > 0
+            ? nextNo.ToString(new string('0', count), CultureInfo.InvariantCulture)
+            : nextNo.ToString(CultureInfo.InvariantCulture);
+
+        return result;
+    }
+
     public async Task<ProductEntity?> GetByIdAsync(
         long productId,
         CancellationToken cancellationToken = default)
@@ -122,6 +188,7 @@ public sealed class ProductService : IProductService
 
     public async Task<long> SaveAsync(
         ProductEntity item,
+        bool useRunningFormat = false,
         CancellationToken cancellationToken = default)
     {
         var permission = await _permissionService.GetAsync(PermissionRoute);
@@ -160,10 +227,42 @@ public sealed class ProductService : IProductService
             throw new InvalidOperationException("กรุณาระบุหน่วยซื้อหลัก");
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var tx = await db.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable,
+            cancellationToken);
 
         try
         {
+            // A generated ProductCode is only a preview until the product is saved.
+            // Serialize the generation with the RunningFormat row so two users
+            // cannot reserve the same running number concurrently.
+            if (item.ProductId == 0 && useRunningFormat)
+            {
+                var format = await db.RunningFormats
+                    .FirstOrDefaultAsync(x => x.MenuId == 22, cancellationToken);
+
+                if (format is null)
+                    throw new InvalidOperationException(
+                        "ไม่พบรูปแบบการสร้างรหัสสินค้าสำหรับ MenuID 22");
+
+                await LockRunningFormatAsync(db, format.MenuId, cancellationToken);
+                format = await db.RunningFormats
+                    .FirstOrDefaultAsync(x => x.MenuId == 22, cancellationToken);
+
+                if (format is null)
+                    throw new InvalidOperationException(
+                        "ไม่พบรูปแบบการสร้างรหัสสินค้าสำหรับ MenuID 22");
+
+                var lastNo = format.IsReset == 1
+                    ? 0
+                    : await GetLastProductRunningNoAsync(
+                        db,
+                        format.RunningCount.GetValueOrDefault(),
+                        cancellationToken);
+
+                item.ProductCode = RunningNumberFormatter.Build(format, lastNo + 1);
+            }
+
             var duplicate = await db.Set<ProductEntity>()
                 .AsNoTracking()
                 .AnyAsync(
@@ -186,6 +285,15 @@ public sealed class ProductService : IProductService
                 item.CreateTime = DateTime.Now;
 
                 db.Set<ProductEntity>().Add(item);
+
+                if (useRunningFormat)
+                {
+                    var format = await db.RunningFormats
+                        .FirstOrDefaultAsync(x => x.MenuId == 22, cancellationToken);
+
+                    if (format is not null && format.IsReset == 1)
+                        format.IsReset = 0;
+                }
             }
             else
             {
@@ -241,6 +349,75 @@ public sealed class ProductService : IProductService
         item.ModifiedTime = DateTime.Now;
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task LockRunningFormatAsync(
+        UBDbContext db,
+        long menuId,
+        CancellationToken cancellationToken)
+    {
+        var provider = db.Database.ProviderName ?? string.Empty;
+
+        if (provider.Contains("SqlServer", StringComparison.OrdinalIgnoreCase))
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "SELECT MenuID FROM RunningFormat WITH (UPDLOCK, HOLDLOCK) WHERE MenuID = {0}",
+                [menuId],
+                cancellationToken);
+            return;
+        }
+
+        if (provider.Contains("MySql", StringComparison.OrdinalIgnoreCase) ||
+            provider.Contains("Maria", StringComparison.OrdinalIgnoreCase))
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "SELECT MenuID FROM RunningFormat WHERE MenuID = {0} FOR UPDATE",
+                [menuId],
+                cancellationToken);
+            return;
+        }
+
+        // Serializable is the fallback for providers without a provider-specific
+        // row-lock syntax.
+        await db.RunningFormats
+            .Where(x => x.MenuId == menuId)
+            .Select(x => x.MenuId)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    private static async Task<long> GetLastProductRunningNoAsync(
+        UBDbContext db,
+        int runningCount,
+        CancellationToken cancellationToken)
+    {
+        if (runningCount <= 0)
+            return 0;
+
+        var width = Math.Clamp(runningCount, 1, 10);
+        var codes = await db.Products
+            .AsNoTracking()
+            .Where(x => (x.IsDelete ?? 0) == 0 && x.ProductCode != null)
+            .Select(x => x.ProductCode)
+            .ToListAsync(cancellationToken);
+
+        var max = 0L;
+        foreach (var code in codes)
+        {
+            if (string.IsNullOrWhiteSpace(code) || code.Length < width)
+                continue;
+
+            var suffix = code[^width..];
+            if (long.TryParse(
+                    suffix,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var value) && value > max)
+            {
+                max = value;
+            }
+        }
+
+        return max;
     }
 
     private static void CopyEditableFields(ProductEntity source, ProductEntity target)

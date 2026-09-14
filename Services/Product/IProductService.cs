@@ -14,12 +14,16 @@ public interface IProductService
         int pageSize,
         CancellationToken cancellationToken = default);
 
+    Task<string?> GetNextCodeAsync(
+        CancellationToken cancellationToken = default);
+
     Task<ProductEntity?> GetByIdAsync(
         long productId,
         CancellationToken cancellationToken = default);
 
     Task<long> SaveAsync(
         ProductEntity product,
+        bool useRunningFormat = false,
         CancellationToken cancellationToken = default);
 
     Task DeleteAsync(

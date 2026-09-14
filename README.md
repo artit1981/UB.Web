@@ -1,24 +1,18 @@
+# UB.Web – Running Format v4
+
+Changes in this patch:
+- Product auto-generated ProductCode is treated as a preview until Save.
+- Product Save can use Running Format reservation (`useRunningFormat=true`).
+- Running number generation is serialized inside the Product Save transaction.
+- SQL Server uses `UPDLOCK, HOLDLOCK` on `RunningFormat.MenuID=22`.
+- MySQL/MariaDB uses `FOR UPDATE` on the same row.
+- The running number is recalculated from committed Product codes while the lock is held.
+- `IsReset=1` is cleared after a successful generated Product insert, matching the legacy ResetFlag behavior.
+- If the user manually changes the generated ProductCode, the manually entered code is preserved and normal duplicate validation applies.
+- RunningFormat `IsReset` remains `int?` because the legacy SQL Server column is INT 0/1.
 
 
-## Important data-model note
-
-`Admin_User.PrivilegeID` is treated as a permission-set identifier.
-`Privilege` contains menu-level rows and is keyed by `(PrivilegeID, MenuID)`.
-Therefore `AdminUser` intentionally does not expose a `Privilege` EF navigation;
-joining it as a single-column FK would make EF generate shadow columns that do
-not exist in the legacy SQL Server schema.
-
-## v8 fix
-
-`AuthenticationCookieService` writes `PrivilegeId` as a claim. The typed
-`AuthenticationClaimTypes.PrivilegeId` constant uses `UB.PrivilegeId`.
-`CurrentMenuPermissionService` now supports both names and then still resolves
-permissions through `MenuService`; it does not grant any permission itself.
-
-## Current Company Context
-
-After login and company selection, use `ICurrentCompanyContext` for the active
-company. It resolves the selected `CompanyId` from the authentication cookie
-and loads the company master data, including address/contact, tax information,
-bank accounts, and other fields needed by downstream modules. Pages should use
-this context instead of querying the selected company independently.
+Running Format v8 changes:
+- Fixed Product running reset behavior during the real Save transaction.
+- When RunningFormat.IsReset=1, the next generated ProductCode starts at 1 instead of scanning existing Product codes and continuing from the previous maximum.
+- The reset flag is cleared only after the Product insert succeeds.

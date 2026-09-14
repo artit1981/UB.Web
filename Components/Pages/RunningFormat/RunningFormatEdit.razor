@@ -1,0 +1,261 @@
+@page "/running-format/edit/{MenuId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using RunningFormatEntity = UB.Web.Data.Entities.RunningFormat
+
+@inject UB.Web.Services.RunningFormat.IRunningFormatService RunningFormatService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Note.INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>แก้ไข Running Format</PageTitle>
+
+<MasterPage Title="Running Format"
+            Subtitle="@(_format is null ? "" : $"{_format.System} · {_format.MenuDisplay}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canEdit)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ปิดหน้าจอ" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_format is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="ระบบ">
+                            <input class="ub-input" value="@_format.System" readonly />
+                        </MasterField>
+                        <MasterField Label="เมนู">
+                            <input class="ub-input" value="@_format.MenuDisplay" readonly />
+                        </MasterField>
+                        <MasterField Label="Running ล่าสุด">
+                            <input class="ub-input" value="@_format.LastNo" readonly />
+                        </MasterField>
+                        <MasterField Label="อักษรนำหน้า">
+                            <input class="ub-input" maxlength="50"
+                                   @bind="_format.FormatFront"
+                                   disabled="@_saving" />
+                        </MasterField>
+                        <MasterField Label="วัน เดือน ปี">
+                            <select class="ub-input" @bind="_format.FormatDate" disabled="@_saving">
+                                @foreach (var value in DateFormats)
+                                {
+                                    <option value="@value">@value</option>
+                                }
+                            </select>
+                        </MasterField>
+                        <MasterField Label="อักษรคั่นกลาง">
+                            <select class="ub-input" @bind="_format.FormatMidle" disabled="@_saving">
+                                <option value="None">-</option>
+                                <option value="-">-</option>
+                                <option value="/">/</option>
+                                <option value="\">\</option>
+                            </select>
+                        </MasterField>
+                        <MasterField Label="หลักเลข Running" Required="true">
+                            <input class="ub-input" type="number" min="0" max="10"
+                                   @bind="_format.RunningCount"
+                                   disabled="@_saving"
+                                   @oninput="RefreshPreview" />
+                        </MasterField>
+                    </div>
+
+                    <div class="ub-master-form-grid" style="margin-top:16px">
+                        <MasterField Label="ปีศักราช">
+                            <select class="ub-input" @bind="_format.FormatYear" disabled="@_saving">
+                                <option value="EN">คริสต์ศักราช</option>
+                                <option value="TH">พุทธศักราช</option>
+                            </select>
+                        </MasterField>
+                        <MasterField Label="ตัวอย่าง">
+                            <div class="ub-input" style="background:#f5f5f5">@_previewCode</div>
+                        </MasterField>
+                        <MasterField Label="เริ่มต้นรหัสใหม่">
+                            <label style="display:flex;align-items:center;gap:8px;height:38px">
+                                <input type="checkbox" @bind="_isReset" disabled="@_saving" />
+                                รีเซ็ต Running เป็น 1 เมื่อสร้างรหัสครั้งถัดไป
+                            </label>
+                        </MasterField>
+                    </div>
+
+                    @if (_format.MenuId == 34)
+                    {
+                        <div style="margin-top:16px">
+                            <MasterCard Title="เงื่อนไขคลังสินค้า">
+                                <MasterField Label="รายละเอียดคลังสินค้า">
+                                <select class="ub-input" @bind="_format.LocationDTLID" disabled="@_saving">
+                                    <option value="">-- ไม่ระบุ --</option>
+                                    @foreach (var item in _locationDetails)
+                                    {
+                                        <option value="@item.LocationDetailId">
+                                            @(string.IsNullOrWhiteSpace(item.IdCode) ? item.NameThai : $"{item.IdCode} - {item.NameThai}")
+                                        </option>
+                                    }
+                                </select>
+                                </MasterField>
+                            </MasterCard>
+                        </div>
+                    }
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                             RefId="@_format.MenuId"
+                             RefTable="RunningFormat"
+                             Title="บันทึกข้อความ" />
+            }
+            else
+            {
+                <MasterCard Title="ผู้บันทึก / ผู้แก้ไข">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="ผู้สร้าง">
+                            <input class="ub-input" value="@(_format.CreateByUserName ?? _format.CreateBy?.ToString() ?? "-")" readonly />
+                        </MasterField>
+                        <MasterField Label="วันที่สร้าง">
+                            <input class="ub-input" value="@FormatDate(_format.CreateTime)" readonly />
+                        </MasterField>
+                        <MasterField Label="ผู้แก้ไขล่าสุด">
+                            <input class="ub-input" value="@(_format.ModifiedByUserName ?? _format.ModifiedBy?.ToString() ?? "-")" readonly />
+                        </MasterField>
+                        <MasterField Label="วันที่แก้ไขล่าสุด">
+                            <input class="ub-input" value="@FormatDate(_format.ModifiedTime)" readonly />
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long MenuId { get; set; }
+
+    private readonly List<string> DateFormats =
+    [
+        "None", "dd", "mm", "yy", "yyyy", "ddmm", "ddmmyy", "ddmmyyyy",
+        "mmdd", "mmddyy", "mmddyyyy", "mmyy", "mmyyyy", "yymm", "yymmdd",
+        "yyyymm", "yyyymmdd", "dd-mm", "dd-mm-yy", "dd-mm-yyyy", "mm-dd",
+        "mm-dd-yy", "mm-dd-yyyy", "mm-yy", "mm-yyyy", "yy-mm", "yy-mm-dd",
+        "yyyy-mm", "yyyy-mm-dd", "dd/mm", "dd/mm/yy", "dd/mm/yyyy", "mm/dd",
+        "mm/dd/yy", "mm/dd/yyyy", "mm/yy", "mm/yyyy", "yy/mm", "yy/mm/dd",
+        "yyyy/mm", "yyyy/mm/dd", "dd:mm", "dd:mm:yy", "dd:mm:yyyy", "mm:dd",
+        "mm:dd:yy", "mm:dd:yyyy", "mm:yy", "mm:yyyy", "yy:mm", "yy:mm:dd",
+        "yyyy:mm", "yyyy:mm:dd"
+    ];
+
+    private readonly List<string> Tabs = ["ข้อมูลทั่วไป", "บันทึกข้อความ", "ผู้บันทึก"];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private RunningFormatEntity? _format;
+    private List<LocationDetail> _locationDetails = [];
+    private List<Note> _notes = [];
+    private string _previewCode = string.Empty;
+    private bool _loading = true;
+    private bool _saving;
+    private bool _canEdit;
+    private bool _isReset;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var permission = await MenuPermissionService.GetAsync("/running-format");
+            if (permission is null)
+            {
+                _error = "คุณไม่มีสิทธิ์เข้าใช้งาน Running Format";
+                return;
+            }
+
+            _canEdit = permission.CanEdit;
+            _format = await RunningFormatService.GetByMenuIdAsync(MenuId);
+            if (_format is null)
+            {
+                _error = "ไม่พบข้อมูล Running Format";
+                return;
+            }
+
+            // RunningFormat.IsReset is stored as INT (0/1) in the legacy SQL Server schema.
+            _isReset = _format.IsReset == 1;
+
+            _locationDetails = (await RunningFormatService.GetLocationDetailsAsync(
+                _format.LocationDTLID,
+                default)).ToList();
+
+            // RunningFormat notes use the same generic note table as the legacy form.
+            _notes = (await NoteService.GetByReferenceAsync(
+                "RunningFormat", _format.MenuId)).ToList();
+
+            _previewCode = await RunningFormatService.PreviewCodeAsync(_format);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RefreshPreview(ChangeEventArgs _)
+    {
+        if (_format is null) return;
+        try { _previewCode = await RunningFormatService.PreviewCodeAsync(_format); }
+        catch { }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_format is null || _saving || !_canEdit) return;
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            // Keep the UI checkbox as bool while persisting the legacy INT 0/1 value.
+            _format.IsReset = _isReset ? 1 : 0;
+            await RunningFormatService.SaveAsync(_format);
+            await NoteService.SaveAsync("RunningFormat", _format.MenuId, _notes);
+
+            // Legacy behavior: after a successful save, close the edit screen
+            // and return to the Running Format list.
+            Navigation.NavigateTo("/running-format");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/running-format");
+
+    private void OnTabChanged(string tab) => _activeTab = tab;
+
+    private static string FormatDate(DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}

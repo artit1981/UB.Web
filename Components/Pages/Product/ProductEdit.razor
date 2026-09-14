@@ -54,9 +54,17 @@
                 <MasterCard Title="ข้อมูลทั่วไป">
                     <div class="ub-master-form-grid">
                         <MasterField Label="รหัสสินค้า" Required="true">
-                            <input class="ub-input" maxlength="50"
-                                   @bind="_product.ProductCode"
-                                   disabled="@(_saving || _productId != 0)" />
+                            <div style="display:flex;gap:8px;align-items:center">
+                                <input class="ub-input" maxlength="50"
+                                       @bind="_product.ProductCode"
+                                       disabled="@(_saving || _productId != 0)" />
+                                @if (_productId == 0)
+                                {
+                                    <MasterButton Text="สร้างรหัส" Small="true"
+                                                  Disabled="@_saving"
+                                                  OnClick="GenerateProductCodeAsync" />
+                                }
+                            </div>
                         </MasterField>
 
                         <MasterField Label="ชื่อสินค้า" Required="true">
@@ -330,6 +338,7 @@
     ];
 
     private long _productId;
+    private string? _generatedProductCode;
     private ProductEntity? _product;
     private IReadOnlyList<ProductBrandEntity> _brands = [];
     private IReadOnlyList<ProductTypeEntity> _types = [];
@@ -387,6 +396,9 @@
                     Price5 = 0,
                     Price6 = 0
                 };
+
+                _product.ProductCode = await ProductService.GetNextCodeAsync();
+            _generatedProductCode = _product.ProductCode;
             }
             else
             {
@@ -409,6 +421,25 @@
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task GenerateProductCodeAsync()
+    {
+        if (_product is null || _productId != 0 || _saving)
+            return;
+
+        try
+        {
+            _error = null;
+            _product.ProductCode = await ProductService.GetNextCodeAsync();
+            _generatedProductCode = _product.ProductCode;
+            if (string.IsNullOrWhiteSpace(_product.ProductCode))
+                _error = "ไม่พบรูปแบบการสร้างรหัสสินค้าสำหรับ MenuID 22";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
         }
     }
 
@@ -486,7 +517,16 @@
         _saving = true;
         try
         {
-            var savedProductId = await ProductService.SaveAsync(_product);
+            var useRunningFormat = _productId == 0 &&
+                                   !string.IsNullOrWhiteSpace(_generatedProductCode) &&
+                                   string.Equals(
+                                       _product.ProductCode?.Trim(),
+                                       _generatedProductCode?.Trim(),
+                                       StringComparison.Ordinal);
+
+            var savedProductId = await ProductService.SaveAsync(
+                _product,
+                useRunningFormat);
 
             // Notes can be entered before the first Product save.
             // Use the newly assigned ProductId when persisting them.
