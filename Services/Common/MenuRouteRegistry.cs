@@ -21,9 +21,6 @@ public static class MenuRouteRegistry
             ["บริษัท"] = "/company",
 
             // Basic masters
-            ["EmpGroup"] = "/master/emp-group",
-            ["EmpGroupControl"] = "/master/emp-group",
-            ["กลุ่มพนักงาน"] = "/master/emp-group",
             ["Department"] = "/master/department",
             ["DepartmentControl"] = "/master/department",
             ["แผนก"] = "/master/department",
@@ -96,14 +93,6 @@ public static class MenuRouteRegistry
             key.Contains("บริษัท", StringComparison.OrdinalIgnoreCase))
         {
             route = "/company";
-            return true;
-        }
-
-        if (key.Contains("empgroup", StringComparison.OrdinalIgnoreCase) ||
-            key.Contains("employee group", StringComparison.OrdinalIgnoreCase) ||
-            key.Contains("กลุ่มพนักงาน", StringComparison.OrdinalIgnoreCase))
-        {
-            route = "/master/emp-group";
             return true;
         }
 

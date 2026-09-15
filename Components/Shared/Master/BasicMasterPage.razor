@@ -107,13 +107,11 @@ else
         await LoadAsync();
     }
 
-    private string GetPermissionRoute() => MasterKey.Equals("EmpGroup", StringComparison.OrdinalIgnoreCase)
-        ? "/master/emp-group"
-        : MasterKey.Equals("Position", StringComparison.OrdinalIgnoreCase)
-            ? "/master/position"
-            : MasterKey.Equals("ProductGroup", StringComparison.OrdinalIgnoreCase)
-                ? "/master/product-group"
-                : $"/master/{MasterKey.ToLowerInvariant()}";
+    private string GetPermissionRoute() => MasterKey.Equals("Position", StringComparison.OrdinalIgnoreCase)
+        ? "/master/position"
+        : MasterKey.Equals("ProductGroup", StringComparison.OrdinalIgnoreCase)
+            ? "/master/product-group"
+            : $"/master/{MasterKey.ToLowerInvariant()}";
 
     private async Task LoadAsync()
     {
