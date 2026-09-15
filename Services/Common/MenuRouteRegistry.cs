@@ -24,6 +24,10 @@ public static class MenuRouteRegistry
             ["Department"] = "/master/department",
             ["DepartmentControl"] = "/master/department",
             ["แผนก"] = "/master/department",
+            ["SourceBar"] = "/master/source",
+            ["Source"] = "/master/source",
+            ["SourceControl"] = "/master/source",
+            ["แหล่งที่มา"] = "/master/source",
 
             // Basic masters
             ["Prefix"] = "/master/prefix",
@@ -100,6 +104,13 @@ public static class MenuRouteRegistry
             key.Contains("แผนก", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/department";
+            return true;
+        }
+
+        if (key.Contains("source", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("แหล่งที่มา", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/source";
             return true;
         }
 

@@ -265,7 +265,9 @@ public sealed class BasicMasterService : IBasicMasterService
             AddParameter(insert, "@id", item.Id);
             AddParameter(insert, "@codeThai", item.CodeThai.Trim());
             AddParameter(insert, "@codeEng", item.CodeEng.Trim());
-            AddParameter(insert, "@remark", item.Remark.Trim());
+            // Legacy MasterControl truncates Remark to 100 characters
+            // before MasterDAO.SaveData for the standard master screens.
+            AddParameter(insert, "@remark", TrimLegacyRemark(item.Remark));
             AddParameter(insert, "@createBy", userId);
             AddParameter(insert, "@createTime", now);
             AddParameter(insert, "@isInactive", false);
@@ -279,7 +281,8 @@ public sealed class BasicMasterService : IBasicMasterService
             command.CommandText = $"UPDATE {table} SET CodeThai = @codeThai, CodeEng = @codeEng, Remark = @remark, ModifiedBy = @modifiedBy, ModifiedTime = @modifiedTime, IsInActive = @isInactive WHERE MasterID = @id AND IsDelete = 0";
             AddParameter(command, "@codeThai", item.CodeThai.Trim());
             AddParameter(command, "@codeEng", item.CodeEng.Trim());
-            AddParameter(command, "@remark", item.Remark.Trim());
+            // Keep the same effective limit as the legacy generic Master form.
+            AddParameter(command, "@remark", TrimLegacyRemark(item.Remark));
             AddParameter(command, "@modifiedBy", userId);
             AddParameter(command, "@modifiedTime", now);
             AddParameter(command, "@isInactive", item.IsInactive);
@@ -310,6 +313,12 @@ public sealed class BasicMasterService : IBasicMasterService
         AddParameter(command, "@modifiedTime", DateTime.Now);
         AddParameter(command, "@id", id);
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static string TrimLegacyRemark(string? value)
+    {
+        var remark = value?.Trim() ?? string.Empty;
+        return remark.Length <= 100 ? remark : remark[..100];
     }
 
     private static BasicMasterDefinition GetDefinition(string key)
