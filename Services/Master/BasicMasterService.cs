@@ -51,6 +51,67 @@ public sealed class BasicMasterService : IBasicMasterService
         return result;
     }
 
+    public async Task<(IReadOnlyList<BasicMasterItem> Items, int TotalCount)> GetPageAsync(
+        string masterKey,
+        string? searchText,
+        int page,
+        int pageSize,
+        bool onlyActive = false,
+        CancellationToken cancellationToken = default)
+    {
+        var definition = GetDefinition(masterKey);
+        page = Math.Max(1, page);
+        pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+        var keyword = searchText?.Trim() ?? string.Empty;
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var connection = db.Database.GetDbConnection();
+        await connection.OpenAsync(cancellationToken);
+        var table = QuoteIdentifier(db, definition.TableName);
+        var where = " WHERE IsDelete = 0" + (onlyActive ? " AND IsInActive = 0" : "");
+        if (!string.IsNullOrWhiteSpace(keyword))
+            where += " AND (CodeThai LIKE @search OR CodeEng LIKE @search OR Remark LIKE @search)";
+
+        int totalCount;
+        await using (var countCommand = connection.CreateCommand())
+        {
+            countCommand.CommandText = $"SELECT COUNT(1) FROM {table}{where}";
+            if (!string.IsNullOrWhiteSpace(keyword)) AddParameter(countCommand, "@search", $"%{keyword}%");
+            totalCount = Convert.ToInt32(await countCommand.ExecuteScalarAsync(cancellationToken) ?? 0);
+        }
+
+        var offset = (page - 1) * pageSize;
+        await using var command = connection.CreateCommand();
+        if (db.Database.ProviderName?.Contains("MySql", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, ModifiedTime FROM {table}{where} ORDER BY CodeThai, MasterID LIMIT @pageSize OFFSET @offset";
+        }
+        else
+        {
+            command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, ModifiedTime FROM {table}{where} ORDER BY CodeThai, MasterID OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY";
+        }
+        if (!string.IsNullOrWhiteSpace(keyword)) AddParameter(command, "@search", $"%{keyword}%");
+        AddParameter(command, "@offset", offset);
+        AddParameter(command, "@pageSize", pageSize);
+
+        var result = new List<BasicMasterItem>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            result.Add(new BasicMasterItem
+            {
+                Id = GetInt64(reader, "ID"),
+                CodeThai = GetString(reader, "CodeThai"),
+                CodeEng = GetString(reader, "CodeEng"),
+                Remark = GetString(reader, "Remark"),
+                IsInactive = GetBoolean(reader, "IsInActive"),
+                ModifiedTime = GetNullableDateTime(reader, "ModifiedTime")
+            });
+        }
+
+        return (result, totalCount);
+    }
+
     public async Task<BasicMasterItem?> GetByIdAsync(
         string masterKey,
         long id,

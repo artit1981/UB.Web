@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 
 @using CompanyEntity = UB.Web.Data.Entities.Company
+@using UB.Web.Components.Shared.Master
 
 @inject UB.Web.Services.Company.ICompanyService CompanyService
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
@@ -9,119 +10,82 @@
 
 <PageTitle>บริษัท</PageTitle>
 
-<div class="company-page">
-    <div class="company-toolbar">
-        <div>
-            <h1>บริษัท</h1>
-            <div class="company-subtitle">จัดการข้อมูลบริษัท</div>
-        </div>
-
-        <div class="company-toolbar-actions">
-            <button class="ub-btn" type="button" @onclick="LoadAsync" disabled="@_loading">
-                รีเฟรช
-            </button>
-            @if (_canAdd)
-            {
-                <button class="ub-btn ub-btn-primary" type="button" @onclick="AddCompany">
-                    + เพิ่มบริษัท
-                </button>
-            }
-        </div>
-    </div>
-
-    <div class="company-filter">
-        <div class="filter-field">
-            <label>ค้นหา</label>
-            <input class="ub-input"
-                   placeholder="ชื่อบริษัท / ชื่ออังกฤษ / สาขา"
-                   @bind="_searchText"
-                   @bind:event="oninput"
-                   @onkeydown="HandleSearchKeyDown" />
-        </div>
-
-        <div class="filter-actions">
-            <button class="ub-btn ub-btn-primary" type="button" @onclick="LoadAsync" disabled="@_loading">
-                ค้นหา
-            </button>
-            <button class="ub-btn" type="button" @onclick="ClearSearch" disabled="@_loading">
-                ล้าง
-            </button>
-        </div>
-    </div>
-
-    @if (_error is not null)
-    {
-        <div class="company-error">@_error</div>
-    }
-
-    <div class="company-summary">
-        <span>จำนวนข้อมูล: <strong>@_items.Count</strong> รายการ</span>
-        @if (_loading)
+<MasterListPage Title="บริษัท"
+                Subtitle="จัดการข้อมูลบริษัท"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
+    <Actions>
+        <MasterButton OnClick="LoadAsync" Disabled="@_loading">รีเฟรช</MasterButton>
+        @if (_canAdd)
         {
-            <span>กำลังโหลด...</span>
+            <MasterButton Variant="Primary" OnClick="AddCompany">+ เพิ่มบริษัท</MasterButton>
         }
-    </div>
+    </Actions>
 
-    <div class="company-card company-list-card">
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="ชื่อบริษัท / ชื่ออังกฤษ / สาขา"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Variant="Primary" OnClick="SearchAsync" Disabled="@_loading">ค้นหา</MasterButton>
+        <MasterButton OnClick="ClearSearch" Disabled="@_loading">ล้าง</MasterButton>
+    </FilterActions>
+
+    <TableContent>
         @if (_loading && _items.Count == 0)
         {
-            <div class="company-empty">กำลังโหลดข้อมูล...</div>
+            <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
         }
         else if (_items.Count == 0)
         {
-            <div class="company-empty">
-                ไม่พบข้อมูลบริษัท
-            </div>
+            <div class="ub-master-empty">ไม่พบข้อมูลบริษัท</div>
         }
         else
         {
-            <div class="company-table-wrap">
-                <table class="company-table">
+            <div class="ub-master-table-wrap">
+                <table class="ub-master-table">
                     <thead>
                         <tr>
-                            <th class="col-id">ID</th>
+                            <th class="ub-master-col-id">ID</th>
                             <th>ชื่อบริษัท</th>
                             <th>ชื่อบริษัท (อังกฤษ)</th>
                             <th>สาขา</th>
-                            <th class="col-status">สถานะ</th>
-                            <th class="col-date">แก้ไขล่าสุด</th>
-                            <th class="col-action">จัดการ</th>
+                            <th class="ub-master-col-status">สถานะ</th>
+                            <th class="ub-master-col-date">แก้ไขล่าสุด</th>
+                            <th class="ub-master-col-action">จัดการ</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var item in _items)
                         {
                             <tr>
-                                <td class="col-id">@item.CompanyId</td>
-                                <td class="company-name">@item.CompanyName</td>
+                                <td class="ub-master-col-id">@item.CompanyId</td>
+                                <td class="ub-master-name">@item.CompanyName</td>
                                 <td>@(string.IsNullOrWhiteSpace(item.CompanyNameEng) ? "-" : item.CompanyNameEng)</td>
                                 <td>@(string.IsNullOrWhiteSpace(item.Branch) ? "สำนักงานใหญ่" : item.Branch)</td>
-                                <td class="col-status">
-                                    @if ((item.IsInActive ?? 0) == 0)
-                                    {
-                                        <span class="status-badge active">ใช้งาน</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="status-badge inactive">ไม่ใช้งาน</span>
-                                    }
+                                <td class="ub-master-col-status">
+                                    <MasterStatusBadge Active="@((item.IsInActive ?? 0) == 0)" />
                                 </td>
-                                <td class="col-date">@FormatDate(item.ModifiedTime)</td>
-                                <td class="col-action">
-                                    <div class="row-actions">
+                                <td class="ub-master-col-date">@(item.ModifiedTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                <td class="ub-master-col-action">
+                                    <div class="ub-master-row-actions">
                                         @if (_canEdit)
                                         {
-                                            <button class="row-btn" type="button"
-                                                    @onclick="() => EditCompany(item.CompanyId)">
-                                                แก้ไข
-                                            </button>
+                                            <MasterButton Text="แก้ไข" Small="true" OnClick="() => EditCompany(item.CompanyId)" />
                                         }
                                         @if (_canDelete)
                                         {
-                                            <button class="row-btn danger" type="button"
-                                                    @onclick="() => AskDelete(item)">
-                                                ลบ
-                                            </button>
+                                            <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => AskDelete(item)" />
                                         }
                                     </div>
                                 </td>
@@ -131,33 +95,14 @@
                 </table>
             </div>
         }
-    </div>
-</div>
+    </TableContent>
+</MasterListPage>
 
-@if (_deleteTarget is not null)
-{
-    <div class="modal-backdrop" @onclick="CloseDelete">
-        <div class="delete-modal" @onclick:stopPropagation="true">
-            <div class="modal-title">ยืนยันการลบข้อมูล</div>
-            <div class="modal-body">
-                ต้องการลบบริษัท
-                <strong>@_deleteTarget.CompanyName</strong>
-                ใช่หรือไม่?
-                <div class="modal-note">
-                    ระบบจะใช้การลบแบบ Soft Delete และข้อมูลจะไม่แสดงในรายการอีก
-                </div>
-            </div>
-            <div class="modal-actions">
-                <button class="ub-btn" type="button" @onclick="CloseDelete" disabled="@_deleting">
-                    ยกเลิก
-                </button>
-                <button class="ub-btn ub-btn-danger" type="button" @onclick="DeleteAsync" disabled="@_deleting">
-                    @(_deleting ? "กำลังลบ..." : "ยืนยันลบ")
-                </button>
-            </div>
-        </div>
-    </div>
-}
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.CompanyName ?? string.Empty)"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
 
 @code {
     private List<CompanyEntity> _items = [];
@@ -166,6 +111,9 @@
     private bool _deleting;
     private string? _error;
     private CompanyEntity? _deleteTarget;
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
 
     private bool _canOpen;
     private bool _canAdd;
@@ -174,14 +122,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var menu =
-            await MenuPermissionService.GetAsync("/company");
-
-        // MenuService already returns only menus that are Visible and
-        // permitted for the current PrivilegeID. Do not use IsEnable as
-        // page-access permission: in the legacy schema IsEnable is a
-        // menu capability/state flag and can be false while the module
-        // itself is still visible.
+        var menu = await MenuPermissionService.GetAsync("/company");
         _canOpen = menu is not null;
         _canAdd = menu?.CanAdd == true;
         _canEdit = menu?.CanEdit == true;
@@ -200,15 +141,32 @@
     {
         _loading = true;
         _error = null;
-
         try
         {
-            _items = (await CompanyService.GetListAsync(_searchText)).ToList();
+            var result = await CompanyService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await CompanyService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
         }
         catch (UnauthorizedAccessException ex)
         {
             _error = ex.Message;
             _items = [];
+            _totalCount = 0;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+            _totalCount = 0;
         }
         finally
         {
@@ -216,80 +174,80 @@
         }
     }
 
+    private async Task SearchAsync()
+    {
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
     private async Task HandleSearchKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter")
-            await LoadAsync();
+        if (e.Key == "Enter") await SearchAsync();
     }
 
     private async Task ClearSearch()
     {
         _searchText = string.Empty;
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page == _currentPage) return;
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        if (pageSize is not (25 or 50 or 100)) return;
+        _pageSize = pageSize;
+        _currentPage = 1;
         await LoadAsync();
     }
 
     private void AddCompany()
     {
-        if (!_canAdd)
-            return;
-
-        Navigation.NavigateTo("/company/edit");
+        if (_canAdd) Navigation.NavigateTo("/company/edit");
     }
 
     private void EditCompany(long companyId)
     {
-        if (!_canEdit)
-            return;
-
-        Navigation.NavigateTo($"/company/edit/{companyId}");
+        if (_canEdit) Navigation.NavigateTo($"/company/edit/{companyId}");
     }
 
     private void AskDelete(CompanyEntity item)
     {
-        if (!_canDelete)
-            return;
-
+        if (!_canDelete) return;
         _error = null;
         _deleteTarget = item;
     }
 
     private void CloseDelete()
     {
-        if (_deleting)
-            return;
-
+        if (_deleting) return;
         _deleteTarget = null;
     }
 
     private async Task DeleteAsync()
     {
-        if (!_canDelete || _deleteTarget is null)
-            return;
-
+        if (_deleting || _deleteTarget is null || !_canDelete) return;
         _deleting = true;
-        _error = null;
-
         try
         {
             await CompanyService.DeleteAsync(_deleteTarget.CompanyId, null);
             _deleteTarget = null;
             await LoadAsync();
         }
-        catch (UnauthorizedAccessException ex)
+        catch (Exception ex)
         {
             _error = ex.Message;
+            _deleteTarget = null;
         }
         finally
         {
             _deleting = false;
         }
     }
-
-    private static string GetDeleteName(CompanyEntity item)
-        => string.IsNullOrWhiteSpace(item.CompanyName)
-            ? item.CompanyId.ToString()
-            : item.CompanyName;
-
-    private static string FormatDate(DateTime? value)
-        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
 }

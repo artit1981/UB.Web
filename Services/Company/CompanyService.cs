@@ -53,6 +53,43 @@ public sealed class CompanyService : ICompanyService
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<(IReadOnlyList<CompanyEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
+
+        await using var db =
+            await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var query = db.Companies
+            .AsNoTracking()
+            .Where(x => (x.IsDelete ?? 0) == 0);
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            searchText = searchText.Trim();
+            query = query.Where(x =>
+                (x.CompanyName ?? string.Empty).Contains(searchText) ||
+                (x.CompanyNameEng ?? string.Empty).Contains(searchText) ||
+                (x.Branch ?? string.Empty).Contains(searchText));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(x => x.CompanyName)
+            .ThenBy(x => x.Branch)
+            .ThenBy(x => x.CompanyId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public async Task<CompanyEntity?> GetByIdAsync(
         long companyId,
         CancellationToken cancellationToken = default)

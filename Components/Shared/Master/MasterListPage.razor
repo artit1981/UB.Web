@@ -56,66 +56,16 @@
         }
     </div>
 
-    @if (EnablePagination && EffectiveItemCount > 0)
+    @if (EnablePagination)
     {
-        <div class="ub-master-pagination">
-            <div class="ub-master-pagination-info">
-                แสดง @FirstItemNumber - @LastItemNumber จาก @EffectiveItemCount รายการ
-            </div>
-
-            <div class="ub-master-pagination-controls">
-                <select class="ub-master-page-size"
-                        value="@PageSize"
-                        @onchange="HandlePageSizeChanged">
-                    <option value="25">25 รายการ</option>
-                    <option value="50">50 รายการ</option>
-                    <option value="100">100 รายการ</option>
-                </select>
-
-                <button type="button"
-                        class="ub-master-page-button ub-master-page-nav"
-                        disabled="@(CurrentPage <= 1 || Loading)"
-                        @onclick="() => ChangePage(1)">
-                    หน้าแรก
-                </button>
-
-                <button type="button"
-                        class="ub-master-page-button ub-master-page-nav"
-                        disabled="@(CurrentPage <= 1 || Loading)"
-                        @onclick="() => ChangePage(CurrentPage - 1)">
-                    ก่อนหน้า
-                </button>
-
-                @foreach (var pageNumber in VisiblePages)
-                {
-                    <button type="button"
-                            class="ub-master-page-button @(pageNumber == CurrentPage ? "active" : string.Empty)"
-                            disabled="@Loading"
-                            @onclick="() => ChangePage(pageNumber)">
-                        @pageNumber
-                    </button>
-                }
-
-                <button type="button"
-                        class="ub-master-page-button ub-master-page-nav"
-                        disabled="@(CurrentPage >= TotalPages || Loading)"
-                        @onclick="() => ChangePage(CurrentPage + 1)">
-                    ถัดไป
-                </button>
-
-                <button type="button"
-                        class="ub-master-page-button ub-master-page-nav"
-                        disabled="@(CurrentPage >= TotalPages || Loading)"
-                        @onclick="() => ChangePage(TotalPages)">
-                    หน้าสุดท้าย
-                </button>
-
-                <span class="ub-master-pagination-current">
-                    หน้า @CurrentPage / @TotalPages
-                </span>
-            </div>
-        </div>
+        <MasterPagination ItemCount="@ItemCount"
+                          Loading="@Loading"
+                          CurrentPage="@CurrentPage"
+                          PageSize="@PageSize"
+                          PageChanged="@PageChanged"
+                          PageSizeChanged="@PageSizeChanged" />
     }
+
 </div>
 
 @code {
@@ -136,40 +86,5 @@
     [Parameter, EditorRequired] public RenderFragment? TableContent { get; set; }
     [Parameter] public RenderFragment? EmptyContent { get; set; }
 
-
-    private int EffectiveItemCount => Math.Max(0, ItemCount);
-    private int TotalPages => Math.Max(1, (int)Math.Ceiling(EffectiveItemCount / (double)Math.Max(1, PageSize)));
-    private int FirstItemNumber => EffectiveItemCount == 0 ? 0 : ((Math.Max(1, CurrentPage) - 1) * PageSize) + 1;
-    private int LastItemNumber => EffectiveItemCount == 0 ? 0 : Math.Min(Math.Max(1, CurrentPage) * PageSize, EffectiveItemCount);
-
-    private IEnumerable<int> VisiblePages
-    {
-        get
-        {
-            var total = TotalPages;
-            var current = Math.Clamp(CurrentPage, 1, total);
-
-            var start = Math.Max(1, current - 2);
-            var end = Math.Min(total, start + 4);
-            start = Math.Max(1, end - 4);
-
-            for (var page = start; page <= end; page++)
-                yield return page;
-        }
-    }
-
-    private async Task ChangePage(int page)
-    {
-        if (page < 1 || page > TotalPages || page == CurrentPage || Loading)
-            return;
-
-        await PageChanged.InvokeAsync(page);
-    }
-
-    private async Task HandlePageSizeChanged(ChangeEventArgs e)
-    {
-        if (int.TryParse(e.Value?.ToString(), out var pageSize))
-            await PageSizeChanged.InvokeAsync(pageSize);
-    }
 
 }

@@ -10,6 +10,12 @@ public interface ICompanyService
         string? searchText = null,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<CompanyEntity> Items, int TotalCount)> GetPageAsync(
+        string? searchText,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<CompanyEntity?> GetByIdAsync(
         long companyId,
         CancellationToken cancellationToken = default);

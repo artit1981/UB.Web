@@ -9,6 +9,14 @@ public interface IBasicMasterService
         bool onlyActive = false,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<BasicMasterItem> Items, int TotalCount)> GetPageAsync(
+        string masterKey,
+        string? searchText,
+        int page,
+        int pageSize,
+        bool onlyActive = false,
+        CancellationToken cancellationToken = default);
+
     Task<BasicMasterItem?> GetByIdAsync(
         string masterKey,
         long id,
