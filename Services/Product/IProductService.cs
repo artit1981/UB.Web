@@ -1,4 +1,5 @@
 using ProductEntity = UB.Web.Data.Entities.Product;
+using UB.Web.Models.Product;
 
 namespace UB.Web.Services.Product;
 
@@ -21,10 +22,21 @@ public interface IProductService
         long productId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ProductLocationItem>> GetProductLocationsAsync(
+        long productId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UB.Web.Data.Entities.Location>> GetLocationsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UB.Web.Data.Entities.LocationDetail>> GetLocationDetailsAsync(
+        CancellationToken cancellationToken = default);
+
     Task<long> SaveAsync(
         ProductEntity product,
         bool useRunningFormat = false,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<ProductLocationItem>? productLocations = null);
 
     Task DeleteAsync(
         long productId,

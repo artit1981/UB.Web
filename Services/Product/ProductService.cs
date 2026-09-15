@@ -7,6 +7,10 @@ using UB.Web.Services.RunningFormat;
 using System.Globalization;
 using ProductEntity = UB.Web.Data.Entities.Product;
 using RunningFormatEntity = UB.Web.Data.Entities.RunningFormat;
+using UB.Web.Models.Product;
+using LocationEntity = UB.Web.Data.Entities.Location;
+using LocationDetailEntity = UB.Web.Data.Entities.LocationDetail;
+using ProductLocationSEntity = UB.Web.Data.Entities.ProductLocationS;
 
 namespace UB.Web.Services.Product;
 
@@ -186,10 +190,82 @@ public sealed class ProductService : IProductService
         return item;
     }
 
+    public async Task<IReadOnlyList<ProductLocationItem>> GetProductLocationsAsync(
+        long productId,
+        CancellationToken cancellationToken = default)
+    {
+        var permission = await _permissionService.GetAsync(PermissionRoute);
+        if (permission is null)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลสินค้า");
+
+        if (productId <= 0)
+            return [];
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+        return await (
+            from p in db.Set<ProductLocationSEntity>().AsNoTracking()
+            join l in db.Set<LocationEntity>() on p.LocationId equals l.LocationId
+            join d in db.Set<LocationDetailEntity>() on p.LocationDetailId equals d.LocationDetailId
+            where p.RefId == productId && p.IsDelete == 0
+            orderby p.Seq, p.Id
+            select new ProductLocationItem
+            {
+                Id = p.Id,
+                Seq = p.Seq,
+                LocationId = p.LocationId,
+                LocationDetailId = p.LocationDetailId,
+                KeepMin = p.KeepMin,
+                KeepMax = p.KeepMax,
+                IsInactive = p.IsInactive != 0,
+                IsMain = p.IsMain ?? string.Empty,
+                LocationCode = l.IdCode ?? string.Empty,
+                LocationName = l.NameThai ?? string.Empty,
+                LocationDetailCode = d.IdCode ?? string.Empty,
+                LocationDetailName = d.NameThai ?? string.Empty
+            }).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<LocationEntity>> GetLocationsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var permission = await _permissionService.GetAsync(PermissionRoute);
+        if (permission is null)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลสินค้า");
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Set<LocationEntity>()
+            .AsNoTracking()
+            .Where(x => (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0)
+            .OrderBy(x => x.IdCode).ThenBy(x => x.NameThai)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<LocationDetailEntity>> GetLocationDetailsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var permission = await _permissionService.GetAsync(PermissionRoute);
+        if (permission is null)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลสินค้า");
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Set<LocationDetailEntity>()
+            .AsNoTracking()
+            .Join(
+                db.Set<LocationEntity>().AsNoTracking()
+                    .Where(x => (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0),
+                d => d.RefId,
+                l => l.LocationId,
+                (d, l) => d)
+            .OrderBy(x => x.IdCode).ThenBy(x => x.NameThai)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<long> SaveAsync(
         ProductEntity item,
         bool useRunningFormat = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<ProductLocationItem>? productLocations = null)
     {
         var permission = await _permissionService.GetAsync(PermissionRoute);
         if (permission is null)
@@ -225,6 +301,23 @@ public sealed class ProductService : IProductService
 
         if (!item.UnitMainIdBuy.HasValue || item.UnitMainIdBuy.Value <= 0)
             throw new InvalidOperationException("กรุณาระบุหน่วยซื้อหลัก");
+
+        if (productLocations is null || productLocations.Count == 0)
+            throw new InvalidOperationException("กรุณาระบุคลังสินค้าอย่างน้อย 1 รายการ");
+
+        foreach (var row in productLocations)
+        {
+            if (row.LocationId <= 0)
+                throw new InvalidOperationException("กรุณาระบุคลังเก็บ");
+            if (row.LocationDetailId <= 0)
+                throw new InvalidOperationException("กรุณาระบุตำแหน่งเก็บ");
+            if (row.KeepMin < 0 || row.KeepMax < 0)
+                throw new InvalidOperationException("จำนวนจัดเก็บต้องมากกว่าหรือเท่ากับ 0");
+            if (row.KeepMax < row.KeepMin)
+                throw new InvalidOperationException("จัดเก็บสูงสุดต้องมากกว่าหรือเท่ากับจัดเก็บต่ำสุด");
+            if (row.IsMain != "Y")
+                row.IsMain = string.Empty;
+        }
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
         await using var tx = await db.Database.BeginTransactionAsync(
@@ -311,6 +404,8 @@ public sealed class ProductService : IProductService
                 existing.ModifiedTime = DateTime.Now;
             }
 
+            await SaveProductLocationsAsync(db, item.ProductId, productLocations!, cancellationToken);
+
             await db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
             return item.ProductId;
@@ -319,6 +414,63 @@ public sealed class ProductService : IProductService
         {
             await tx.RollbackAsync(cancellationToken);
             throw;
+        }
+    }
+
+    private static async Task SaveProductLocationsAsync(
+        UBDbContext db,
+        long productId,
+        IReadOnlyList<ProductLocationItem> rows,
+        CancellationToken cancellationToken)
+    {
+        var existingRows = await db.Set<ProductLocationSEntity>()
+            .Where(x => x.RefId == productId && x.IsDelete == 0)
+            .ToListAsync(cancellationToken);
+
+        var incomingIds = rows.Where(x => x.Id > 0).Select(x => x.Id).ToHashSet();
+
+        foreach (var existing in existingRows)
+        {
+            if (!incomingIds.Contains(existing.Id))
+                existing.IsDelete = 1;
+        }
+
+        var nextId = (await db.Set<ProductLocationSEntity>()
+            .MaxAsync(x => (long?)x.Id, cancellationToken) ?? 0) + 1;
+
+        var seq = 1L;
+        foreach (var row in rows)
+        {
+            if (row.Id > 0)
+            {
+                var existing = existingRows.FirstOrDefault(x => x.Id == row.Id);
+                if (existing is null)
+                    throw new InvalidOperationException("ไม่พบรายการคลังสินค้าที่ต้องการแก้ไข");
+
+                existing.Seq = seq++;
+                existing.LocationId = row.LocationId;
+                existing.LocationDetailId = row.LocationDetailId;
+                existing.KeepMin = row.KeepMin;
+                existing.KeepMax = row.KeepMax;
+                existing.IsInactive = row.IsInactive ? 1 : 0;
+                existing.IsMain = row.IsMain == "Y" ? "Y" : string.Empty;
+            }
+            else
+            {
+                db.Set<ProductLocationSEntity>().Add(new ProductLocationSEntity
+                {
+                    Id = nextId++,
+                    Seq = seq++,
+                    RefId = productId,
+                    LocationId = row.LocationId,
+                    LocationDetailId = row.LocationDetailId,
+                    KeepMin = row.KeepMin,
+                    KeepMax = row.KeepMax,
+                    IsDelete = 0,
+                    IsInactive = row.IsInactive ? 1 : 0,
+                    IsMain = row.IsMain == "Y" ? "Y" : string.Empty
+                });
+            }
         }
     }
 
@@ -347,6 +499,13 @@ public sealed class ProductService : IProductService
         item.IsDelete = 1;
         item.ModifiedBy = userId;
         item.ModifiedTime = DateTime.Now;
+
+        var productLocations = await db.Set<ProductLocationSEntity>()
+            .Where(x => x.RefId == productId && x.IsDelete == 0)
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in productLocations)
+            row.IsDelete = 1;
 
         await db.SaveChangesAsync(cancellationToken);
     }

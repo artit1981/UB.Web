@@ -1,0 +1,82 @@
+/*
+ * Product Warehouse
+ * Common-template control metrics, scoped to ProductEdit only.
+ * Values intentionally match wwwroot/ub-master.css:
+ * width 100%, min-height 36px, padding 7px 10px, 1px border, radius 5px.
+ */
+
+.ub-product-location-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 12px 0 8px;
+}
+
+.ub-product-location-help {
+    margin-left: 10px;
+}
+
+.ub-product-location-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.ub-product-location-table th {
+    padding: 10px 11px;
+    border-bottom: 1px solid #b9c9d9;
+    background: #e8f0f7;
+    color: #244d73;
+    text-align: left;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ub-product-location-table td {
+    padding: 10px 11px;
+    border-bottom: 1px solid #e3eaf1;
+    color: #40566b;
+    vertical-align: middle;
+}
+
+.ub-product-location-control {
+    width: 100%;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid #b9c9d9;
+    border-radius: 5px;
+    background: #fff;
+    color: #253b53;
+    font: inherit;
+    font-size: 13px;
+}
+
+.ub-product-location-control:focus {
+    outline: none;
+    border-color: #4380b6;
+    box-shadow: 0 0 0 2px rgba(67,128,182,.10);
+}
+
+.ub-product-location-center {
+    width: 105px;
+    text-align: center;
+}
+
+.ub-product-location-center input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    min-height: 16px;
+    margin: 0;
+}
+
+.ub-product-location-table .col-action {
+    width: 145px;
+    white-space: nowrap;
+}
+
+.ub-product-location-error {
+    margin-top: 12px;
+}

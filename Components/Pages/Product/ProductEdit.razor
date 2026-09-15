@@ -11,6 +11,9 @@
 @using ProductTypeEntity = UB.Web.Data.Entities.ProductType
 @using UnitEntity = UB.Web.Data.Entities.Unit
 @using BasicMasterItem = UB.Web.Models.Master.BasicMasterItem
+@using UB.Web.Models.Product
+@using LocationEntity = UB.Web.Data.Entities.Location
+@using LocationDetailEntity = UB.Web.Data.Entities.LocationDetail
 
 @inject UB.Web.Services.Product.IProductService ProductService
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
@@ -294,6 +297,124 @@
                     </div>
                 </MasterCard>
             }
+            else if (_activeTab == "คลังสินค้า")
+            {
+                <MasterCard Title="คลังสินค้า">
+                    <div class="ub-master-list-summary">
+                        <div>
+                            <strong>กำหนดคลังสินค้าและตำแหน่งเก็บ</strong>
+                            <span style="margin-left:10px;">ต้องระบุอย่างน้อย 1 รายการ</span>
+                        </div>
+                        <MasterButton Text="+ เพิ่มคลังสินค้า"
+                                      Small="true"
+                                      Disabled="@_saving"
+                                      OnClick="AddProductLocation" />
+                    </div>
+
+                    @if (_productLocations.Count == 0)
+                    {
+                        <div class="ub-master-empty">ยังไม่มีข้อมูลคลังสินค้า</div>
+                    }
+                    else
+                    {
+                        <div class="ub-master-table-wrap">
+                            <table class="ub-master-table">
+                                <thead>
+                                    <tr>
+                                        <th>คลังสินค้า</th>
+                                        <th>ตำแหน่งเก็บสินค้า</th>
+                                        <th>จัดเก็บต่ำสุด</th>
+                                        <th>จัดเก็บสูงสุด</th>
+                                        <th class="col-status">คลังหลัก</th>
+                                        <th class="col-status">ระงับการใช้งาน</th>
+                                        <th class="col-action">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in _productLocations)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <MasterField>
+                                                    <select class="ub-input"
+                                                            value="@row.LocationId"
+                                                            @onchange="e => OnLocationChanged(row, e)"
+                                                            disabled="@_saving">
+                                                        <option value="0">-- เลือกคลัง --</option>
+                                                        @foreach (var location in _locations)
+                                                        {
+                                                            <option value="@location.LocationId">
+                                                                @(string.IsNullOrWhiteSpace(location.IdCode)
+                                                                    ? location.NameThai
+                                                                    : $"{location.IdCode} - {location.NameThai}")
+                                                            </option>
+                                                        }
+                                                    </select>
+                                                </MasterField>
+                                            </td>
+                                            <td>
+                                                <MasterField>
+                                                    <select class="ub-input"
+                                                            value="@row.LocationDetailId"
+                                                            @onchange="e => OnLocationDetailChanged(row, e)"
+                                                            disabled="@(_saving || row.LocationId <= 0)">
+                                                        <option value="0">-- เลือกตำแหน่งเก็บ --</option>
+                                                        @foreach (var detail in GetLocationDetails(row.LocationId))
+                                                        {
+                                                            <option value="@detail.LocationDetailId">
+                                                                @(string.IsNullOrWhiteSpace(detail.IdCode)
+                                                                    ? detail.NameThai
+                                                                    : $"{detail.IdCode} - {detail.NameThai}")
+                                                            </option>
+                                                        }
+                                                    </select>
+                                                </MasterField>
+                                            </td>
+                                            <td>
+                                                <MasterField>
+                                                    <input class="ub-input" type="number" min="0" step="1"
+                                                           @bind="row.KeepMin" disabled="@_saving" />
+                                                </MasterField>
+                                            </td>
+                                            <td>
+                                                <MasterField>
+                                                    <input class="ub-input" type="number" min="0" step="1"
+                                                           @bind="row.KeepMax" disabled="@_saving" />
+                                                </MasterField>
+                                            </td>
+                                            <td>
+                                                <MasterField>
+                                                    <select class="ub-input" @bind="row.IsMain" disabled="@_saving">
+                                                        <option value="">ไม่ใช่</option>
+                                                        <option value="Y">ใช่</option>
+                                                    </select>
+                                                </MasterField>
+                                            </td>
+                                            <td style="text-align:center;">
+                                                <MasterField>
+                                                    <input type="checkbox" @bind="row.IsInactive" disabled="@_saving" />
+                                                </MasterField>
+                                            </td>
+                                            <td class="col-action">
+                                                <MasterButton Text="ลบ"
+                                                              Variant="Danger"
+                                                              Small="true"
+                                                              Disabled="@_saving"
+                                                              OnClick="() => RemoveProductLocation(row)" />
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(_locationError))
+                    {
+                        <div class="ub-master-error" style="margin-top:12px;">@_locationError</div>
+                    }
+                </MasterCard>
+            }
             else if (_activeTab == "บันทึกข้อความ")
             {
                 <MasterCard Title="บันทึกข้อความ">
@@ -332,6 +453,7 @@
         "ข้อมูลทั่วไป",
         "ราคาขาย",
         "SKU",
+        "คลังสินค้า",
         "บันทึกข้อความ",
         "ไฟล์แนบ",
         "Audit"
@@ -345,11 +467,15 @@
     private IReadOnlyList<UnitEntity> _units = [];
     private IReadOnlyList<BasicMasterItem> _groups = [];
     private List<Note> _notes = [];
+    private List<ProductLocationItem> _productLocations = [];
+    private IReadOnlyList<LocationEntity> _locations = [];
+    private IReadOnlyList<LocationDetailEntity> _locationDetails = [];
     private string _activeTab = "ข้อมูลทั่วไป";
     private bool _loading;
     private bool _saving;
     private bool _canSave;
     private string? _error;
+    private string? _locationError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -378,6 +504,8 @@
             _types = await ProductTypeService.GetListAsync();
             _units = await UnitService.GetListAsync();
             _groups = await BasicMasterService.GetListAsync("ProductGroup", true);
+            _locations = await ProductService.GetLocationsAsync();
+            _locationDetails = await ProductService.GetLocationDetailsAsync();
 
             if (_productId == 0)
             {
@@ -411,6 +539,10 @@
 
                 _notes = (await NoteService
                     .GetByReferenceAsync("Product", _productId))
+                    .ToList();
+
+                _productLocations = (await ProductService
+                    .GetProductLocationsAsync(_productId))
                     .ToList();
             }
         }
@@ -479,6 +611,84 @@
         }
     }
 
+    private IEnumerable<LocationDetailEntity> GetLocationDetails(long locationId)
+    {
+        return locationId <= 0
+            ? []
+            : _locationDetails.Where(x => x.RefId == locationId);
+    }
+
+    private void AddProductLocation()
+    {
+        if (_saving) return;
+        _locationError = null;
+        _productLocations.Add(new ProductLocationItem
+        {
+            Seq = _productLocations.Count + 1,
+            KeepMin = 0,
+            KeepMax = 0,
+            IsMain = _productLocations.Count == 0 ? "Y" : string.Empty
+        });
+    }
+
+    private void RemoveProductLocation(ProductLocationItem row)
+    {
+        if (_saving) return;
+        _productLocations.Remove(row);
+        NormalizeProductLocationSequence();
+        _locationError = null;
+    }
+
+    private void OnLocationChanged(ProductLocationItem row, Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        row.LocationId = long.TryParse(e.Value?.ToString(), out var id) ? id : 0;
+        row.LocationDetailId = 0;
+        row.LocationCode = string.Empty;
+        row.LocationName = string.Empty;
+        row.LocationDetailCode = string.Empty;
+        row.LocationDetailName = string.Empty;
+        _locationError = null;
+    }
+
+    private void OnLocationDetailChanged(ProductLocationItem row, Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        row.LocationDetailId = long.TryParse(e.Value?.ToString(), out var id) ? id : 0;
+        _locationError = null;
+    }
+
+    private void NormalizeProductLocationSequence()
+    {
+        for (var i = 0; i < _productLocations.Count; i++)
+            _productLocations[i].Seq = i + 1;
+    }
+
+    private string? ValidateProductLocations()
+    {
+        if (_productLocations.Count == 0)
+            return "กรุณาระบุคลังสินค้าอย่างน้อย 1 รายการ";
+
+        for (var i = 0; i < _productLocations.Count; i++)
+        {
+            var row = _productLocations[i];
+            var no = i + 1;
+            if (row.LocationId <= 0)
+                return $"รายการที่ {no}: กรุณาระบุคลังเก็บ";
+            if (row.LocationDetailId <= 0)
+                return $"รายการที่ {no}: กรุณาระบุตำแหน่งเก็บ";
+            if (!_locationDetails.Any(x => x.LocationDetailId == row.LocationDetailId && x.RefId == row.LocationId))
+                return $"รายการที่ {no}: ตำแหน่งเก็บไม่อยู่ภายใต้คลังที่เลือก";
+            if (row.KeepMin < 0 || row.KeepMax < 0)
+                return $"รายการที่ {no}: จำนวนจัดเก็บต้องมากกว่าหรือเท่ากับ 0";
+            if (row.KeepMax < row.KeepMin)
+                return $"รายการที่ {no}: จัดเก็บสูงสุดต้องมากกว่าหรือเท่ากับจัดเก็บต่ำสุด";
+        }
+
+        if (_productLocations.Count(x => x.IsMain == "Y") != 1)
+            return "กรุณากำหนดคลังหลัก 1 รายการ";
+
+        return null;
+    }
+
     private async Task SaveAsync()
     {
         if (_product is null || _saving)
@@ -514,6 +724,13 @@
             return;
         }
 
+        _locationError = ValidateProductLocations();
+        if (_locationError is not null)
+        {
+            _activeTab = "คลังสินค้า";
+            return;
+        }
+
         _saving = true;
         try
         {
@@ -526,7 +743,8 @@
 
             var savedProductId = await ProductService.SaveAsync(
                 _product,
-                useRunningFormat);
+                useRunningFormat,
+                productLocations: _productLocations);
 
             // Notes can be entered before the first Product save.
             // Use the newly assigned ProductId when persisting them.
