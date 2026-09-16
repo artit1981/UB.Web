@@ -1,0 +1,276 @@
+@page "/master/currency/edit"
+@page "/master/currency/edit/{CurrencyId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using CurrencyEntity = UB.Web.Data.Entities.Currency
+
+@inject UB.Web.Services.Currency.ICurrencyService CurrencyService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Note.INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_currencyId == 0 ? "เพิ่มสกุลเงิน" : "แก้ไขสกุลเงิน")</PageTitle>
+
+<MasterPage Title="@(_currencyId == 0 ? "เพิ่มสกุลเงิน" : "แก้ไขสกุลเงิน")"
+            Subtitle="@($"ข้อมูลสกุลเงิน{(_currencyId != 0 ? $" · ID: {_currencyId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <MasterButton Text="กลับรายการสกุลเงิน" OnClick="Cancel" />
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_currency is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสสกุลเงิน" Required="true">
+                            <input class="ub-input"
+                                   maxlength="20"
+                                   @bind="_currency.CurrencyCode"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อสกุลเงิน" Required="true">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_currency.NameThai"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="อัตราแลกเปลี่ยน" Required="true"
+                                    HelpText="ระบบเดิมกำหนดค่าเริ่มต้นเป็น 0 และไม่อนุญาตให้ติดลบ">
+                            <input class="ub-input"
+                                   type="number"
+                                   min="0"
+                                   step="1"
+                                   @bind="_currency.ExchangeRate"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อสกุลเงิน (Eng)">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_currency.NameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea"
+                                      maxlength="100"
+                                      @bind="_currency.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_currency.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                            RefId="_currency.CurrencyId"
+                            RefTable="Currency"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับสกุลเงิน" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_currency.CurrencyId"
+                                      RefTable="Currency" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_currency.CreateBy"
+                                CreateByUserName="@_currency.CreateByUserName"
+                                CreateTime="@_currency.CreateTime"
+                                ModifiedById="@_currency.ModifiedBy"
+                                ModifiedByUserName="@_currency.ModifiedByUserName"
+                                ModifiedTime="@_currency.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? CurrencyId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
+        "ผู้บันทึก"
+    ];
+
+    private long _currencyId;
+    private CurrencyEntity? _currency;
+    private List<Note> _notes = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _currencyId = CurrencyId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/currency");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลสกุลเงิน";
+            return;
+        }
+
+        _canSave = _currencyId == 0
+            ? permission.CanAdd
+            : permission.CanEdit;
+
+        if (!_canSave)
+        {
+            _error = _currencyId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มสกุลเงิน"
+                : "คุณไม่มีสิทธิ์แก้ไขสกุลเงิน";
+            return;
+        }
+
+        _loading = true;
+
+        try
+        {
+            if (_currencyId == 0)
+            {
+                _currency = new CurrencyEntity
+                {
+                    ExchangeRate = 0m,
+                    IsInActive = 0,
+                    IsDelete = 0
+                };
+            }
+            else
+            {
+                _currency = await CurrencyService.GetByIdAsync(_currencyId);
+
+                if (_currency is null)
+                {
+                    _error = "ไม่พบข้อมูลสกุลเงินที่ต้องการแก้ไข";
+                    return;
+                }
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "Currency",
+                    _currencyId)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_currency is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_currency.CurrencyCode))
+        {
+            _error = "กรุณาระบุรหัสสกุลเงิน";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_currency.NameThai))
+        {
+            _error = "กรุณาระบุชื่อสกุลเงิน";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (_currency.ExchangeRate < 0)
+        {
+            _error = "ข้อมูลต้องมากกว่าหรือเท่ากับ 0";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+
+        try
+        {
+            var id = await CurrencyService.SaveAsync(_currency);
+
+            await NoteService.SaveAsync(
+                "Currency",
+                id,
+                _notes);
+
+            Navigation.NavigateTo("/master/currency");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/master/currency");
+    }
+}

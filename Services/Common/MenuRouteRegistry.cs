@@ -77,6 +77,9 @@ public static class MenuRouteRegistry
             ["คลังสินค้า"] = "/master/location",
             ["ProductGroupControl"] = "/master/product-group",
             ["กลุ่มสินค้า"] = "/master/product-group",
+            ["Currency"] = "/master/currency",
+            ["CurrencyControl"] = "/master/currency",
+            ["สกุลเงิน"] = "/master/currency",
         };
 
     public static bool TryGetRoute(
@@ -189,6 +192,13 @@ public static class MenuRouteRegistry
             key.Contains("หน่วยนับ", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/unit";
+            return true;
+        }
+
+        if (key.Contains("currency", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("สกุลเงิน", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/currency";
             return true;
         }
 
