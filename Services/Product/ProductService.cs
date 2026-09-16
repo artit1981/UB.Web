@@ -305,16 +305,53 @@ public sealed class ProductService : IProductService
         if (productLocations is null || productLocations.Count == 0)
             throw new InvalidOperationException("กรุณาระบุคลังสินค้าอย่างน้อย 1 รายการ");
 
+        // SQL Server 2012 does not support OPENJSON. Avoid collection
+        // Contains() here because newer EF Core SQL Server providers can
+        // translate it to OPENJSON for parameterized collections.
+        // Validate each row with scalar parameters so the existing SQL Server
+        // 2012 database remains supported.
+        await using var validationDb =
+            await _dbFactory.CreateDbContextAsync(cancellationToken);
+
         foreach (var row in productLocations)
         {
             if (row.LocationId <= 0)
                 throw new InvalidOperationException("กรุณาระบุคลังเก็บ");
+
+            var validLocation = await validationDb.Set<LocationEntity>()
+                .AsNoTracking()
+                .AnyAsync(
+                    x => x.LocationId == row.LocationId &&
+                         (x.IsDelete ?? 0) == 0 &&
+                         (x.IsInActive ?? 0) == 0,
+                    cancellationToken);
+
+            if (!validLocation)
+                throw new InvalidOperationException("ไม่พบคลังเก็บหรือคลังถูกระงับการใช้งาน");
+
             if (row.LocationDetailId <= 0)
                 throw new InvalidOperationException("กรุณาระบุตำแหน่งเก็บ");
+
+            var validLocationDetail = await (
+                from d in validationDb.Set<LocationDetailEntity>().AsNoTracking()
+                join l in validationDb.Set<LocationEntity>().AsNoTracking()
+                    on d.RefId equals l.LocationId
+                where d.LocationDetailId == row.LocationDetailId
+                      && l.LocationId == row.LocationId
+                      && (l.IsDelete ?? 0) == 0
+                      && (l.IsInActive ?? 0) == 0
+                select d.LocationDetailId
+            ).AnyAsync(cancellationToken);
+
+            if (!validLocationDetail)
+                throw new InvalidOperationException("ตำแหน่งเก็บไม่อยู่ภายใต้คลังที่เลือก");
+
             if (row.KeepMin < 0 || row.KeepMax < 0)
                 throw new InvalidOperationException("จำนวนจัดเก็บต้องมากกว่าหรือเท่ากับ 0");
+
             if (row.KeepMax < row.KeepMin)
                 throw new InvalidOperationException("จัดเก็บสูงสุดต้องมากกว่าหรือเท่ากับจัดเก็บต่ำสุด");
+
             if (row.IsMain != "Y")
                 row.IsMain = string.Empty;
         }
@@ -487,27 +524,41 @@ public sealed class ProductService : IProductService
             throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var item = await db.Set<ProductEntity>()
-            .FirstOrDefaultAsync(
-                x => x.ProductId == productId &&
-                     (x.IsDelete ?? 0) == 0,
-                cancellationToken);
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        if (item is null)
-            return;
+        try
+        {
+            var item = await db.Set<ProductEntity>()
+                .FirstOrDefaultAsync(
+                    x => x.ProductId == productId &&
+                         (x.IsDelete ?? 0) == 0,
+                    cancellationToken);
 
-        item.IsDelete = 1;
-        item.ModifiedBy = userId;
-        item.ModifiedTime = DateTime.Now;
+            if (item is null)
+            {
+                await tx.CommitAsync(cancellationToken);
+                return;
+            }
 
-        var productLocations = await db.Set<ProductLocationSEntity>()
-            .Where(x => x.RefId == productId && x.IsDelete == 0)
-            .ToListAsync(cancellationToken);
+            item.IsDelete = 1;
+            item.ModifiedBy = userId;
+            item.ModifiedTime = DateTime.Now;
 
-        foreach (var row in productLocations)
-            row.IsDelete = 1;
+            var productLocations = await db.Set<ProductLocationSEntity>()
+                .Where(x => x.RefId == productId && x.IsDelete == 0)
+                .ToListAsync(cancellationToken);
 
-        await db.SaveChangesAsync(cancellationToken);
+            foreach (var row in productLocations)
+                row.IsDelete = 1;
+
+            await db.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     private static async Task LockRunningFormatAsync(
