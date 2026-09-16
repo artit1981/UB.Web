@@ -22,6 +22,9 @@ public static class MenuRouteRegistry
 
             // Basic masters
             ["Department"] = "/master/department",
+            ["EmpGroup"] = "/master/emp-group",
+            ["EmpGroupControl"] = "/master/emp-group",
+            ["กลุ่มพนักงาน"] = "/master/emp-group",
             ["DepartmentControl"] = "/master/department",
             ["แผนก"] = "/master/department",
             ["SourceBar"] = "/master/source",
@@ -205,11 +208,13 @@ public static class MenuRouteRegistry
     {
         route = string.Empty;
 
-        // Prefer MenuName, then the display caption, then the physical
-        // TableName. This makes the UI resilient to legacy Menu data while
-        // keeping the route mapping out of the database.
-        return TryGetRoute(menu.MenuName, out route) ||
-               TryGetRoute(menu.MenuDisplay, out route) ||
-               TryGetRoute(menu.TableName, out route);
+        // Prefer the display caption first. In the legacy Menu table,
+        // MenuName can be an internal/legacy identifier that is shared with
+        // another screen, while MenuDisplay represents the actual menu the
+        // user selected. TableName is the next strongest stable identifier,
+        // followed by MenuName as the final fallback.
+        return TryGetRoute(menu.MenuDisplay, out route) ||
+               TryGetRoute(menu.TableName, out route) ||
+               TryGetRoute(menu.MenuName, out route);
     }
 }

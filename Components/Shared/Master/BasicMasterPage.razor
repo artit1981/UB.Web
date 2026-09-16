@@ -107,11 +107,28 @@ else
         await LoadAsync();
     }
 
-    private string GetPermissionRoute() => MasterKey.Equals("Position", StringComparison.OrdinalIgnoreCase)
-        ? "/master/position"
-        : MasterKey.Equals("ProductGroup", StringComparison.OrdinalIgnoreCase)
-            ? "/master/product-group"
-            : $"/master/{MasterKey.ToLowerInvariant()}";
+    private string GetPermissionRoute()
+    {
+        // Keep permission routes identical to the actual page routes.
+        // Do not derive the route by simply lower-casing MasterKey because
+        // several legacy master keys contain word boundaries that are
+        // represented by hyphens in the web route (for example EmpGroup).
+        return MasterKey.Trim().ToLowerInvariant() switch
+        {
+            "empgroup" => "/master/emp-group",
+            "position" => "/master/position",
+            "productgroup" => "/master/product-group",
+            "productbrand" => "/master/product-brand",
+            "producttype" => "/master/product-type",
+            "department" => "/master/department",
+            "prefix" => "/master/prefix",
+            "territory" => "/master/territory",
+            "province" => "/master/province",
+            "unit" => "/master/unit",
+            "source" => "/master/source",
+            _ => $"/master/{MasterKey.Trim().ToLowerInvariant()}"
+        };
+    }
 
     private async Task LoadAsync()
     {
