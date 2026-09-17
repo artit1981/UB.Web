@@ -62,6 +62,14 @@ public static class BasicMasterCatalog
                 Title = "แหล่งที่มา",
                 Subtitle = "จัดการข้อมูลแหล่งที่มา",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["TaxType"] = new()
+            {
+                Key = "TaxType",
+                TableName = "TaxType",
+                Title = "ประเภทภาษี",
+                Subtitle = "จัดการข้อมูลประเภทภาษี",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             }
         };
 

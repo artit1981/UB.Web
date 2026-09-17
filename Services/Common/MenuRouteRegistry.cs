@@ -83,6 +83,9 @@ public static class MenuRouteRegistry
             ["VatTypeControl"] = "/master/vat-type",
             ["รูปแบบภาษี"] = "/master/vat-type",
             ["ประเภทภาษี"] = "/master/vat-type",
+            ["TaxType"] = "/master/tax-type",
+            ["TaxTypeControl"] = "/master/tax-type",
+            ["สกุลภาษี"] = "/master/tax-type",
             ["สกุลเงิน"] = "/master/currency",
         };
 
