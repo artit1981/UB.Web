@@ -257,6 +257,14 @@
                 id,
                 _notes);
 
+            // After creating a new Currency, stay on the edit page with the
+            // generated ID so Note / Attachment tabs can be used immediately.
+            if (_currencyId == 0)
+            {
+                Navigation.NavigateTo($"/master/currency/edit/{id}");
+                return;
+            }
+
             Navigation.NavigateTo("/master/currency");
         }
         catch (Exception ex)
