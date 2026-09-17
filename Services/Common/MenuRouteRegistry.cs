@@ -86,6 +86,9 @@ public static class MenuRouteRegistry
             ["TaxType"] = "/master/tax-type",
             ["TaxTypeControl"] = "/master/tax-type",
             ["สกุลภาษี"] = "/master/tax-type",
+            ["CustomerZone"] = "/master/customer-zone",
+            ["CustomerZoneControl"] = "/master/customer-zone",
+            ["เขตลูกค้า"] = "/master/customer-zone",
             ["สกุลเงิน"] = "/master/currency",
         };
 
@@ -206,6 +209,24 @@ public static class MenuRouteRegistry
             key.Contains("สกุลเงิน", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/currency";
+            return true;
+        }
+
+        if (key.Contains("customerzone", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("customerzone", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("customer zone", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("เขตลูกค้า", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/customer-zone";
+            return true;
+        }
+
+        if (key.Contains("taxtype", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("tax type", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("ประเภทภาษี", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("สกุลภาษี", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/tax-type";
             return true;
         }
 

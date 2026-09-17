@@ -16,3 +16,10 @@ Running Format v8 changes:
 - Fixed Product running reset behavior during the real Save transaction.
 - When RunningFormat.IsReset=1, the next generated ProductCode starts at 1 instead of scanning existing Product codes and continuing from the previous maximum.
 - The reset flag is cleared only after the Product insert succeeds.
+
+
+## CustomerZone
+Implemented as Basic Master using the shared BasicMasterPage/Common Template.
+Route: `/master/customer-zone`.
+Database table: `CustomerZone`.
+No custom business logic was added because no legacy CustomerZone source was provided; implementation uses the existing BasicMaster contract only.

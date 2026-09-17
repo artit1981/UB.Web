@@ -70,6 +70,14 @@ public static class BasicMasterCatalog
                 Title = "ประเภทภาษี",
                 Subtitle = "จัดการข้อมูลประเภทภาษี",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["CustomerZone"] = new()
+            {
+                Key = "CustomerZone",
+                TableName = "CustomerZone",
+                Title = "เขตลูกค้า",
+                Subtitle = "จัดการข้อมูลเขตลูกค้า",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             }
         };
 
