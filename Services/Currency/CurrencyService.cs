@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
+using UB.Web.Services.Common;
+using UB.Web.Models.Common;
 using CurrencyEntity = UB.Web.Data.Entities.Currency;
 
 namespace UB.Web.Services.Currency;
@@ -11,19 +13,24 @@ public sealed class CurrencyService : ICurrencyService
     private const string PermissionRoute = "/master/currency";
 
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
+    private readonly ICurrentMenuPermissionService _menuPermissionService;
     private readonly AuthenticationStateProvider _authenticationStateProvider;
 
     public CurrencyService(
         IDbContextFactory<UBDbContext> dbFactory,
+        ICurrentMenuPermissionService menuPermissionService,
         AuthenticationStateProvider authenticationStateProvider)
     {
         _dbFactory = dbFactory;
+        _menuPermissionService = menuPermissionService;
         _authenticationStateProvider = authenticationStateProvider;
     }
 
     public async Task<(IReadOnlyList<CurrencyEntity> Items, int TotalCount)> GetPageAsync(
         string? searchText, int page, int pageSize, CancellationToken cancellationToken = default)
     {
+        await EnsurePermissionAsync();
+
         page = Math.Max(1, page);
         pageSize = pageSize is 25 or 50 or 100 ? pageSize : 50;
 
@@ -62,6 +69,8 @@ public sealed class CurrencyService : ICurrencyService
         long currencyId,
         CancellationToken cancellationToken = default)
     {
+        await EnsurePermissionAsync();
+
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var item = await db.Currencies
@@ -81,6 +90,14 @@ public sealed class CurrencyService : ICurrencyService
         CurrencyEntity currency,
         CancellationToken cancellationToken = default)
     {
+        var permission = await GetPermissionAsync();
+
+        if (currency.CurrencyId == 0 && !permission.CanAdd)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เพิ่มสกุลเงิน");
+
+        if (currency.CurrencyId != 0 && !permission.CanEdit)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์แก้ไขสกุลเงิน");
+
         var currentUserId = await GetCurrentUserIdAsync();
         if (currentUserId <= 0)
             throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
@@ -179,6 +196,11 @@ public sealed class CurrencyService : ICurrencyService
         long currencyId,
         CancellationToken cancellationToken = default)
     {
+        var permission = await GetPermissionAsync();
+
+        if (!permission.CanDelete)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์ลบสกุลเงิน");
+
         var currentUserId = await GetCurrentUserIdAsync();
         if (currentUserId <= 0)
             throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
@@ -199,6 +221,16 @@ public sealed class CurrencyService : ICurrencyService
 
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    private async Task<MenuItemModel> GetPermissionAsync()
+    {
+        var permission = await _menuPermissionService.GetAsync(PermissionRoute);
+        if (permission is null)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลสกุลเงิน");
+        return permission;
+    }
+
+    private async Task EnsurePermissionAsync() => _ = await GetPermissionAsync();
 
     private async Task LoadAuditNamesAsync(
         UBDbContext db,
