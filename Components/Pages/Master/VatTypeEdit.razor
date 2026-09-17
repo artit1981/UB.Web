@@ -1,0 +1,143 @@
+@page "/master/vat-type/edit"
+@page "/master/vat-type/edit/{VatTypeId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using UB.Web.Services.Note
+@using VatTypeEntity = UB.Web.Data.Entities.VatType
+
+@inject UB.Web.Services.VatType.IVatTypeService VatTypeService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_vatTypeId == 0 ? "เพิ่มรูปแบบภาษี" : "แก้ไขรูปแบบภาษี")</PageTitle>
+
+<MasterPage Title="@(_vatTypeId == 0 ? "เพิ่มรูปแบบภาษี" : "แก้ไขรูปแบบภาษี")"
+            Subtitle="@($"ข้อมูลรูปแบบภาษี{(_vatTypeId != 0 ? $" · ID: {_vatTypeId}" : string.Empty)}")"
+            Tabs="Tabs" ActiveTab="_activeTab" ActiveTabChanged="OnTabChanged" Error="@_error">
+    <Actions>
+        @if (_canSave) { <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")" Variant="Primary" Disabled="@_saving" OnClick="SaveAsync" /> }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล"><div>@_error</div><div class="ub-master-toolbar-actions" style="margin-top:14px;"><MasterButton Text="กลับรายการรูปแบบภาษี" OnClick="Cancel" /></div></MasterCard>
+        }
+        else if (_loading) { <MasterCard><div class="ub-master-empty">กำลังโหลดข้อมูล...</div></MasterCard> }
+        else if (_vatType is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสภาษี" Required="true">
+                            <input class="ub-input" maxlength="20" @bind="_vatType.VatTypeCode" disabled="@_saving" />
+                        </MasterField>
+                        <MasterField Label="ชื่อรูปแบบภาษี" Required="true">
+                            <input class="ub-input" maxlength="50" @bind="_vatType.NameThai" disabled="@_saving" />
+                        </MasterField>
+                        <MasterField Label="ประเภทภาษี" Required="true">
+                            <select class="ub-input" @bind="_vatType.Type" disabled="@_saving">
+                                <option value="E">แยกนอก</option>
+                                <option value="I">รวมใน</option>
+                                <option value="N">ยกเว้น</option>
+                            </select>
+                        </MasterField>
+                        <MasterField Label="อัตราภาษี (%)" Required="true" HelpText="ต้องอยู่ระหว่าง 0 - 100 และประเภท ยกเว้น จะถูกกำหนดเป็น 0">
+                            <input class="ub-input" type="number" min="0" max="100" step="0.01"
+                                   @bind="_vatType.VatRate" disabled="@(_saving || _vatType.Type == "N")" />
+                        </MasterField>
+                        <MasterField Label="ชื่อรูปแบบภาษี (Eng)">
+                            <input class="ub-input" maxlength="50" @bind="_vatType.NameEng" disabled="@_saving" />
+                        </MasterField>
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea" maxlength="100" @bind="_vatType.Remark" disabled="@_saving"></textarea>
+                        </MasterField>
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input" @bind="_vatType.IsInActive" disabled="@_saving">
+                                <option value="0">ใช้งาน</option><option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes" RefId="_vatType.VatTypeId" RefTable="VatType" HelpText="บันทึกข้อความที่เกี่ยวข้องกับรูปแบบภาษี" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_vatType.VatTypeId" RefTable="VatType" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_vatType.CreateBy" CreateByUserName="@_vatType.CreateByUserName" CreateTime="@_vatType.CreateTime"
+                                ModifiedById="@_vatType.ModifiedBy" ModifiedByUserName="@_vatType.ModifiedByUserName" ModifiedTime="@_vatType.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? VatTypeId { get; set; }
+    private static readonly string[] Tabs = ["ข้อมูลทั่วไป", "บันทึกข้อความ", "ไฟล์แนบ", "ผู้บันทึก"];
+    private long _vatTypeId;
+    private VatTypeEntity? _vatType;
+    private List<Note> _notes = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading, _saving, _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _vatTypeId = VatTypeId ?? 0;
+        var permission = await MenuPermissionService.GetAsync("/master/vat-type");
+        if (permission is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลรูปแบบภาษี"; return; }
+        _canSave = _vatTypeId == 0 ? permission.CanAdd : permission.CanEdit;
+        if (!_canSave) { _error = _vatTypeId == 0 ? "คุณไม่มีสิทธิ์เพิ่มรูปแบบภาษี" : "คุณไม่มีสิทธิ์แก้ไขรูปแบบภาษี"; return; }
+
+        _loading = true;
+        try
+        {
+            if (_vatTypeId == 0)
+                _vatType = new VatTypeEntity { Type = "E", VatRate = 0, IsInActive = 0, IsDelete = 0 };
+            else
+            {
+                _vatType = await VatTypeService.GetByIdAsync(_vatTypeId);
+                if (_vatType is null) { _error = "ไม่พบข้อมูลรูปแบบภาษีที่ต้องการแก้ไข"; return; }
+                _notes = (await NoteService.GetByReferenceAsync("VatType", _vatTypeId)).ToList();
+            }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private Task OnTabChanged(string tab) { _activeTab = tab; return Task.CompletedTask; }
+
+    private async Task SaveAsync()
+    {
+        if (_vatType is null || _saving) return;
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_vatType.VatTypeCode)) { _error = "กรุณาระบุรหัสภาษี"; _activeTab = "ข้อมูลทั่วไป"; return; }
+        if (string.IsNullOrWhiteSpace(_vatType.NameThai)) { _error = "กรุณาระบุชื่อรูปแบบภาษี"; _activeTab = "ข้อมูลทั่วไป"; return; }
+        if (_vatType.VatRate < 0 || _vatType.VatRate > 100) { _error = "ข้อมูลต้องมีค่าระหว่าง 0 - 100"; _activeTab = "ข้อมูลทั่วไป"; return; }
+        if (_vatType.Type == "N") _vatType.VatRate = 0;
+        _saving = true;
+        try
+        {
+            var id = await VatTypeService.SaveAsync(_vatType);
+            await NoteService.SaveAsync("VatType", id, _notes);
+            if (_vatTypeId == 0) { Navigation.NavigateTo($"/master/vat-type/edit/{id}"); return; }
+            Navigation.NavigateTo("/master/vat-type");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+    private void Cancel() => Navigation.NavigateTo("/master/vat-type");
+}

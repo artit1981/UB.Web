@@ -79,6 +79,10 @@ public static class MenuRouteRegistry
             ["กลุ่มสินค้า"] = "/master/product-group",
             ["Currency"] = "/master/currency",
             ["CurrencyControl"] = "/master/currency",
+            ["VatType"] = "/master/vat-type",
+            ["VatTypeControl"] = "/master/vat-type",
+            ["รูปแบบภาษี"] = "/master/vat-type",
+            ["ประเภทภาษี"] = "/master/vat-type",
             ["สกุลเงิน"] = "/master/currency",
         };
 

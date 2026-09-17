@@ -9,6 +9,7 @@ using UB.Web.Models.Authentication;
 using UB.Web.Services.Authentication;
 using UB.Web.Services.Common;
 using UB.Web.Services.Currency;
+using UB.Web.Services.VatType;
 using UB.Web.Services.Company;
 using UB.Web.Services.Department;
 using UB.Web.Services.Employee;
@@ -228,6 +229,7 @@ builder.Services.AddScoped<IFileAttachmentService, FileAttachmentService>();
 builder.Services.AddScoped<ILocationService, LocationService>();
 
 builder.Services.AddScoped<ICurrencyService, CurrencyService>();
+builder.Services.AddScoped<IVatTypeService, VatTypeService>();
 
 builder.Services.AddScoped<IBasicMasterService, BasicMasterService>();
 

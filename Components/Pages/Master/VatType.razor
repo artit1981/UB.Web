@@ -1,0 +1,130 @@
+@page "/master/vat-type"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using VatTypeEntity = UB.Web.Data.Entities.VatType
+
+@inject UB.Web.Services.VatType.IVatTypeService VatTypeService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>รูปแบบภาษี</PageTitle>
+
+<MasterListPage Title="รูปแบบภาษี"
+                Subtitle="จัดการข้อมูลรูปแบบภาษี"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มรูปแบบภาษี" Variant="Primary" OnClick="AddVatType" />
+        }
+    </Actions>
+    <SearchContent>
+        <input class="ub-input" placeholder="ค้นหารหัส / ชื่อ" @bind="_searchText" @bind:event="oninput" @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+    <EmptyContent><div class="ub-master-empty">ไม่พบข้อมูลรูปแบบภาษี</div></EmptyContent>
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead><tr>
+                    <th class="col-id">ID</th><th>รหัสภาษี</th><th>ชื่อรูปแบบภาษี</th><th>ประเภทภาษี</th>
+                    <th>อัตราภาษี (%)</th><th class="col-status">สถานะ</th><th class="col-date">แก้ไขล่าสุด</th><th class="col-action">จัดการ</th>
+                </tr></thead>
+                <tbody>
+                @foreach (var item in _items)
+                {
+                    <tr>
+                        <td class="col-id">@item.VatTypeId</td>
+                        <td>@item.VatTypeCode</td>
+                        <td class="ub-master-name">@item.NameThai</td>
+                        <td>@GetVatTypeText(item.Type)</td>
+                        <td>@item.VatRate.ToString("0.##")</td>
+                        <td class="col-status"><MasterStatusBadge Active="@(item.IsInActive == 0)" /></td>
+                        <td class="col-date">@FormatDate(item.ModifiedTime ?? item.CreateTime)</td>
+                        <td class="col-action"><div class="ub-master-row-actions">
+                            @if (_canEdit) { <MasterButton Text="แก้ไข" Small="true" OnClick="() => EditVatType(item.VatTypeId)" /> }
+                            @if (_canDelete) { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => AskDelete(item)" /> }
+                        </div></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.NameThai ?? string.Empty)"
+                    BodyPrefix="ต้องการลบรูปแบบภาษี"
+                    Busy="@_deleting" OnConfirm="DeleteAsync" OnCancel="CloseDelete" />
+
+@code {
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
+    private List<VatTypeEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading, _deleting;
+    private string? _error;
+    private VatTypeEntity? _deleteTarget;
+    private bool _canAdd, _canEdit, _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/master/vat-type");
+        if (permission is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลรูปแบบภาษี"; return; }
+        _canAdd = permission.CanAdd; _canEdit = permission.CanEdit; _canDelete = permission.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true; _error = null;
+        try
+        {
+            var result = await VatTypeService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList(); _totalCount = result.TotalCount;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await VatTypeService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList(); _totalCount = result.TotalCount;
+            }
+        }
+        catch (Exception ex) { _error = ex.Message; _items = []; }
+        finally { _loading = false; }
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") { _currentPage = 1; await LoadAsync(); } }
+    private async Task SearchAsync() { _currentPage = 1; await LoadAsync(); }
+    private async Task ClearSearch() { _searchText = string.Empty; _currentPage = 1; await LoadAsync(); }
+    private void AddVatType() { if (_canAdd) Navigation.NavigateTo("/master/vat-type/edit"); }
+    private void EditVatType(long id) { if (_canEdit) Navigation.NavigateTo($"/master/vat-type/edit/{id}"); }
+    private void AskDelete(VatTypeEntity item) { if (_canDelete) _deleteTarget = item; }
+    private void CloseDelete() { if (!_deleting) _deleteTarget = null; }
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting) return;
+        _deleting = true; _error = null;
+        try { await VatTypeService.DeleteAsync(_deleteTarget.VatTypeId); _deleteTarget = null; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _deleting = false; }
+    }
+    private async Task GoToPage(int page) { _currentPage = page; await LoadAsync(); }
+    private async Task ChangePageSize(int size) { _pageSize = size is 25 or 50 or 100 ? size : 50; _currentPage = 1; await LoadAsync(); }
+    private static string FormatDate(DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+    private static string GetVatTypeText(string? value) => value switch { "E" => "แยกนอก", "I" => "รวมใน", "N" => "ยกเว้น", _ => "-" };
+}
