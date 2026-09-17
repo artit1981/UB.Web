@@ -78,6 +78,14 @@ public static class BasicMasterCatalog
                 Title = "เขตลูกค้า",
                 Subtitle = "จัดการข้อมูลเขตลูกค้า",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["CustomerGroup"] = new()
+            {
+                Key = "CustomerGroup",
+                TableName = "CustomerGroup",
+                Title = "กลุ่มลูกค้า",
+                Subtitle = "จัดการข้อมูลกลุ่มลูกค้า",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             }
         };
 

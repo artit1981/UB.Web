@@ -89,6 +89,9 @@ public static class MenuRouteRegistry
             ["CustomerZone"] = "/master/customer-zone",
             ["CustomerZoneControl"] = "/master/customer-zone",
             ["เขตลูกค้า"] = "/master/customer-zone",
+            ["CustomerGroup"] = "/master/customer-group",
+            ["CustomerGroupControl"] = "/master/customer-group",
+            ["กลุ่มลูกค้า"] = "/master/customer-group",
             ["สกุลเงิน"] = "/master/currency",
         };
 
@@ -213,11 +216,18 @@ public static class MenuRouteRegistry
         }
 
         if (key.Contains("customerzone", StringComparison.OrdinalIgnoreCase) ||
-            key.Contains("customerzone", StringComparison.OrdinalIgnoreCase) ||
             key.Contains("customer zone", StringComparison.OrdinalIgnoreCase) ||
             key.Contains("เขตลูกค้า", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/customer-zone";
+            return true;
+        }
+
+        if (key.Contains("customergroup", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("customer group", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("กลุ่มลูกค้า", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/customer-group";
             return true;
         }
 
