@@ -23,3 +23,6 @@ Implemented as Basic Master using the shared BasicMasterPage/Common Template.
 Route: `/master/customer-zone`.
 Database table: `CustomerZone`.
 No custom business logic was added because no legacy CustomerZone source was provided; implementation uses the existing BasicMaster contract only.
+
+
+Bank implemented as Specialized Master based on legacy frmBank/BankDAO.

@@ -93,6 +93,10 @@ public static class MenuRouteRegistry
             ["CustomerGroupControl"] = "/master/customer-group",
             ["กลุ่มลูกค้า"] = "/master/customer-group",
             ["สกุลเงิน"] = "/master/currency",
+            ["Bank"] = "/master/bank",
+            ["BankControl"] = "/master/bank",
+            ["ธนาคาร"] = "/master/bank",
+            ["ข้อมูลธนาคาร"] = "/master/bank",
         };
 
     public static bool TryGetRoute(
@@ -228,6 +232,13 @@ public static class MenuRouteRegistry
             key.Contains("กลุ่มลูกค้า", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/customer-group";
+            return true;
+        }
+
+        if (key.Contains("bank", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("ธนาคาร", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/bank";
             return true;
         }
 

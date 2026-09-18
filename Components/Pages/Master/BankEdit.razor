@@ -1,0 +1,40 @@
+@page "/master/bank/edit"
+@page "/master/bank/edit/{BankId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using UB.Web.Services.Note
+@using BankEntity = UB.Web.Data.Entities.Bank
+
+@inject UB.Web.Services.Bank.IBankService BankService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_bankId == 0 ? "เพิ่มธนาคาร" : "แก้ไขธนาคาร")</PageTitle>
+<MasterPage Title="@(_bankId == 0 ? "เพิ่มธนาคาร" : "แก้ไขธนาคาร")" Subtitle="@($"ข้อมูลธนาคาร{(_bankId != 0 ? $" · ID: {_bankId}" : string.Empty)}")" Tabs="Tabs" ActiveTab="_activeTab" ActiveTabChanged="OnTabChanged" Error="@_error">
+<Actions>@if(_canSave){<MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")" Variant="Primary" Disabled="@_saving" OnClick="SaveAsync" />}<MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" /></Actions>
+<ChildContent>
+@if(!_canSave&&_error is not null){<MasterCard Title="ไม่สามารถแก้ไขข้อมูล"><div>@_error</div><div class="ub-master-toolbar-actions" style="margin-top:14px;"><MasterButton Text="กลับรายการธนาคาร" OnClick="Cancel" /></div></MasterCard>}
+else if(_loading){<MasterCard><div class="ub-master-empty">กำลังโหลดข้อมูล...</div></MasterCard>}
+else if(_bank is not null){
+@if(_activeTab=="ข้อมูลทั่วไป"){<MasterCard Title="ข้อมูลทั่วไป"><div class="ub-master-form-grid">
+<MasterField Label="รหัสธนาคาร" Required="true"><input class="ub-input" maxlength="20" @bind="_bank.BankCode" disabled="@_saving" /></MasterField>
+<MasterField Label="ชื่อธนาคาร" Required="true"><input class="ub-input" maxlength="50" @bind="_bank.NameThai" disabled="@_saving" /></MasterField>
+<MasterField Label="ชื่อธนาคาร (Eng)"><input class="ub-input" maxlength="50" @bind="_bank.NameEng" disabled="@_saving" /></MasterField>
+<MasterField Label="รายละเอียด" Wide="true"><textarea class="ub-input ub-textarea" maxlength="100" @bind="_bank.Remark" disabled="@_saving"></textarea></MasterField>
+<MasterField Label="สถานะ"><select class="ub-input" @bind="_bank.IsInActive" disabled="@_saving"><option value="0">ใช้งาน</option><option value="1">ไม่ใช้งาน</option></select></MasterField>
+</div></MasterCard>}
+else if(_activeTab=="บันทึกข้อความ"){<NoteEditor Notes="_notes" RefId="_bank.BankId" RefTable="Bank" HelpText="บันทึกข้อความที่เกี่ยวข้องกับธนาคาร" />}
+else if(_activeTab=="ไฟล์แนบ"){<FileAttachmentEditor RefId="_bank.BankId" RefTable="Bank" />}
+else if(_activeTab=="ผู้บันทึก"){<MasterCard Title="ข้อมูลการบันทึก"><AuditPanel CreateById="@_bank.CreateBy" CreateByUserName="@_bank.CreateByUserName" CreateTime="@_bank.CreateTime" ModifiedById="@_bank.ModifiedBy" ModifiedByUserName="@_bank.ModifiedByUserName" ModifiedTime="@_bank.ModifiedTime" /></MasterCard>}
+}
+</ChildContent></MasterPage>
+@code {
+[Parameter] public long? BankId{get;set;} private static readonly string[] Tabs=["ข้อมูลทั่วไป","บันทึกข้อความ","ไฟล์แนบ","ผู้บันทึก"]; private long _bankId; private BankEntity? _bank; private List<Note> _notes=[]; private string _activeTab="ข้อมูลทั่วไป"; private bool _loading,_saving,_canSave; private string? _error;
+protected override async Task OnInitializedAsync(){_bankId=BankId??0;var permission=await MenuPermissionService.GetAsync("/master/bank");if(permission is null){_error="คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลธนาคาร";return;}_canSave=_bankId==0?permission.CanAdd:permission.CanEdit;if(!_canSave){_error=_bankId==0?"คุณไม่มีสิทธิ์เพิ่มธนาคาร":"คุณไม่มีสิทธิ์แก้ไขธนาคาร";return;}_loading=true;try{if(_bankId==0)_bank=new BankEntity{IsInActive=0,IsDelete=0};else{_bank=await BankService.GetByIdAsync(_bankId);if(_bank is null){_error="ไม่พบข้อมูลธนาคารที่ต้องการแก้ไข";return;}_notes=(await NoteService.GetByReferenceAsync("Bank",_bankId)).ToList();}}catch(Exception ex){_error=ex.Message;}finally{_loading=false;}}
+private Task OnTabChanged(string tab){_activeTab=tab;return Task.CompletedTask;}
+private async Task SaveAsync(){if(_bank is null||_saving)return;_error=null;if(string.IsNullOrWhiteSpace(_bank.BankCode)){_error="กรุณาระบุรหัสธนาคาร";_activeTab="ข้อมูลทั่วไป";return;}if(string.IsNullOrWhiteSpace(_bank.NameThai)){_error="กรุณาระบุชื่อธนาคาร";_activeTab="ข้อมูลทั่วไป";return;}_saving=true;try{var id=await BankService.SaveAsync(_bank);await NoteService.SaveAsync("Bank",id,_notes);if(_bankId==0){Navigation.NavigateTo($"/master/bank/edit/{id}");return;}Navigation.NavigateTo("/master/bank");}catch(Exception ex){_error=ex.Message;}finally{_saving=false;}} private void Cancel()=>Navigation.NavigateTo("/master/bank");
+}
