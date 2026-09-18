@@ -1,0 +1,275 @@
+@page "/master/bank-account"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using BankAccountEntity = UB.Web.Data.Entities.BankAccount
+
+@inject UB.Web.Services.BankAccount.IBankAccountService BankAccountService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>บัญชีธนาคาร</PageTitle>
+
+<MasterListPage Title="บัญชีธนาคาร"
+                Subtitle="จัดการข้อมูลบัญชีธนาคาร"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มบัญชีธนาคาร" Variant="Primary" OnClick="AddBankAccount" />
+        }
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="ค้นหารหัส / เลขที่บัญชี / ธนาคาร / เจ้าของบัญชี"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลบัญชีธนาคาร</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>รหัสบัญชี</th>
+                        <th>เลขที่บัญชี</th>
+                        <th>ธนาคาร</th>
+                        <th>เจ้าของบัญชี</th>
+                        <th>สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.BankAccountId</td>
+                            <td>@item.BankAccountCode</td>
+                            <td class="ub-master-name">@item.BankAccountNo</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(item.BankCode))
+                                {
+                                    <span>@item.BankCode</span>
+                                    <span> : @item.BankNameThai</span>
+                                }
+                                else
+                                {
+                                    <span>-</span>
+                                }
+                            </td>
+                            <td>@(string.IsNullOrWhiteSpace(item.CustomerName) ? "-" : item.CustomerName)</td>
+                            <td class="col-status">
+                                <MasterStatusBadge Active="@(item.IsInActive == 0)" />
+                            </td>
+                            <td class="col-date">@FormatDate(item.ModifiedTime ?? item.CreateTime)</td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข"
+                                                      Small="true"
+                                                      OnClick="() => EditBankAccount(item.BankAccountId)" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ"
+                                                      Variant="Danger"
+                                                      Small="true"
+                                                      OnClick="() => AskDelete(item)" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.BankAccountNo ?? string.Empty)"
+                    BodyPrefix="ต้องการลบบัญชีธนาคาร"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
+    private List<BankAccountEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private BankAccountEntity? _deleteTarget;
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/master/bank-account");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าบัญชีธนาคาร";
+            return;
+        }
+
+        _canAdd = permission.CanAdd;
+        _canEdit = permission.CanEdit;
+        _canDelete = permission.CanDelete;
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            var result = await BankAccountService.GetPageAsync(
+                _searchText, _currentPage, _pageSize);
+
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+
+            var totalPages = Math.Max(
+                1,
+                (int)Math.Ceiling(_totalCount / (double)_pageSize));
+
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await BankAccountService.GetPageAsync(
+                    _searchText, _currentPage, _pageSize);
+
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SearchAsync();
+    }
+
+    private void AddBankAccount()
+    {
+        if (_canAdd)
+            Navigation.NavigateTo("/master/bank-account/edit");
+    }
+
+    private void EditBankAccount(long id)
+    {
+        if (_canEdit)
+            Navigation.NavigateTo($"/master/bank-account/edit/{id}");
+    }
+
+    private void AskDelete(BankAccountEntity item)
+    {
+        if (_canDelete)
+            _deleteTarget = item;
+    }
+
+    private void CloseDelete()
+    {
+        if (!_deleting)
+            _deleteTarget = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting)
+            return;
+
+        _deleting = true;
+        _error = null;
+
+        try
+        {
+            await BankAccountService.DeleteAsync(_deleteTarget.BankAccountId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page == _currentPage)
+            return;
+
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        if (pageSize is not (25 or 50 or 100))
+            pageSize = 50;
+
+        _pageSize = pageSize;
+        _currentPage = 1;
+        await LoadAsync();
+    }
+}

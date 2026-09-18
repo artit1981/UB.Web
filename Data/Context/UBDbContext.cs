@@ -27,6 +27,8 @@ public sealed class UBDbContext : DbContext
     public DbSet<ProductType> ProductTypes => Set<ProductType>();
     public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<Bank> Banks => Set<Bank>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<CustomerLookup> CustomerLookups => Set<CustomerLookup>();
 public DbSet<VatType> VatTypes => Set<VatType>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<RunningFormat> RunningFormats => Set<RunningFormat>();

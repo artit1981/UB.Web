@@ -1,0 +1,306 @@
+@page "/master/bank-account/edit"
+@page "/master/bank-account/edit/{BankAccountId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using UB.Web.Services.Note
+@using BankAccountEntity = UB.Web.Data.Entities.BankAccount
+@using BankEntity = UB.Web.Data.Entities.Bank
+
+@inject UB.Web.Services.BankAccount.IBankAccountService BankAccountService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_bankAccountId == 0 ? "เพิ่มบัญชีธนาคาร" : "แก้ไขบัญชีธนาคาร")</PageTitle>
+
+<MasterPage Title="@(_bankAccountId == 0 ? "เพิ่มบัญชีธนาคาร" : "แก้ไขบัญชีธนาคาร")"
+            Subtitle="@($"ข้อมูลบัญชีธนาคาร{(_bankAccountId != 0 ? $" · ID: {_bankAccountId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <MasterButton Text="กลับรายการบัญชีธนาคาร" OnClick="Cancel" />
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_bankAccount is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสบัญชี" Required="true">
+                            <input class="ub-input"
+                                   maxlength="20"
+                                   @bind="_bankAccount.BankAccountCode"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อบัญชี" Required="true">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_bankAccount.BankAccountNo"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ธนาคาร" Required="true">
+                            <select class="ub-input"
+                                    @bind="_bankAccount.BankId"
+                                    disabled="@_saving">
+                                <option value="0">-- เลือกธนาคาร --</option>
+                                @foreach (var bank in _banks)
+                                {
+                                    <option value="@bank.BankId">
+                                        @bank.BankCode : @bank.NameThai
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="เจ้าของบัญชี">
+                            <select class="ub-input"
+                                    @bind="_bankAccount.CustomerId"
+                                    disabled="@_saving">
+                                <option value="0">-- ไม่ระบุ --</option>
+                                @foreach (var customer in _customers)
+                                {
+                                    <option value="@customer.CustomerId">
+                                        @CustomerDisplayName(customer)
+                                    </option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea"
+                                      maxlength="100"
+                                      @bind="_bankAccount.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_bankAccount.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                            RefId="_bankAccount.BankAccountId"
+                            RefTable="BankAccount"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับบัญชีธนาคาร" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_bankAccount.BankAccountId"
+                                       RefTable="BankAccount" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_bankAccount.CreateBy"
+                                CreateByUserName="@_bankAccount.CreateByUserName"
+                                CreateTime="@_bankAccount.CreateTime"
+                                ModifiedById="@_bankAccount.ModifiedBy"
+                                ModifiedByUserName="@_bankAccount.ModifiedByUserName"
+                                ModifiedTime="@_bankAccount.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? BankAccountId { get; set; }
+
+    private static readonly string[] Tabs =
+        ["ข้อมูลทั่วไป", "บันทึกข้อความ", "ไฟล์แนบ", "ผู้บันทึก"];
+
+    private long _bankAccountId;
+    private BankAccountEntity? _bankAccount;
+    private List<BankEntity> _banks = [];
+    private List<CustomerLookup> _customers = [];
+    private List<Note> _notes = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _bankAccountId = BankAccountId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/bank-account");
+
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าบัญชีธนาคาร";
+            return;
+        }
+
+        _canSave = _bankAccountId == 0
+            ? permission.CanAdd
+            : permission.CanEdit;
+
+        if (!_canSave)
+        {
+            _error = _bankAccountId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มบัญชีธนาคาร"
+                : "คุณไม่มีสิทธิ์แก้ไขบัญชีธนาคาร";
+            return;
+        }
+
+        _loading = true;
+
+        try
+        {
+            _banks = (await BankAccountService.GetBanksAsync()).ToList();
+            _customers = (await BankAccountService.GetCustomersAsync()).ToList();
+
+            if (_bankAccountId == 0)
+            {
+                _bankAccount = new BankAccountEntity
+                {
+                    IsInActive = 0,
+                    IsDelete = 0,
+                    BankId = 0,
+                    CustomerId = 0
+                };
+            }
+            else
+            {
+                _bankAccount = await BankAccountService.GetByIdAsync(_bankAccountId);
+
+                if (_bankAccount is null)
+                {
+                    _error = "ไม่พบข้อมูลบัญชีธนาคารที่ต้องการแก้ไข";
+                    return;
+                }
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "BankAccount", _bankAccountId)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_bankAccount is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_bankAccount.BankAccountCode))
+        {
+            _error = "กรุณาระบุรหัสบัญชี";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_bankAccount.BankAccountNo))
+        {
+            _error = "กรุณาระบุชื่อบัญชี";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (_bankAccount.BankId <= 0)
+        {
+            _error = "กรุณาระบุธนาคาร";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+
+        try
+        {
+            var id = await BankAccountService.SaveAsync(_bankAccount);
+
+            await NoteService.SaveAsync(
+                "BankAccount",
+                id,
+                _notes);
+
+            if (_bankAccountId == 0)
+            {
+                Navigation.NavigateTo(
+                    $"/master/bank-account/edit/{id}");
+                return;
+            }
+
+            Navigation.NavigateTo("/master/bank-account");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel()
+        => Navigation.NavigateTo("/master/bank-account");
+
+    private static string CustomerDisplayName(CustomerLookup customer)
+    {
+        if (!string.IsNullOrWhiteSpace(customer.CompanyName))
+            return customer.CompanyName;
+
+        var name =
+            $"{customer.Title}{customer.Firstname} {customer.LastName}".Trim();
+
+        return string.IsNullOrWhiteSpace(name)
+            ? $"ID: {customer.CustomerId}"
+            : name;
+    }
+}
