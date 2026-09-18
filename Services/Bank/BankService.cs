@@ -98,7 +98,10 @@ public sealed class BankService : IBankService
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
         var entity = await db.Banks.FirstOrDefaultAsync(x => x.BankId == bankId && x.IsDelete == 0, cancellationToken);
         if (entity is null) return;
-        var inUse = await db.Set<BankAccountReference>().AsNoTracking().AnyAsync(x => x.BankId == bankId && x.IsDelete == 0, cancellationToken);
+        var inUse = await db.Database.SqlQueryRaw<int>(
+                "SELECT TOP 1 1 AS [Value] FROM BankAccount WHERE IsDelete = 0 AND BankID = {0}",
+                bankId)
+            .AnyAsync(cancellationToken);
         if (inUse) throw new InvalidOperationException("ไม่สามารถลบธนาคารได้ เนื่องจากมีการใช้งานในข้อมูลบัญชีธนาคาร");
         entity.IsDelete = 1; entity.ModifiedBy = currentUserId; entity.ModifiedTime = DateTime.Now;
         await db.SaveChangesAsync(cancellationToken);

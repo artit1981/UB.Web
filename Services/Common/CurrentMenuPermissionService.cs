@@ -51,8 +51,42 @@ public sealed class CurrentMenuPermissionService
         var menus =
             await _menuService.GetUserMenusAsync(privilegeId);
 
-        return menus.FirstOrDefault(menu =>
-            MenuRouteRegistry.TryGetRoute(menu, out var menuRoute) &&
-            menuRoute.Equals(route, StringComparison.OrdinalIgnoreCase));
+        var matches = menus
+            .Where(menu =>
+                MenuRouteRegistry.TryGetRoute(menu, out var menuRoute) &&
+                menuRoute.Equals(route, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (matches.Count == 0)
+            return null;
+
+        // A legacy screen may have more than one Menu row mapped to the
+        // same web route, such as Bank and BankControl. The effective
+        // permission for the web screen must preserve the permissions
+        // exposed by all matching legacy rows instead of depending on
+        // whichever row happens to be returned first.
+        var first = matches[0];
+
+        return new MenuItemModel
+        {
+            MenuId = first.MenuId,
+            ShowMode = first.ShowMode,
+            System = first.System,
+            Module = first.Module,
+            MenuName = first.MenuName,
+            MenuDisplay = first.MenuDisplay,
+            TableName = first.TableName,
+            IsVisible = matches.Any(x => x.IsVisible),
+            IsEnable = matches.Any(x => x.IsEnable),
+            CanAdd = matches.Any(x => x.CanAdd),
+            CanEdit = matches.Any(x => x.CanEdit),
+            CanDelete = matches.Any(x => x.CanDelete),
+            CanPrint = matches.Any(x => x.CanPrint),
+            CanImport = matches.Any(x => x.CanImport),
+            CanQuick = matches.Any(x => x.CanQuick),
+            CanCopy = matches.Any(x => x.CanCopy),
+            CanAssign = matches.Any(x => x.CanAssign),
+            CanConvert = matches.Any(x => x.CanConvert)
+        };
     }
 }
