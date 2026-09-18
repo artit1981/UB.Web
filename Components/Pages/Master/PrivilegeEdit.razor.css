@@ -1,0 +1,12 @@
+.privilege-layout{display:grid;grid-template-columns:minmax(280px,36%) 1fr;gap:18px;min-height:520px}
+.privilege-menu-list{border:1px solid #ddd;border-radius:8px;overflow:auto;background:#fff;max-height:620px}
+.privilege-menu-header{font-weight:600;padding:12px 14px;border-bottom:1px solid #ddd}
+.privilege-group-title{font-weight:600;padding:10px 12px 5px;background:#f6f6f6}
+.privilege-module-title{font-size:.9rem;padding:5px 14px;color:#666;background:#fafafa}
+.privilege-menu-row{display:block;width:100%;text-align:left;border:0;border-top:1px solid #eee;background:#fff;padding:9px 16px;cursor:pointer}
+.privilege-menu-row:hover{background:#f5f5f5}.privilege-menu-row.selected{background:#e9eef5;font-weight:600}
+.privilege-editor{min-width:0}.privilege-selected-title{font-size:1rem;font-weight:600;margin-bottom:12px}
+.privilege-actions{display:flex;gap:8px;margin-bottom:14px}.privilege-permission-grid{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:12px}
+.privilege-box{border:1px solid #ddd;border-radius:8px;padding:14px;background:#fff}.privilege-box-title{font-weight:600;margin-bottom:10px}
+.privilege-box label{display:block;margin:8px 0}.privilege-box input{margin-right:8px}
+@media(max-width:900px){.privilege-layout{grid-template-columns:1fr}.privilege-permission-grid{grid-template-columns:1fr}}

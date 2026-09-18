@@ -1,0 +1,168 @@
+@page "/master/privilege"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Models.Privilege
+
+@inject UB.Web.Services.Privilege.IPrivilegeService PrivilegeService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>กลุ่มสิทธิ</PageTitle>
+
+<MasterListPage Title="กลุ่มสิทธิ"
+                Subtitle="จัดการกลุ่มสิทธิและสิทธิ์การใช้งานเมนู"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_totalCount"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มกลุ่มสิทธิ" Variant="Primary" OnClick="AddPrivilege" />
+        }
+    </Actions>
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="ค้นหาชื่อกลุ่มสิทธิ / รายละเอียด"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลกลุ่มสิทธิ</div>
+    </EmptyContent>
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>ชื่อกลุ่มสิทธิ</th>
+                        <th>รายละเอียด</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.PrivilegeId</td>
+                            <td class="ub-master-name">@item.PrivilegeCode</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Remark) ? "-" : item.Remark)</td>
+                            <td class="col-status"><MasterStatusBadge Active="@(item.IsInActive == 0)" /></td>
+                            <td class="col-date">@FormatDate(item.ModifiedTime ?? item.CreateTime)</td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข" Small="true" OnClick="() => EditPrivilege(item.PrivilegeId)" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => AskDelete(item)" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.PrivilegeCode ?? string.Empty)"
+                    BodyPrefix="ต้องการลบกลุ่มสิทธิ"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
+    private List<PrivilegeListItem> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private PrivilegeListItem? _deleteTarget;
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/master/privilege");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้ากลุ่มสิทธิ";
+            return;
+        }
+
+        _canAdd = permission.CanAdd;
+        _canEdit = permission.CanEdit;
+        _canDelete = permission.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var result = await PrivilegeService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await PrivilegeService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally { _loading = false; }
+    }
+
+    private async Task SearchAsync() { _currentPage = 1; await LoadAsync(); }
+    private async Task ClearSearch() { _searchText = string.Empty; _currentPage = 1; await LoadAsync(); }
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") await SearchAsync(); }
+    private void AddPrivilege() { if (_canAdd) Navigation.NavigateTo("/master/privilege/edit"); }
+    private void EditPrivilege(long id) { if (_canEdit) Navigation.NavigateTo($"/master/privilege/edit/{id}"); }
+    private void AskDelete(PrivilegeListItem item) { if (_canDelete) _deleteTarget = item; }
+    private void CloseDelete() { if (!_deleting) _deleteTarget = null; }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting) return;
+        _deleting = true;
+        _error = null;
+        try { await PrivilegeService.DeleteAsync(_deleteTarget.PrivilegeId); _deleteTarget = null; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _deleting = false; }
+    }
+
+    private async Task GoToPage(int page) { if (page < 1 || page == _currentPage) return; _currentPage = page; await LoadAsync(); }
+    private async Task ChangePageSize(int pageSize) { if (pageSize is not (25 or 50 or 100)) return; _pageSize = pageSize; _currentPage = 1; await LoadAsync(); }
+    private static string FormatDate(DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}

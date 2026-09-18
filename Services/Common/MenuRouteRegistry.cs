@@ -84,6 +84,11 @@ public static class MenuRouteRegistry
             ["รูปแบบภาษี"] = "/master/vat-type",
             ["ประเภทภาษี"] = "/master/vat-type",
             ["CashItem"] = "/master/cash-item",
+            ["Privilege"] = "/master/privilege",
+            ["PrivilegeControl"] = "/master/privilege",
+            ["สิทธิ์"] = "/master/privilege",
+            ["กลุ่มสิทธิ"] = "/master/privilege",
+            ["สิทธิ์การใช้งาน"] = "/master/privilege",
             ["CashItemControl"] = "/master/cash-item",
             ["รายการเงินสดย่อย"] = "/master/cash-item",
             ["ข้อมูลรายการเงินสดย่อย"] = "/master/cash-item",
@@ -256,6 +261,14 @@ public static class MenuRouteRegistry
             key.Contains("ธนาคาร", StringComparison.OrdinalIgnoreCase))
         {
             route = "/master/bank";
+            return true;
+        }
+
+        if (key.Contains("privilege", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("สิทธิ์", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("กลุ่มสิทธิ", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/privilege";
             return true;
         }
 

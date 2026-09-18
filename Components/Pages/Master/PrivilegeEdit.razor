@@ -1,0 +1,256 @@
+@page "/master/privilege/edit"
+@page "/master/privilege/edit/{PrivilegeId:long}"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Models.Common
+@using UB.Web.Models.Privilege
+
+@inject UB.Web.Services.Privilege.IPrivilegeService PrivilegeService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_privilegeId == 0 ? "เพิ่มกลุ่มสิทธิ" : "แก้ไขกลุ่มสิทธิ")</PageTitle>
+
+<MasterPage Title="@(_privilegeId == 0 ? "เพิ่มกลุ่มสิทธิ" : "แก้ไขกลุ่มสิทธิ")"
+            Subtitle="@($"ข้อมูลกลุ่มสิทธิ{(_privilegeId != 0 ? $" · ID: {_privilegeId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")" Variant="Primary" Disabled="@_saving" OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <MasterButton Text="กลับรายการกลุ่มสิทธิ" OnClick="Cancel" />
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard><div class="ub-master-empty">กำลังโหลดข้อมูล...</div></MasterCard>
+        }
+        else if (_privilege is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="ชื่อกลุ่มสิทธิ" Required="true">
+                            <input class="ub-input" maxlength="50" @bind="_privilege.PrivilegeCode" disabled="@_saving" />
+                        </MasterField>
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea" maxlength="100" @bind="_privilege.Remark" disabled="@_saving"></textarea>
+                        </MasterField>
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input" @bind="_privilege.IsInActive" disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ระงับการใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+
+                <MasterCard Title="กำหนดสิทธิ์เมนู">
+                    <div class="privilege-layout">
+                        <div class="privilege-menu-list">
+                            <div class="privilege-menu-header">เมนู</div>
+                            @foreach (var group in _menus.GroupBy(x => new { x.System, x.Module }))
+                            {
+                                <div class="privilege-group-title">@group.Key.System</div>
+                                <div class="privilege-module-title">@group.Key.Module</div>
+                                @foreach (var row in group)
+                                {
+                                    <button type="button"
+                                            class="privilege-menu-row @(ReferenceEquals(row, _selectedMenu) ? "selected" : string.Empty)"
+                                            @onclick="() => SelectMenu(row)">
+                                        @row.MenuDisplay
+                                    </button>
+                                }
+                            }
+                        </div>
+
+                        <div class="privilege-editor">
+                            @if (_selectedMenu is null)
+                            {
+                                <div class="ub-master-empty">กรุณาเลือกเมนูเพื่อกำหนดสิทธิ์</div>
+                            }
+                            else
+                            {
+                                <div class="privilege-selected-title">Display Menu : @_selectedMenu.MenuDisplay</div>
+                                <div class="privilege-actions">
+                                    <MasterButton Text="Select All" OnClick="SelectAll" Disabled="@_saving" />
+                                    <MasterButton Text="Unselect All" OnClick="UnselectAll" Disabled="@_saving" />
+                                </div>
+
+                                <div class="privilege-permission-grid">
+                                    <div class="privilege-box">
+                                        <div class="privilege-box-title">Display</div>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Visible)" disabled="@(!_selectedMenu.IsVisible || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Visible, e)" /> Visible</label>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Enable)" disabled="@(!_selectedMenu.IsEnable || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Enable, e)" /> Enable</label>
+                                    </div>
+                                    <div class="privilege-box">
+                                        <div class="privilege-box-title">Events</div>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Add)" disabled="@(!_selectedMenu.IsAdd || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Add, e)" /> Add</label>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Edit)" disabled="@(!_selectedMenu.IsEdit || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Edit, e)" /> Edit</label>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Delete)" disabled="@(!_selectedMenu.IsDelete || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Delete, e)" /> Delete</label>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Print)" disabled="@(!_selectedMenu.IsPrint || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Print, e)" /> Print</label>
+                                    </div>
+                                    <div class="privilege-box">
+                                        <div class="privilege-box-title">Action</div>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Import)" disabled="@(!_selectedMenu.IsImport || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Import, e)" /> Import</label>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Quick)" disabled="@(!_selectedMenu.IsCreateQuick || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Quick, e)" /> Create Quick</label>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Copy)" disabled="@(!_selectedMenu.IsCopy || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Copy, e)" /> Copy</label>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Assign)" disabled="@(!_selectedMenu.IsAssign || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Assign, e)" /> Assign</label>
+                                        <label><input type="checkbox" checked="@_selectedMenu.Get(PrivilegeFlags.Convert)" disabled="@(!_selectedMenu.IsConvert || _saving)" @onchange="e => SetPermission(PrivilegeFlags.Convert, e)" /> Convert</label>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </MasterCard>
+            }
+            else
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_privilege.CreateBy"
+                                CreateByUserName="@_privilege.CreateByUserName"
+                                CreateTime="@_privilege.CreateTime"
+                                ModifiedById="@_privilege.ModifiedBy"
+                                ModifiedByUserName="@_privilege.ModifiedByUserName"
+                                ModifiedTime="@_privilege.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? PrivilegeId { get; set; }
+
+    private static readonly string[] Tabs = ["ข้อมูลทั่วไป", "Administrator"];
+    private long _privilegeId;
+    private PrivilegeListItem? _privilege;
+    private List<PrivilegeMenuRow> _menus = [];
+    private PrivilegeMenuRow? _selectedMenu;
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _privilegeId = PrivilegeId ?? 0;
+        var permission = await MenuPermissionService.GetAsync("/master/privilege");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้ากลุ่มสิทธิ";
+            return;
+        }
+
+        _canSave = _privilegeId == 0 ? permission.CanAdd : permission.CanEdit;
+        if (!_canSave)
+        {
+            _error = _privilegeId == 0 ? "คุณไม่มีสิทธิ์เพิ่มกลุ่มสิทธิ" : "คุณไม่มีสิทธิ์แก้ไขกลุ่มสิทธิ";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            if (_privilegeId == 0)
+            {
+                _privilege = new PrivilegeListItem { IsInActive = 0 };
+                _menus = (await PrivilegeService.GetMenuRowsAsync(0)).ToList();
+            }
+            else
+            {
+                var result = await PrivilegeService.GetByIdAsync(_privilegeId);
+                _privilege = result.Item;
+                _menus = result.Menus.ToList();
+                if (_privilege is null)
+                {
+                    _error = "ไม่พบข้อมูลกลุ่มสิทธิที่ต้องการแก้ไข";
+                    return;
+                }
+            }
+
+            _selectedMenu = _menus.FirstOrDefault();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private Task OnTabChanged(string tab) { _activeTab = tab; return Task.CompletedTask; }
+    private void SelectMenu(PrivilegeMenuRow row) => _selectedMenu = row;
+
+    private void SetPermission(PrivilegeFlags flag, ChangeEventArgs e)
+    {
+        if (_selectedMenu is null) return;
+        var value = e.Value is bool b ? b : bool.TryParse(e.Value?.ToString(), out var parsed) && parsed;
+        _selectedMenu.Set(flag, value);
+    }
+
+    private void SelectAll()
+    {
+        if (_selectedMenu is null) return;
+        SetAll(true);
+    }
+
+    private void UnselectAll()
+    {
+        if (_selectedMenu is null) return;
+        SetAll(false);
+    }
+
+    private void SetAll(bool value)
+    {
+        if (_selectedMenu is null) return;
+        var row = _selectedMenu;
+        if (row.IsVisible) row.Set(PrivilegeFlags.Visible, value);
+        if (row.IsEnable) row.Set(PrivilegeFlags.Enable, value);
+        if (row.IsAdd) row.Set(PrivilegeFlags.Add, value);
+        if (row.IsEdit) row.Set(PrivilegeFlags.Edit, value);
+        if (row.IsDelete) row.Set(PrivilegeFlags.Delete, value);
+        if (row.IsPrint) row.Set(PrivilegeFlags.Print, value);
+        if (row.IsImport) row.Set(PrivilegeFlags.Import, value);
+        if (row.IsCreateQuick) row.Set(PrivilegeFlags.Quick, value);
+        if (row.IsCopy) row.Set(PrivilegeFlags.Copy, value);
+        if (row.IsAssign) row.Set(PrivilegeFlags.Assign, value);
+        if (row.IsConvert) row.Set(PrivilegeFlags.Convert, value);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_privilege is null || _saving) return;
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_privilege.PrivilegeCode))
+        {
+            _error = "กรุณาระบุชื่อกลุ่มสิทธิ";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            _ = await PrivilegeService.SaveAsync(_privilege, _menus);
+            Navigation.NavigateTo("/master/privilege", true);
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/master/privilege");
+}
