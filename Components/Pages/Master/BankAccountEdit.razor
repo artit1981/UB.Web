@@ -10,8 +10,8 @@
 @using BankEntity = UB.Web.Data.Entities.Bank
 
 @inject UB.Web.Services.BankAccount.IBankAccountService BankAccountService
-@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
 @inject INoteService NoteService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
 @inject NavigationManager Navigation
 
 <PageTitle>@(_bankAccountId == 0 ? "เพิ่มบัญชีธนาคาร" : "แก้ไขบัญชีธนาคาร")</PageTitle>
@@ -262,11 +262,8 @@
 
         try
         {
-            var id = await BankAccountService.SaveAsync(_bankAccount);
-
-            await NoteService.SaveAsync(
-                "BankAccount",
-                id,
+            var id = await BankAccountService.SaveWithNotesAsync(
+                _bankAccount,
                 _notes);
 
             if (_bankAccountId == 0)

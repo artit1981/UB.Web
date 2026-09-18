@@ -8,6 +8,7 @@ using UB.Web.Services.Common;
 using BankAccountEntity = UB.Web.Data.Entities.BankAccount;
 using BankEntity = UB.Web.Data.Entities.Bank;
 using CustomerLookupEntity = UB.Web.Data.Entities.CustomerLookup;
+using NoteEntity = UB.Web.Data.Entities.Note;
 
 namespace UB.Web.Services.BankAccount;
 
@@ -253,6 +254,130 @@ public sealed class BankAccountService : IBankAccountService
                 await db.SaveChangesAsync(cancellationToken);
             }
 
+            await transaction.CommitAsync(cancellationToken);
+            return bankAccount.BankAccountId;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<long> SaveWithNotesAsync(
+        BankAccountEntity bankAccount,
+        IReadOnlyList<NoteEntity> notes,
+        CancellationToken cancellationToken = default)
+    {
+        var permission = await GetPermissionAsync();
+
+        if (bankAccount.BankAccountId == 0 && !permission.CanAdd)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เพิ่มบัญชีธนาคาร");
+
+        if (bankAccount.BankAccountId != 0 && !permission.CanEdit)
+            throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์แก้ไขบัญชีธนาคาร");
+
+        var currentUserId = await GetCurrentUserIdAsync();
+        if (currentUserId <= 0)
+            throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
+
+        var code = bankAccount.BankAccountCode?.Trim() ?? string.Empty;
+        var accountNo = bankAccount.BankAccountNo?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(code))
+            throw new InvalidOperationException("กรุณาระบุรหัสบัญชี");
+        if (string.IsNullOrWhiteSpace(accountNo))
+            throw new InvalidOperationException("กรุณาระบุชื่อบัญชี");
+        if (bankAccount.BankId <= 0)
+            throw new InvalidOperationException("กรุณาระบุธนาคาร");
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var duplicate = await db.BankAccounts.AsNoTracking()
+                .AnyAsync(x => x.IsDelete == 0 &&
+                               x.BankAccountId != bankAccount.BankAccountId &&
+                               x.BankAccountCode == code, cancellationToken);
+            if (duplicate)
+                throw new InvalidOperationException("รหัสบัญชีนี้มีอยู่แล้วในระบบ");
+
+            var bankExists = await db.Banks.AsNoTracking()
+                .AnyAsync(x => x.BankId == bankAccount.BankId && x.IsDelete == 0, cancellationToken);
+            if (!bankExists)
+                throw new InvalidOperationException("ไม่พบธนาคารที่เลือก");
+
+            bankAccount.BankAccountCode = code;
+            bankAccount.BankAccountNo = accountNo;
+            bankAccount.Remark = bankAccount.Remark?.Trim();
+
+            var now = DateTime.Now;
+            if (bankAccount.BankAccountId == 0)
+            {
+                var id = (await db.BankAccounts.MaxAsync(x => (long?)x.BankAccountId, cancellationToken) ?? 0) + 1;
+                db.BankAccounts.Add(new BankAccountEntity
+                {
+                    BankAccountId = id, BankId = bankAccount.BankId, CustomerId = bankAccount.CustomerId,
+                    BankAccountCode = code, BankAccountNo = accountNo, Remark = bankAccount.Remark,
+                    IsInActive = bankAccount.IsInActive, IsDelete = 0, CreateBy = currentUserId, CreateTime = now
+                });
+                bankAccount.BankAccountId = id;
+            }
+            else
+            {
+                var entity = await db.BankAccounts.FirstOrDefaultAsync(
+                    x => x.BankAccountId == bankAccount.BankAccountId && x.IsDelete == 0, cancellationToken);
+                if (entity is null)
+                    throw new InvalidOperationException("ไม่พบข้อมูลบัญชีธนาคารที่ต้องการแก้ไข");
+
+                entity.BankId = bankAccount.BankId;
+                entity.CustomerId = bankAccount.CustomerId;
+                entity.BankAccountCode = code;
+                entity.BankAccountNo = accountNo;
+                entity.Remark = bankAccount.Remark;
+                entity.IsInActive = bankAccount.IsInActive;
+                entity.ModifiedBy = currentUserId;
+                entity.ModifiedTime = now;
+            }
+
+            // Legacy SaveData commits BankAccount and Note in the same SQL transaction.
+            var existingNotes = await db.Notes
+                .Where(x => x.RefTable == "BankAccount" && x.RefId == bankAccount.BankAccountId)
+                .ToListAsync(cancellationToken);
+            var incomingIds = notes.Where(x => x.NoteId > 0).Select(x => x.NoteId).ToHashSet();
+            foreach (var row in existingNotes.Where(x => !incomingIds.Contains(x.NoteId)))
+                db.Notes.Remove(row);
+
+            var seq = 1;
+            foreach (var note in notes)
+            {
+                var description = note.Description?.Trim();
+                if (string.IsNullOrWhiteSpace(description))
+                    continue;
+
+                if (note.NoteId > 0)
+                {
+                    var entity = existingNotes.FirstOrDefault(x => x.NoteId == note.NoteId);
+                    if (entity is null)
+                        continue;
+                    entity.Description = description;
+                    entity.Seq = seq++;
+                    entity.CreateBy = currentUserId;
+                    entity.CreateTime = now;
+                }
+                else
+                {
+                    var noteId = (await db.Notes.MaxAsync(x => (long?)x.NoteId, cancellationToken) ?? 0) + 1;
+                    db.Notes.Add(new NoteEntity
+                    {
+                        NoteId = noteId, RefId = bankAccount.BankAccountId, RefTable = "BankAccount",
+                        Description = description, CreateBy = currentUserId, CreateTime = now, Seq = seq++
+                    });
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return bankAccount.BankAccountId;
         }

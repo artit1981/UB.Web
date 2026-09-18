@@ -63,14 +63,6 @@ public static class BasicMasterCatalog
                 Subtitle = "จัดการข้อมูลแหล่งที่มา",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             },
-            ["CashItem"] = new()
-            {
-                Key = "CashItem",
-                TableName = "CashItem",
-                Title = "รายการเงินสดย่อย",
-                Subtitle = "จัดการข้อมูลรายการเงินสดย่อย",
-                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
-            },
             ["TaxType"] = new()
             {
                 Key = "TaxType",
