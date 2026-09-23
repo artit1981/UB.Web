@@ -70,6 +70,14 @@ public static class MenuRouteRegistry
             ["ProductList"] = "/product",
             ["สินค้า"] = "/product",
 
+            // Product stock inquiry
+            ["ProductStock"] = "/product-stock",
+            ["ProductStockControl"] = "/product-stock",
+            ["CheckStock"] = "/product-stock",
+            ["frmCheckStock"] = "/product-stock",
+            ["ตรวจสอบสต๊อก"] = "/product-stock",
+            ["ตรวจสอบสินค้าในคลัง"] = "/product-stock",
+
             // Product masters
             ["ProductBrand"] = "/master/product-brand",
             ["ProductBrandControl"] = "/master/product-brand",

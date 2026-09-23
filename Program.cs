@@ -245,6 +245,10 @@ builder.Services.AddScoped<IPrivilegeService, PrivilegeService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<IActivityService, ActivityService>();
 
+builder.Services.AddScoped<
+    UB.Web.Services.ProductStock.IProductStockService,
+    UB.Web.Services.ProductStock.ProductStockService>();
+
 builder.Services.AddScoped<IBasicMasterService, BasicMasterService>();
 
 // ============================================================

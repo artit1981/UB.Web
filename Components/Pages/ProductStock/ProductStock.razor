@@ -1,0 +1,373 @@
+@page "/product-stock"
+@rendermode InteractiveServer
+
+@using UB.Web.Models.ProductStock
+@using Microsoft.JSInterop
+
+@inject UB.Web.Services.ProductStock.IProductStockService ProductStockService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject IJSRuntime JS
+
+<PageTitle>ตรวจสอบสต๊อก</PageTitle>
+
+<div class="ub-page-shell">
+    <div class="ub-page-header">
+        <div>
+            <div class="ub-breadcrumb">UB / ตรวจสอบสต๊อก</div>
+            <h1>ตรวจสอบสต๊อก</h1>
+            <p>ตรวจสอบสินค้าคงเหลือตามเงื่อนไข</p>
+        </div>
+        <div class="ub-page-actions">
+            <MasterButton Text="ส่งออก Excel" Disabled="@(_loading || _items.Count == 0)" OnClick="ExportAsync" />
+            <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="ub-alert ub-alert-error">@_error</div>
+    }
+
+    <MasterCard Title="เงื่อนไขการค้นหา">
+        <div class="ub-master-form-grid stock-filter-grid">
+            <MasterField Label="หมวดสินค้า">
+                <div class="stock-select-row">
+                    <select class="ub-input" @bind="_categoryId" @bind:after="CategoryChanged" disabled="@_loading">
+                        <option value="0">ทั้งหมด</option>
+                        @foreach (var item in _categories)
+                        {
+                            <option value="@item.Id">@item.Code - @item.Name</option>
+                        }
+                    </select>
+                    <MasterButton Text="รีเฟรช" Small="true" Disabled="@_loading" OnClick="LoadCategoriesAsync" />
+                </div>
+            </MasterField>
+
+            <MasterField Label="ชนิดสินค้า">
+                <select class="ub-input" @bind="_typeId" disabled="@_loading">
+                    <option value="0">ทั้งหมด</option>
+                    @foreach (var item in _types)
+                    {
+                        <option value="@item.Id">@item.Code - @item.Name</option>
+                    }
+                </select>
+            </MasterField>
+
+            <MasterField Label="กลุ่มสินค้า">
+                <select class="ub-input" @bind="_groupId" disabled="@_loading">
+                    <option value="0">ทั้งหมด</option>
+                    @foreach (var item in _groups)
+                    {
+                        <option value="@item.Id">@item.Code - @item.Name</option>
+                    }
+                </select>
+            </MasterField>
+
+            <MasterField Label="ยี่ห้อสินค้า">
+                <select class="ub-input" @bind="_brandId" disabled="@_loading">
+                    <option value="0">ทั้งหมด</option>
+                    @foreach (var item in _brands)
+                    {
+                        <option value="@item.Id">@item.Code - @item.Name</option>
+                    }
+                </select>
+            </MasterField>
+
+            <MasterField>
+                <div class="stock-filter-actions">
+                    <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+                    <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearFiltersAsync" />
+                </div>
+            </MasterField>
+        </div>
+    </MasterCard>
+
+    <MasterCard Title="ผลการตรวจสอบสต๊อก">
+        @if (_loading)
+        {
+            <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+        }
+        else if (_items.Count == 0)
+        {
+            <div class="ub-master-empty">ไม่พบข้อมูลสต๊อก</div>
+        }
+        else
+        {
+            <div class="stock-result-toolbar">
+                <div class="stock-summary">
+                    พบ @(_items.Count.ToString("N0")) รายการ
+                    <span class="stock-page-summary">| หน้า @_currentPage.ToString("N0") / @_totalPages.ToString("N0")</span>
+                </div>
+                <div class="stock-page-size">
+                    <span>แสดง</span>
+                    <select class="ub-input stock-page-size-select" value="@_pageSize" @onchange="PageSizeChanged">
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="200">200</option>
+                    </select>
+                    <span>รายการ/หน้า</span>
+                </div>
+            </div>
+
+            <div class="ub-master-table-wrap stock-table-wrap">
+                <table class="ub-master-table stock-table">
+                    <thead>
+                        <tr>
+                            @foreach (var column in _visibleColumns)
+                            {
+                                <th class="@GetColumnCssClass(column)">
+                                    @GetColumnCaption(column)
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in PagedItems)
+                        {
+                            <tr>
+                                @foreach (var column in _visibleColumns)
+                                {
+                                    <td class="@GetColumnCssClass(column)">
+                                        @item.Values.GetValueOrDefault(column, string.Empty)
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="stock-pagination">
+                <MasterButton Text="หน้าแรก" Disabled="@(_loading || _currentPage <= 1)" OnClick="FirstPage" />
+                <MasterButton Text="ก่อนหน้า" Disabled="@(_loading || _currentPage <= 1)" OnClick="PreviousPage" />
+                <span class="stock-page-indicator">หน้า @_currentPage.ToString("N0") / @_totalPages.ToString("N0")</span>
+                <MasterButton Text="ถัดไป" Disabled="@(_loading || _currentPage >= _totalPages)" OnClick="NextPage" />
+                <MasterButton Text="หน้าสุดท้าย" Disabled="@(_loading || _currentPage >= _totalPages)" OnClick="LastPage" />
+            </div>
+        }
+    </MasterCard>
+</div>
+
+<style>
+    .ub-page-shell { padding: 24px 28px 32px; }
+    .ub-page-header { display:flex; justify-content:space-between; gap:24px; align-items:flex-start; margin-bottom:18px; }
+    .ub-page-header h1 { margin:4px 0 4px; font-size:28px; }
+    .ub-page-header p { margin:0; color:#64748b; }
+    .ub-breadcrumb { color:#64748b; font-size:13px; }
+    .ub-page-actions { display:flex; gap:8px; }
+    .ub-alert { margin-bottom:16px; padding:10px 14px; border:1px solid #fecaca; border-radius:8px; color:#991b1b; background:#fef2f2; }
+    .stock-filter-grid { grid-template-columns: repeat(2, minmax(280px, 1fr)); }
+    .stock-select-row { display:flex; gap:8px; align-items:center; }
+    .stock-select-row .ub-input { flex:1; }
+    .stock-filter-actions { display:flex; gap:8px; align-items:end; height:100%; }
+    .stock-result-toolbar { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:10px; }
+    .stock-summary { color:#64748b; font-size:13px; }
+    .stock-page-summary { color:#94a3b8; }
+    .stock-page-size { display:flex; align-items:center; gap:6px; color:#64748b; font-size:13px; }
+    .stock-page-size-select { width:78px; min-width:78px; padding:5px 8px; }
+    .stock-table-wrap { overflow:auto; max-width:100%; }
+    .stock-table { min-width:max-content; table-layout:fixed; }
+    .stock-table th, .stock-table td { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .stock-table th { position:sticky; top:0; z-index:1; }
+    .stock-table .stock-code-column { width:145px; min-width:145px; text-align:left; }
+    .stock-table .stock-name-column { width:220px; min-width:220px; max-width:220px; text-align:left; white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
+    .stock-table .stock-remark-column { width:140px; min-width:140px; max-width:140px; text-align:left; white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
+    .stock-table .stock-unit-column { width:78px; min-width:78px; text-align:left; }
+    .stock-table .stock-value-column { width:68px; min-width:68px; max-width:68px; text-align:right; }
+    .stock-table th.stock-value-column { text-align:center; }
+    .stock-pagination { display:flex; justify-content:center; align-items:center; gap:8px; margin-top:14px; }
+    .stock-page-indicator { min-width:130px; text-align:center; color:#475569; font-size:13px; }
+
+    @@media (max-width: 900px) {
+        .stock-result-toolbar { align-items:flex-start; flex-direction:column; }
+        .stock-pagination { flex-wrap:wrap; }
+    }
+</style>
+
+@code {
+    private static readonly HashSet<string> HiddenColumns = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ProductID",
+        "UnitID"
+    };
+
+    private static readonly Dictionary<string, string> FixedCaptions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ProductCode"] = "รหัสสินค้า",
+        ["ProductName"] = "ชื่อสินค้า",
+        ["UnitName"] = "หน่วยสินค้า",
+        ["Remark"] = "รายละเอียด"
+    };
+
+    private List<ProductStockLookupItem> _categories = [];
+    private List<ProductStockLookupItem> _types = [];
+    private List<ProductStockLookupItem> _groups = [];
+    private List<ProductStockLookupItem> _brands = [];
+    private List<ProductStockItem> _items = [];
+    private List<string> _columns = [];
+
+    private IEnumerable<string> _visibleColumns => _columns.Where(column => !HiddenColumns.Contains(column));
+
+    private int _totalPages => Math.Max(1, (int)Math.Ceiling(_items.Count / (double)_pageSize));
+
+    private IEnumerable<ProductStockItem> PagedItems => _items
+        .Skip((_currentPage - 1) * _pageSize)
+        .Take(_pageSize);
+
+    private long _categoryId;
+    private long _typeId;
+    private long _groupId;
+    private long _brandId;
+    private bool _loading;
+    private string? _error;
+    private int _pageSize = 50;
+    private int _currentPage = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (await MenuPermissionService.GetAsync("/product-stock") is null)
+            {
+                _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าตรวจสอบสต๊อก";
+                return;
+            }
+
+            await LoadCategoriesAsync();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task CategoryChanged()
+    {
+        _typeId = 0;
+        _groupId = 0;
+        _brandId = 0;
+        await LoadDependentLookupsAsync();
+    }
+
+    private async Task LoadCategoriesAsync()
+    {
+        try
+        {
+            _categories = (await ProductStockService.GetCategoriesAsync()).ToList();
+            await LoadDependentLookupsAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task LoadDependentLookupsAsync()
+    {
+        _types = (await ProductStockService.GetTypesAsync(_categoryId)).ToList();
+        _groups = (await ProductStockService.GetGroupsAsync(_categoryId)).ToList();
+        _brands = (await ProductStockService.GetBrandsAsync(_categoryId)).ToList();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var result = await ProductStockService.GetStockAsync(
+                _categoryId, _typeId, _groupId, _brandId);
+            _columns = result.Columns.ToList();
+            _items = result.Items.ToList();
+            _currentPage = 1;
+        }
+        catch (Exception ex)
+        {
+            _columns = [];
+            _items = [];
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        _categoryId = 0;
+        _typeId = 0;
+        _groupId = 0;
+        _brandId = 0;
+        await LoadDependentLookupsAsync();
+        await LoadAsync();
+    }
+
+    private string GetColumnCaption(string column) =>
+        FixedCaptions.TryGetValue(column, out var caption) ? caption : column;
+
+    private static string GetColumnCssClass(string column)
+    {
+        if (column.Equals("ProductCode", StringComparison.OrdinalIgnoreCase))
+            return "stock-code-column";
+        if (column.Equals("ProductName", StringComparison.OrdinalIgnoreCase))
+            return "stock-name-column";
+        if (column.Equals("Remark", StringComparison.OrdinalIgnoreCase))
+            return "stock-remark-column";
+        if (column.Equals("UnitName", StringComparison.OrdinalIgnoreCase))
+            return "stock-unit-column";
+        return "stock-value-column";
+    }
+
+    private Task PageSizeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var pageSize) && pageSize > 0)
+            _pageSize = pageSize;
+
+        _currentPage = 1;
+        return Task.CompletedTask;
+    }
+
+    private void FirstPage() => _currentPage = 1;
+
+    private void PreviousPage()
+    {
+        if (_currentPage > 1)
+            _currentPage--;
+    }
+
+    private void NextPage()
+    {
+        if (_currentPage < _totalPages)
+            _currentPage++;
+    }
+
+    private void LastPage() => _currentPage = _totalPages;
+
+    private async Task ExportAsync()
+    {
+        if (_items.Count == 0 || _columns.Count == 0)
+            return;
+
+        var csv = BuildCsv();
+        await JS.InvokeVoidAsync("ubDownloadTextFile", "stock.csv", "text/csv;charset=utf-8", csv);
+    }
+
+    private string BuildCsv()
+    {
+        static string Escape(string value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+
+        var visibleColumns = _visibleColumns.ToList();
+        var lines = new List<string>
+        {
+            "\uFEFF" + string.Join(",", visibleColumns.Select(column => Escape(GetColumnCaption(column))))
+        };
+
+        lines.AddRange(_items.Select(item => string.Join(",", visibleColumns.Select(column =>
+            Escape(item.Values.GetValueOrDefault(column, string.Empty))))));
+
+        return string.Join("\r\n", lines);
+    }
+}
