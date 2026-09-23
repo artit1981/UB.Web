@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
-using UB.Web.Data.Entities;
+using AdminUserEntity = UB.Web.Data.Entities.AdminUser;
+using EmployeeEntity = UB.Web.Data.Entities.Employee;
 using UB.Web.Models.Authentication;
 
 namespace UB.Web.Services.Authentication;
@@ -53,7 +54,7 @@ public sealed class AuthenticationService : IAuthenticationService
         return BuildLoginUser(user, privilegeCode);
     }
 
-    private static LoginUser BuildLoginUser(AdminUser user, string privilegeCode)
+    private static LoginUser BuildLoginUser(AdminUserEntity user, string privilegeCode)
     {
         var employee = user.Employee;
         var employeeName = employee is null

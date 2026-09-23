@@ -1,0 +1,110 @@
+@page "/admin/user"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Models.AdminUser
+
+@inject UB.Web.Services.AdminUser.IAdminUserService AdminUserService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>ผู้ใช้งานระบบ</PageTitle>
+
+<MasterListPage Title="ผู้ใช้งานระบบ"
+                Subtitle="จัดการบัญชีผู้ใช้งานระบบ"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_totalCount"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มผู้ใช้งาน" Variant="Primary" OnClick="AddUser" />
+        }
+    </Actions>
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="ค้นหาชื่อเข้าระบบ / รายละเอียด / พนักงาน"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+    <EmptyContent><div class="ub-master-empty">ไม่พบข้อมูลผู้ใช้งานระบบ</div></EmptyContent>
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th>ชื่อเข้าระบบ</th>
+                        <th>พนักงาน</th>
+                        <th>รายละเอียด</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="ub-master-name">@item.UserName</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.EmployeeName) ? "-" : item.EmployeeName)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Remark) ? "-" : item.Remark)</td>
+                            <td class="col-status"><MasterStatusBadge Active="@(item.IsInActive == 0)" /></td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    { <MasterButton Text="แก้ไข" Small="true" OnClick="() => EditUser(item.UserId)" /> }
+                                    @if (_canDelete)
+                                    { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => AskDelete(item)" /> }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.UserName ?? string.Empty)"
+                    BodyPrefix="ต้องการลบผู้ใช้งาน"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private int _currentPage = 1, _pageSize = 50, _totalCount;
+    private List<AdminUserListItem> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading, _deleting, _canAdd, _canEdit, _canDelete;
+    private string? _error;
+    private AdminUserListItem? _deleteTarget;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permission = await MenuPermissionService.GetAsync("/admin/user");
+        if (permission is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าผู้ใช้งานระบบ"; return; }
+        _canAdd = permission.CanAdd; _canEdit = permission.CanEdit; _canDelete = permission.CanDelete;
+        await LoadAsync();
+    }
+    private async Task LoadAsync() { _loading = true; _error = null; try { var r = await AdminUserService.GetPageAsync(_searchText, _currentPage, _pageSize); _items = r.Items.ToList(); _totalCount = r.TotalCount; var pages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize)); if (_currentPage > pages) { _currentPage = pages; r = await AdminUserService.GetPageAsync(_searchText, _currentPage, _pageSize); _items = r.Items.ToList(); _totalCount = r.TotalCount; } } catch (Exception ex) { _error = ex.Message; _items = []; } finally { _loading = false; } }
+    private async Task SearchAsync() { _currentPage = 1; await LoadAsync(); }
+    private async Task ClearSearch() { _searchText = string.Empty; _currentPage = 1; await LoadAsync(); }
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") await SearchAsync(); }
+    private void AddUser() { if (_canAdd) Navigation.NavigateTo("/admin/user/edit"); }
+    private void EditUser(long id) { if (_canEdit) Navigation.NavigateTo($"/admin/user/edit/{id}"); }
+    private void AskDelete(AdminUserListItem item) { if (_canDelete) _deleteTarget = item; }
+    private void CloseDelete() { if (!_deleting) _deleteTarget = null; }
+    private async Task DeleteAsync() { if (_deleteTarget is null || _deleting) return; _deleting = true; _error = null; try { await AdminUserService.DeleteAsync(_deleteTarget.UserId); _deleteTarget = null; await LoadAsync(); } catch (Exception ex) { _error = ex.Message; } finally { _deleting = false; } }
+    private async Task GoToPage(int page) { if (page < 1 || page == _currentPage) return; _currentPage = page; await LoadAsync(); }
+    private async Task ChangePageSize(int pageSize) { if (pageSize is not (25 or 50 or 100)) return; _pageSize = pageSize; _currentPage = 1; await LoadAsync(); }
+}

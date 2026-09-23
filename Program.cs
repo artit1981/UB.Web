@@ -13,6 +13,7 @@ using UB.Web.Services.BankAccount;
 using UB.Web.Services.Currency;
 using UB.Web.Services.VatType;
 using UB.Web.Services.Privilege;
+using UB.Web.Services.AdminUser;
 using UB.Web.Services.Company;
 using UB.Web.Services.Department;
 using UB.Web.Services.Employee;
@@ -236,6 +237,7 @@ builder.Services.AddScoped<IBankService, BankService>();
 builder.Services.AddScoped<IBankAccountService, BankAccountService>();
 builder.Services.AddScoped<IVatTypeService, VatTypeService>();
 builder.Services.AddScoped<IPrivilegeService, PrivilegeService>();
+builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 
 builder.Services.AddScoped<IBasicMasterService, BasicMasterService>();
 

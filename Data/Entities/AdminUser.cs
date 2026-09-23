@@ -27,4 +27,10 @@ public sealed class AdminUser
     public int? IsDelete { get; set; }
 
     public Employee? Employee { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string? CreateByUserName { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string? ModifiedByUserName { get; set; }
 }

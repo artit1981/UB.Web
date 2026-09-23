@@ -1,0 +1,151 @@
+@page "/admin/user/edit"
+@page "/admin/user/edit/{UserId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using AdminUserEntity = UB.Web.Data.Entities.AdminUser
+@using EmployeeEntity = UB.Web.Data.Entities.Employee
+@using NoteEntity = UB.Web.Data.Entities.Note
+
+@inject UB.Web.Services.AdminUser.IAdminUserService AdminUserService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Note.INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_userId == 0 ? "เพิ่มผู้ใช้งานระบบ" : "แก้ไขผู้ใช้งานระบบ")</PageTitle>
+
+<MasterPage Title="@(_userId == 0 ? "เพิ่มผู้ใช้งานระบบ" : "แก้ไขผู้ใช้งานระบบ")"
+            Subtitle="@($"ข้อมูลผู้ใช้งานระบบ{(_userId != 0 ? $" · ID: {_userId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        { <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")" Variant="Primary" Disabled="@_saving" OnClick="SaveAsync" /> }
+        <MasterButton Text="ยกเลิก" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+    <ChildContent>
+        @if (_loading)
+        {
+            <MasterCard><div class="ub-master-empty">กำลังโหลดข้อมูล...</div></MasterCard>
+        }
+        else if (_user is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="ชื่อเข้าระบบ" Required="true">
+                            <input class="ub-input" maxlength="50" @bind="_user.UserName" disabled="@_saving" />
+                        </MasterField>
+                        <MasterField Label="รหัสผ่าน" Required="true">
+                            <input class="ub-input" type="password" maxlength="50" @bind="_password" disabled="@_saving" />
+                        </MasterField>
+                        <MasterField Label="ยืนยันรหัสผ่าน" Required="true">
+                            <input class="ub-input" type="password" maxlength="50" @bind="_passwordConfirm" disabled="@_saving" />
+                        </MasterField>
+                        <MasterField Label="พนักงาน" Required="true">
+                            <div class="ub-master-inline-field">
+                                <select class="ub-input" @bind="_user.EmpId" disabled="@_saving">
+                                    <option value="">-- เลือกพนักงาน --</option>
+                                    @foreach (var employee in _employees)
+                                    {
+                                        <option value="@employee.EmpId">@employee.EmpCode - @GetEmployeeName(employee)</option>
+                                    }
+                                </select>
+                            </div>
+                        </MasterField>
+                        <MasterField Label="ชื่อพนักงาน">
+                            <input class="ub-input" value="@GetSelectedEmployeeName()" disabled />
+                        </MasterField>
+                        <MasterField Label="กลุ่มสิทธิการใช้งาน" Required="true">
+                            <select class="ub-input" @bind="_user.PrivilegeId" disabled="@_saving">
+                                <option value="">-- เลือกกลุ่มสิทธิ --</option>
+                                @foreach (var privilege in _privileges)
+                                {
+                                    <option value="@privilege.Id">@privilege.Code@(string.IsNullOrWhiteSpace(privilege.Remark) ? "" : $" - {privilege.Remark}")</option>
+                                }
+                            </select>
+                        </MasterField>
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea" maxlength="100" @bind="_user.Remark" disabled="@_saving"></textarea>
+                        </MasterField>
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input" @bind="_user.IsInActive" disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ระงับการใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes" RefId="@_userId" RefTable="Admin_User" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="@_userId" RefTable="Admin_User" />
+            }
+            else
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_user.CreateBy" CreateByUserName="@_user.CreateByUserName" CreateTime="@_user.CreateTime" ModifiedById="@_user.ModifiedBy" ModifiedByUserName="@_user.ModifiedByUserName" ModifiedTime="@_user.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? UserId { get; set; }
+    private static readonly string[] Tabs = ["ข้อมูลทั่วไป", "บันทึกข้อความ", "ไฟล์แนบ", "ผู้บันทึก"];
+    private long _userId;
+    private AdminUserEntity? _user;
+    private List<EmployeeEntity> _employees = [];
+    private List<(long Id, string Code, string? Remark)> _privileges = [];
+    private List<NoteEntity> _notes = [];
+    private string _password = string.Empty, _passwordConfirm = string.Empty, _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading = true, _saving, _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _userId = UserId ?? 0;
+        try
+        {
+            var permission = await MenuPermissionService.GetAsync("/admin/user");
+            if (permission is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าผู้ใช้งานระบบ"; return; }
+            _canSave = _userId == 0 ? permission.CanAdd : permission.CanEdit;
+            if (!_canSave) { _error = _userId == 0 ? "คุณไม่มีสิทธิ์เพิ่มผู้ใช้งานระบบ" : "คุณไม่มีสิทธิ์แก้ไขผู้ใช้งานระบบ"; return; }
+            _employees = (await AdminUserService.GetEmployeeOptionsAsync()).ToList();
+            _privileges = (await AdminUserService.GetPrivilegeOptionsAsync()).ToList();
+            _user = _userId == 0 ? new AdminUserEntity { IsInActive = 0 } : await AdminUserService.GetByIdAsync(_userId);
+            if (_user is null) { _error = "ไม่พบข้อมูลผู้ใช้งาน"; return; }
+            _password = _user.Password ?? string.Empty; _passwordConfirm = _password;
+            if (_userId > 0) _notes = (await NoteService.GetByReferenceAsync("Admin_User", _userId)).ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_user is null || _saving) return;
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_user.UserName)) { _error = "กรุณาระบุชื่อเข้าระบบ"; return; }
+        if (string.IsNullOrWhiteSpace(_password)) { _error = "กรุณาระบุรหัสผ่าน"; return; }
+        if (!string.Equals(_password, _passwordConfirm, StringComparison.Ordinal)) { _error = "ยืนยันรหัสผ่านไม่ถูกต้อง"; return; }
+        if (_user.EmpId is null or <= 0) { _error = "กรุณาระบุพนักงาน"; return; }
+        if (_user.PrivilegeId is null or <= 0) { _error = "กรุณาระบุกลุ่มสิทธิการใช้งาน"; return; }
+        _saving = true;
+        try { var id = await AdminUserService.SaveAsync(_user, _password, _notes); Navigation.NavigateTo("/admin/user", true); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+    private void Cancel() => Navigation.NavigateTo("/admin/user");
+    private Task OnTabChanged(string tab) { _activeTab = tab; return Task.CompletedTask; }
+    private string GetSelectedEmployeeName() { var employee = _employees.FirstOrDefault(x => x.EmpId == _user?.EmpId); return employee is null ? string.Empty : GetEmployeeName(employee); }
+    private static string GetEmployeeName(EmployeeEntity employee) => $"{employee.Title}{employee.Firstname} {employee.LastName}".Trim();
+}
