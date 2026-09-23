@@ -123,12 +123,24 @@
             else
             {
                 <MasterCard Title="ข้อมูลการบันทึก">
-                    <AuditPanel CreateById="@_privilege.CreateBy"
-                                CreateByUserName="@_privilege.CreateByUserName"
-                                CreateTime="@_privilege.CreateTime"
-                                ModifiedById="@_privilege.ModifiedBy"
-                                ModifiedByUserName="@_privilege.ModifiedByUserName"
-                                ModifiedTime="@_privilege.ModifiedTime" />
+                    <div class="privilege-audit-grid">
+                        <div class="privilege-audit-item">
+                            <div class="privilege-audit-label">สร้างโดย</div>
+                            <div class="privilege-audit-value">@GetUserDisplay(_privilege.CreateBy, _privilege.CreateByUserName)</div>
+                        </div>
+                        <div class="privilege-audit-item">
+                            <div class="privilege-audit-label">วันที่สร้าง</div>
+                            <div class="privilege-audit-value">@FormatDateTime(_privilege.CreateTime)</div>
+                        </div>
+                        <div class="privilege-audit-item">
+                            <div class="privilege-audit-label">แก้ไขโดย</div>
+                            <div class="privilege-audit-value">@GetUserDisplay(_privilege.ModifiedBy, _privilege.ModifiedByUserName)</div>
+                        </div>
+                        <div class="privilege-audit-item">
+                            <div class="privilege-audit-label">วันที่แก้ไข</div>
+                            <div class="privilege-audit-value">@FormatDateTime(_privilege.ModifiedTime)</div>
+                        </div>
+                    </div>
                 </MasterCard>
             }
         }
@@ -251,6 +263,12 @@
         catch (Exception ex) { _error = ex.Message; }
         finally { _saving = false; }
     }
+
+    private static string GetUserDisplay(long? userId, string? userName)
+        => !string.IsNullOrWhiteSpace(userName) ? userName : userId.HasValue ? $"ผู้ใช้ #{userId.Value}" : "-";
+
+    private static string FormatDateTime(DateTime? value)
+        => value.HasValue ? value.Value.ToString("dd/MM/yyyy HH:mm") : "-";
 
     private void Cancel() => Navigation.NavigateTo("/master/privilege");
 }

@@ -81,23 +81,22 @@ public sealed class PrivilegeService : IPrivilegeService
         await EnsurePermissionAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
+        // Legacy InitailData reads the first Privilege row for the group.
+        // Keep that behavior instead of grouping by every column, because audit
+        // values can differ across MenuID rows and must not create duplicate groups.
         var item = await db.Privileges.AsNoTracking()
             .Where(x => x.PrivilegeId == privilegeId && (x.IsDelete ?? 0) == 0)
-            .GroupBy(x => new
+            .OrderBy(x => x.MenuId)
+            .Select(x => new PrivilegeListItem
             {
-                x.PrivilegeId, x.PrivilegeCode, x.Remark, x.IsInActive,
-                x.CreateBy, x.CreateTime, x.ModifiedBy, x.ModifiedTime
-            })
-            .Select(g => new PrivilegeListItem
-            {
-                PrivilegeId = g.Key.PrivilegeId,
-                PrivilegeCode = g.Key.PrivilegeCode,
-                Remark = g.Key.Remark,
-                IsInActive = g.Key.IsInActive ?? 0,
-                CreateBy = g.Key.CreateBy,
-                CreateTime = g.Key.CreateTime,
-                ModifiedBy = g.Key.ModifiedBy,
-                ModifiedTime = g.Key.ModifiedTime
+                PrivilegeId = x.PrivilegeId,
+                PrivilegeCode = x.PrivilegeCode,
+                Remark = x.Remark,
+                IsInActive = x.IsInActive ?? 0,
+                CreateBy = x.CreateBy,
+                CreateTime = x.CreateTime,
+                ModifiedBy = x.ModifiedBy,
+                ModifiedTime = x.ModifiedTime
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -259,22 +258,36 @@ public sealed class PrivilegeService : IPrivilegeService
             throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var entities = await db.Privileges
-            .Where(x => x.PrivilegeId == privilegeId && (x.IsDelete ?? 0) == 0)
-            .ToListAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        if (entities.Count == 0)
-            return;
-
-        var now = DateTime.Now;
-        foreach (var entity in entities)
+        try
         {
-            entity.IsDelete = 1;
-            entity.ModifiedBy = currentUserId;
-            entity.ModifiedTime = now;
-        }
+            var entities = await db.Privileges
+                .Where(x => x.PrivilegeId == privilegeId && (x.IsDelete ?? 0) == 0)
+                .ToListAsync(cancellationToken);
 
-        await db.SaveChangesAsync(cancellationToken);
+            if (entities.Count == 0)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return;
+            }
+
+            var now = DateTime.Now;
+            foreach (var entity in entities)
+            {
+                entity.IsDelete = 1;
+                entity.ModifiedBy = currentUserId;
+                entity.ModifiedTime = now;
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     private async Task<MenuItemModel> GetPermissionAsync()
