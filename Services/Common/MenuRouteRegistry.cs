@@ -57,6 +57,12 @@ public static class MenuRouteRegistry
             ["RunningFormat"] = "/running-format",
             ["Running Format"] = "/running-format",
             ["รูปแบบการสร้างรหัส"] = "/running-format",
+            ["RunningFormatSN"] = "/running-format-sn",
+                        ["RunningFormatSNControl"] = "/running-format-sn",
+                        ["RunningSNFormat"] = "/running-format-sn",
+                        ["รูปแบบการสร้างรหัส SN"] = "/running-format-sn",
+                        ["รูปแบบ Running SN"] = "/running-format-sn",
+                        ["Serial Number"] = "/running-format-sn",
 
             // Product
             ["Product"] = "/product",

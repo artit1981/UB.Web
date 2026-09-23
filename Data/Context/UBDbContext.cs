@@ -33,6 +33,7 @@ public sealed class UBDbContext : DbContext
 public DbSet<VatType> VatTypes => Set<VatType>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<RunningFormat> RunningFormats => Set<RunningFormat>();
+    public DbSet<RunningFormatSN> RunningFormatsSN => Set<RunningFormatSN>();
     public DbSet<OpportunityStage> OpportunityStages => Set<OpportunityStage>();
     public DbSet<EmployeeLookupOption> EmployeeLookupOptions => Set<EmployeeLookupOption>();
     public DbSet<Note> Notes => Set<Note>();

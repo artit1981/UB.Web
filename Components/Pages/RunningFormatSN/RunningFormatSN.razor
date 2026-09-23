@@ -1,0 +1,217 @@
+@page "/running-format-sn"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using RunningFormatSNEntity = UB.Web.Data.Entities.RunningFormatSN
+
+@inject UB.Web.Services.RunningFormatSN.IRunningFormatSNService RunningFormatSNService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>Running Format SN</PageTitle>
+
+<MasterPage Title="Running Format SN"
+            Subtitle="กำหนดรูปแบบการสร้าง Serial Number"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canEdit)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          Disabled="@_saving"
+                          OnClick="SaveAsync" />
+        }
+        <MasterButton Text="ปิดหน้าจอ" Disabled="@_saving" OnClick="Cancel" />
+    </Actions>
+
+    <ChildContent>
+        @if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_format is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="อักขระหน้า">
+                            <input class="ub-input" value="รหัสจากหน้าสินค้า" readonly />
+                        </MasterField>
+
+                        <MasterField Label="อักขระกลาง">
+                            <input class="ub-input" value="รหัสจากหน้าซัพพลายเออร์" readonly />
+                        </MasterField>
+
+                        <MasterField Label="อักขระคั่น">
+                            <select class="ub-input" @bind="_format.FormatMidle" disabled="@_saving">
+                                <option value="None">ไม่มี</option>
+                                <option value="-">-</option>
+                                <option value="/">/</option>
+                                <option value="\">\</option>
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="รูปแบบวัน">
+                            <select class="ub-input" @bind="_format.FormatDate" disabled="@_saving">
+                                @foreach (var value in DateFormats)
+                                {
+                                    <option value="@value">@value</option>
+                                }
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="รูปแบบปี">
+                            <select class="ub-input" @bind="_format.FormatYear" disabled="@_saving">
+                                <option value="EN">คริสต์ศักราช</option>
+                                <option value="TH">พุทธศักราช</option>
+                            </select>
+                        </MasterField>
+
+                        <MasterField Label="หลักเลข Running" Required="true"
+                                    HelpText="Legacy กำหนดไม่เกิน 10 หลัก">
+                            <input class="ub-input"
+                                   type="number"
+                                   min="0"
+                                   max="10"
+                                   @bind="_format.RunningCount"
+                                   @bind:event="oninput"
+                                   disabled="@_saving"
+                                   @onchange="RefreshPreview" />
+                        </MasterField>
+
+                        <MasterField Label="เริ่มต้นลำดับใหม่">
+                            <label style="display:flex;align-items:center;gap:8px;min-height:38px">
+                                <input type="checkbox" @bind="_isReset" disabled="@_saving" />
+                                เริ่มต้นลำดับใหม่เมื่อบันทึก
+                            </label>
+                        </MasterField>
+
+                        <MasterField Label="ตัวอย่าง" Wide="true">
+                            <div class="ub-input" style="background:#f5f5f5">@_previewCode</div>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="สร้างโดย">
+                            <input class="ub-input" value="@(_format.CreateByUserName ?? _format.CreateBy?.ToString() ?? "-")" readonly />
+                        </MasterField>
+                        <MasterField Label="วันที่สร้าง">
+                            <input class="ub-input" value="@FormatDate(_format.CreateTime)" readonly />
+                        </MasterField>
+                        <MasterField Label="แก้ไขโดย">
+                            <input class="ub-input" value="@(_format.ModifiedByUserName ?? _format.ModifiedBy?.ToString() ?? "-")" readonly />
+                        </MasterField>
+                        <MasterField Label="วันที่แก้ไข">
+                            <input class="ub-input" value="@FormatDate(_format.ModifiedTime)" readonly />
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private static readonly string[] Tabs = ["ข้อมูลทั่วไป", "ผู้บันทึก"];
+    private static readonly string[] DateFormats =
+    [
+        "None", "dd", "mm", "yy", "yyyy", "ddmm", "ddmmyy", "ddmmyyyy",
+        "mmdd", "mmddyy", "mmddyyyy", "mmyy", "mmyyyy", "yymm", "yymmdd",
+        "yyyymm", "yyyymmdd", "dd-mm", "dd-mm-yy", "dd-mm-yyyy", "mm-dd",
+        "mm-dd-yy", "mm-dd-yyyy", "mm-yy", "mm-yyyy", "yy-mm", "yy-mm-dd",
+        "yyyy-mm", "yyyy-mm-dd", "dd/mm", "dd/mm/yy", "dd/mm/yyyy", "mm/dd",
+        "mm/dd/yy", "mm/dd/yyyy", "mm/yy", "mm/yyyy", "yy/mm", "yy/mm/dd",
+        "yyyy/mm", "yyyy/mm/dd", "dd:mm", "dd:mm:yy", "dd:mm:yyyy", "mm:dd",
+        "mm:dd:yy", "mm:dd:yyyy", "mm:yy", "mm:yyyy", "yy:mm", "yy:mm:dd",
+        "yyyy:mm", "yyyy:mm:dd"
+    ];
+
+    private RunningFormatSNEntity? _format;
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private string _previewCode = "";
+    private bool _loading = true;
+    private bool _saving;
+    private bool _canEdit;
+    private bool _isReset;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var permission = await MenuPermissionService.GetAsync("/running-format-sn");
+            if (permission is null)
+            {
+                _error = "คุณไม่มีสิทธิ์เข้าใช้งาน Running Format SN";
+                return;
+            }
+
+            _canEdit = permission.CanEdit;
+            _format = await RunningFormatSNService.GetAsync();
+            if (_format is null)
+            {
+                _error = "ไม่พบข้อมูล RunningFormatSN";
+                return;
+            }
+
+            _isReset = false;
+            _previewCode = await RunningFormatSNService.PreviewAsync(_format);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RefreshPreview(ChangeEventArgs _)
+    {
+        if (_format is null) return;
+        try { _previewCode = await RunningFormatSNService.PreviewAsync(_format); }
+        catch { }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_format is null || _saving || !_canEdit) return;
+        _saving = true;
+        _error = null;
+        try
+        {
+            await RunningFormatSNService.SaveAsync(_format, _isReset);
+            Navigation.NavigateTo("/running-format-sn");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/running-format-sn");
+
+    private static string FormatDate(DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+}
