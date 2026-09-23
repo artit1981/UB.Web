@@ -1,0 +1,174 @@
+@page "/admin/activity"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Models.Activity
+
+@inject UB.Web.Services.Activity.IActivityService ActivityService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+
+<PageTitle>การใช้งานระบบ</PageTitle>
+
+<div class="ub-page-shell">
+    <div class="ub-page-header">
+        <div>
+            <div class="ub-breadcrumb">UB / การใช้งานระบบ</div>
+            <h1>การใช้งานระบบ</h1>
+            <p>ตรวจสอบประวัติการใช้งานระบบ</p>
+        </div>
+        <div class="ub-page-actions">
+            <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="ub-alert ub-alert-error">@_error</div>
+    }
+
+    <MasterCard Title="เงื่อนไขการค้นหา">
+        <div class="ub-master-form-grid">
+            <MasterField Label="วันเริ่มต้น">
+                <input class="ub-input" type="date" @bind="_startDate" disabled="@_loading" />
+            </MasterField>
+
+            <MasterField Label="วันสิ้นสุด">
+                <input class="ub-input" type="date" @bind="_endDate" disabled="@_loading" />
+            </MasterField>
+
+            <MasterField Label="ผู้ใช้งาน">
+                <select class="ub-input" @bind="_userId" disabled="@_loading">
+                    <option value="0">ทั้งหมด</option>
+                    @foreach (var item in _users)
+                    {
+                        <option value="@item.UserId">@item.UserName</option>
+                    }
+                </select>
+            </MasterField>
+
+            <MasterField Label="หน้าจอ">
+                <select class="ub-input" @bind="_menuId" disabled="@_loading">
+                    <option value="0">ทั้งหมด</option>
+                    @foreach (var item in _menus)
+                    {
+                        <option value="@item.MenuId">@item.MenuDisplay</option>
+                    }
+                </select>
+            </MasterField>
+
+            <MasterField>
+                <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
+            </MasterField>
+        </div>
+    </MasterCard>
+
+    <MasterCard Title="ผลการค้นหา">
+        @if (_loading)
+        {
+            <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+        }
+        else if (_items.Count == 0)
+        {
+            <div class="ub-master-empty">ไม่พบข้อมูลการใช้งานระบบ</div>
+        }
+        else
+        {
+            <div class="ub-master-table-wrap">
+                <table class="ub-master-table">
+                    <thead>
+                        <tr>
+                            <th class="col-date">วัน</th>
+                            <th class="col-date">เวลา</th>
+                            <th>การใช้งาน</th>
+                            <th>หน้าจอ</th>
+                            <th>ผู้ใช้งาน</th>
+                            <th>ชื่อเครื่องคอมพิวเตอร์</th>
+                            <th>รายละเอียด</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in _items)
+                        {
+                            <tr>
+                                <td>@item.ActivityDate.ToString("dd/MM/yyyy")</td>
+                                <td>@item.ActivityDate.ToString("HH:mm:ss")</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Action) ? "-" : item.Action)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.MenuDisplay) ? "-" : item.MenuDisplay)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.UserName) ? "-" : item.UserName)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.ComputerName) ? "-" : item.ComputerName)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Remark) ? "-" : item.Remark)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </MasterCard>
+</div>
+
+<style>
+    .ub-page-shell { padding: 24px 28px 32px; }
+    .ub-page-header { display:flex; justify-content:space-between; gap:24px; align-items:flex-start; margin-bottom:18px; }
+    .ub-page-header h1 { margin:4px 0 4px; font-size:28px; }
+    .ub-page-header p { margin:0; color:#64748b; }
+    .ub-breadcrumb { color:#64748b; font-size:13px; }
+    .ub-page-actions { display:flex; gap:8px; }
+    .ub-alert { margin-bottom:16px; padding:10px 14px; border:1px solid #fecaca; border-radius:8px; color:#991b1b; background:#fef2f2; }
+</style>
+
+@code {
+    private DateTime _startDate = DateTime.Today.AddMonths(-1);
+    private DateTime _endDate = DateTime.Today;
+    private long _userId;
+    private long _menuId;
+    private bool _loading;
+    private string? _error;
+    private List<ActivityLogItem> _items = [];
+    private IReadOnlyList<ActivityUserOption> _users = [];
+    private IReadOnlyList<ActivityMenuOption> _menus = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (await MenuPermissionService.GetAsync("/admin/activity") is null)
+            {
+                _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าการใช้งานระบบ";
+                return;
+            }
+
+            _users = await ActivityService.GetUserOptionsAsync();
+            _menus = await ActivityService.GetMenuOptionsAsync();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task SearchAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            if (_endDate.Date < _startDate.Date)
+            {
+                _error = "วันสิ้นสุดต้องไม่น้อยกว่าวันเริ่มต้น";
+                _items = [];
+                return;
+            }
+
+            _items = (await ActivityService.GetLogsAsync(_startDate, _endDate, _userId, _menuId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally { _loading = false; }
+    }
+}

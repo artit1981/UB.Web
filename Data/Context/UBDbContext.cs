@@ -12,6 +12,7 @@ public sealed class UBDbContext : DbContext
     }
 
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
+    public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<Menu> Menus => Set<Menu>();
     public DbSet<Privilege> Privileges => Set<Privilege>();
