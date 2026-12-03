@@ -7,7 +7,7 @@ using UB.Web.Models.Common;
 using UB.Web.Services.Common;
 using BankAccountEntity = UB.Web.Data.Entities.BankAccount;
 using BankEntity = UB.Web.Data.Entities.Bank;
-using CustomerLookupEntity = UB.Web.Data.Entities.CustomerLookup;
+using CustomerEntity = UB.Web.Data.Entities.Customer;
 using NoteEntity = UB.Web.Data.Entities.Note;
 
 namespace UB.Web.Services.BankAccount;
@@ -44,7 +44,7 @@ public sealed class BankAccountService : IBankAccountService
             join bank in db.Banks.AsNoTracking()
                 on account.BankId equals bank.BankId into banks
             from bank in banks.DefaultIfEmpty()
-            join customer in db.CustomerLookups.AsNoTracking()
+            join customer in db.Customers.AsNoTracking()
                 on account.CustomerId equals customer.CustomerId into customers
             from customer in customers.DefaultIfEmpty()
             where account.IsDelete == 0
@@ -133,14 +133,14 @@ public sealed class BankAccountService : IBankAccountService
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<CustomerLookupEntity>> GetCustomersAsync(
+    public async Task<IReadOnlyList<CustomerEntity>> GetCustomersAsync(
         CancellationToken cancellationToken = default)
     {
         await EnsurePermissionAsync();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-        return await db.CustomerLookups.AsNoTracking()
+        return await db.Customers.AsNoTracking()
             .OrderBy(x => x.CompanyName)
             .ThenBy(x => x.Firstname)
             .ThenBy(x => x.LastName)
@@ -446,7 +446,7 @@ public sealed class BankAccountService : IBankAccountService
             .Select(x => x.NameThai)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var customer = await db.CustomerLookups.AsNoTracking()
+        var customer = await db.Customers.AsNoTracking()
             .FirstOrDefaultAsync(
                 x => x.CustomerId == item.CustomerId,
                 cancellationToken);

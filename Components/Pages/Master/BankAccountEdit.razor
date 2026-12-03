@@ -151,7 +151,7 @@
     private long _bankAccountId;
     private BankAccountEntity? _bankAccount;
     private List<BankEntity> _banks = [];
-    private List<CustomerLookup> _customers = [];
+    private List<Customer> _customers = [];
     private List<Note> _notes = [];
     private string _activeTab = "ข้อมูลทั่วไป";
     private bool _loading;
@@ -288,7 +288,7 @@
     private void Cancel()
         => Navigation.NavigateTo("/master/bank-account");
 
-    private static string CustomerDisplayName(CustomerLookup customer)
+    private static string CustomerDisplayName(Customer customer)
     {
         if (!string.IsNullOrWhiteSpace(customer.CompanyName))
             return customer.CompanyName;

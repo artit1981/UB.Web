@@ -94,6 +94,38 @@ public static class BasicMasterCatalog
                 Title = "กลุ่มลูกค้า",
                 Subtitle = "จัดการข้อมูลกลุ่มลูกค้า",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["CriterionPrice"] = new()
+            {
+                Key = "CriterionPrice",
+                TableName = "CriterionPrice",
+                Title = "เกณฑ์ราคา",
+                Subtitle = "จัดการข้อมูลเกณฑ์ราคา",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["CompanyType"] = new()
+            {
+                Key = "CompanyType",
+                TableName = "CompanyType",
+                Title = "ประเภทบริษัท",
+                Subtitle = "จัดการข้อมูลประเภทบริษัท",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["IndustryType"] = new()
+            {
+                Key = "IndustryType",
+                TableName = "IndustryType",
+                Title = "ประเภทอุตสาหกรรม",
+                Subtitle = "จัดการข้อมูลประเภทอุตสาหกรรม",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["BusinessType"] = new()
+            {
+                Key = "BusinessType",
+                TableName = "BusinessType",
+                Title = "ประเภทธุรกิจ",
+                Subtitle = "จัดการข้อมูลประเภทธุรกิจ",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             }
         };
 

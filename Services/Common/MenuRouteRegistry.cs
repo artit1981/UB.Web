@@ -11,6 +11,15 @@ public static class MenuRouteRegistry
             ["Dashboard"] = "/main",
             ["Main"] = "/main",
 
+            // Customer / Accounts
+            ["Account"] = "/customer",
+            ["Accounts"] = "/customer",
+            ["AccountControl"] = "/customer",
+            ["AccountsBar"] = "/customer",
+            ["Customer"] = "/customer",
+            ["ลูกค้า"] = "/customer",
+            ["ข้อมูลลูกค้า"] = "/customer",
+
             // Company
             ["Company"] = "/company",
             ["Employee"] = "/employee",

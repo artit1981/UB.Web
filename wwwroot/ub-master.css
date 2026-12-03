@@ -528,3 +528,25 @@ input[type="checkbox"]:disabled {
         justify-content: flex-start;
     }
 }
+
+.ub-master-inline-fields {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+}
+
+.ub-master-inline-fields .ub-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ub-master-inline-fields .ub-master-button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+@media (max-width:720px) {
+    .ub-master-inline-fields {
+        flex-direction: column;
+    }
+}

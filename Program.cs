@@ -244,6 +244,7 @@ builder.Services.AddScoped<IVatTypeService, VatTypeService>();
 builder.Services.AddScoped<IPrivilegeService, PrivilegeService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<IActivityService, ActivityService>();
+builder.Services.AddScoped<UB.Web.Services.Customer.ICustomerService, UB.Web.Services.Customer.CustomerService>();
 
 builder.Services.AddScoped<
     UB.Web.Services.ProductStock.IProductStockService,

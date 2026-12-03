@@ -1,6 +1,6 @@
 using BankAccountEntity = UB.Web.Data.Entities.BankAccount;
 using BankEntity = UB.Web.Data.Entities.Bank;
-using CustomerLookupEntity = UB.Web.Data.Entities.CustomerLookup;
+using CustomerEntity = UB.Web.Data.Entities.Customer;
 using NoteEntity = UB.Web.Data.Entities.Note;
 
 namespace UB.Web.Services.BankAccount;
@@ -16,7 +16,7 @@ public interface IBankAccountService
     Task<IReadOnlyList<BankEntity>> GetBanksAsync(
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<CustomerLookupEntity>> GetCustomersAsync(
+    Task<IReadOnlyList<CustomerEntity>> GetCustomersAsync(
         CancellationToken cancellationToken = default);
 
     Task<long> SaveAsync(

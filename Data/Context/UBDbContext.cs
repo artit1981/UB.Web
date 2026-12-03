@@ -18,6 +18,7 @@ public sealed class UBDbContext : DbContext
     public DbSet<Privilege> Privileges => Set<Privilege>();
 
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<Territory> Territories => Set<Territory>();
     public DbSet<Address> Addresses => Set<Address>();
@@ -29,7 +30,6 @@ public sealed class UBDbContext : DbContext
     public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<Bank> Banks => Set<Bank>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
-    public DbSet<CustomerLookup> CustomerLookups => Set<CustomerLookup>();
 public DbSet<VatType> VatTypes => Set<VatType>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<RunningFormat> RunningFormats => Set<RunningFormat>();
@@ -47,5 +47,18 @@ public DbSet<VatType> VatTypes => Set<VatType>();
         // The same model must work with SQL Server and MySQL.
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(UBDbContext).Assembly);
+
+        // CustomerLookup was an earlier read-only EF entity mapped to the same
+        // Customer table as Customer. It is intentionally not part of the EF
+        // model now; CustomerService uses Customer directly and projects to
+        // CustomerLookupOption. Keep this guard so an old CustomerLookup.cs /
+        // configuration left in an existing checkout cannot reintroduce the
+        // shared-table conflict.
+        var legacyCustomerLookup = typeof(UBDbContext).Assembly
+            .GetType("UB.Web.Data.Entities.CustomerLookup");
+        if (legacyCustomerLookup is not null)
+        {
+            modelBuilder.Ignore(legacyCustomerLookup);
+        }
     }
 }
