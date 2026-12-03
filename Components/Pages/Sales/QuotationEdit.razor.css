@@ -10,9 +10,10 @@
 .qt-stack { display:flex; flex-direction:column; gap:6px; }
 .qt-radio { gap:22px; padding:6px 10px; border:1px solid #d5dfec; border-radius:5px; background:#fafcff; }
 .qt-radio label { display:inline-flex; gap:6px; align-items:center; font-size:13px; cursor:pointer; }
-.qt-icon-btn { border:1px solid #b9c8dc; background:#f4f8fd; border-radius:5px; width:36px; height:36px; cursor:pointer; color:#2a5d9f; font-size:16px; }
+.qt-icon-btn { border:1px solid #b9c9d9; background:#f4f8fd; border-radius:5px; width:36px; height:36px; flex:0 0 36px; cursor:pointer; color:#2a5d9f; font-size:16px; }
 .qt-icon-btn:hover { background:#e3eefb; }
-.qt-ro { background:#fff9e0 !important; }
+.qt-row .qt-ro, .qt-table .qt-ro { background:#fff9e0; }
+.qt-radio { min-height:36px; box-sizing:border-box; }
 
 .qt-tabs { display:flex; border-bottom:1px solid #d5dfec; margin-bottom:10px; }
 .qt-tabs span { padding:6px 18px; font-size:13px; border:1px solid #d5dfec; border-bottom:none; border-radius:6px 6px 0 0; background:#eef4fb; color:#2a4b73; }
@@ -26,7 +27,6 @@
 .qt-table th { background:#e7eff8; color:#27466b; font-weight:600; padding:8px 8px; text-align:left; border-bottom:1px solid #cdd9e8; white-space:nowrap; }
 .qt-table td { padding:5px 6px; border-bottom:1px solid #edf1f6; vertical-align:middle; }
 .qt-table tbody tr:hover { background:#f5f9ff; }
-.qt-table .ub-input { min-height:32px; padding:4px 8px; }
 .qt-table .num, .qt-summary .num { text-align:right; }
 .qt-table td.total { font-weight:600; background:#fffbe6; padding-right:10px; }
 .qt-table td.c { text-align:center; color:#6a7b90; }

@@ -23,7 +23,7 @@
     }
     else if (_tab == "ข้อมูลทั่วไป")
     {
-        <div class="qt-card">
+        <div class="ub-form-scope qt-card">
             <div class="qt-head">
                 <div class="qt-col">
                     <div class="qt-row">
@@ -145,7 +145,7 @@
             </div>
         </div>
 
-        <div class="qt-card">
+        <div class="ub-form-scope qt-card">
             <div class="qt-tabs"><span class="active">สินค้า</span></div>
             <div class="qt-tools">
                 <input class="ub-input" placeholder="🔍 ค้นหาสินค้า (รหัส / ชื่อ / บาร์โค้ด) แล้วกด Enter" @bind="_proSearch" @bind:event="oninput" @onkeydown="ProKey" disabled="@_saving" />
@@ -201,7 +201,7 @@
             <div class="qt-count">@n รายการ</div>
         </div>
 
-        <div class="qt-card qt-summary">
+        <div class="ub-form-scope qt-card qt-summary">
             <div class="qt-sum-col">
                 <div class="qt-row"><label>ส่วนลด %</label>
                     <input class="ub-input num" type="number" step="0.01" min="0" max="100" value="@_o.DiscountPercen" @onchange="OnDiscPercent" disabled="@_saving" /></div>
@@ -238,7 +238,7 @@
             </div>
         </div>
 
-        <div class="qt-card">
+        <div class="ub-form-scope qt-card">
             <div class="qt-row qt-remark"><label>หมายเหตุ</label>
                 <textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.Remark" disabled="@_saving"></textarea></div>
         </div>

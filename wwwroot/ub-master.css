@@ -117,7 +117,11 @@
 .ub-master-field .ub-input,
 .ub-master-field input:not([type="checkbox"]):not([type="radio"]),
 .ub-master-field select,
-.ub-master-field textarea {
+.ub-master-field textarea,
+.ub-form-scope .ub-input,
+.ub-form-scope input:not([type="checkbox"]):not([type="radio"]),
+.ub-form-scope select,
+.ub-form-scope textarea {
     width: 100%;
     min-height: 36px;
     box-sizing: border-box;
@@ -131,15 +135,22 @@
 }
 
 .ub-master-field textarea { min-height: 90px; resize: vertical; }
+.ub-form-scope textarea { min-height: 90px; resize: vertical; }
 
 .ub-master-field .ub-input:focus,
 .ub-master-field input:not([type="checkbox"]):not([type="radio"]):focus,
 .ub-master-field select:focus,
-.ub-master-field textarea:focus {
+.ub-master-field textarea:focus,
+.ub-form-scope .ub-input:focus,
+.ub-form-scope input:not([type="checkbox"]):not([type="radio"]):focus,
+.ub-form-scope select:focus,
+.ub-form-scope textarea:focus {
     outline: none;
     border-color: #4380b6;
     box-shadow: 0 0 0 2px rgba(67,128,182,.10);
 }
+
+/* .ub-form-scope = same control look as .ub-master-field, for compact custom layouts (e.g. Quotation). */
 
 /* Standard checkbox size for all UB screens.
    Do not let the master input sizing rules stretch native checkboxes. */
