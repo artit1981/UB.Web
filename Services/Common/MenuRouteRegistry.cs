@@ -20,6 +20,13 @@ public static class MenuRouteRegistry
             ["ลูกค้า"] = "/customer",
             ["ข้อมูลลูกค้า"] = "/customer",
 
+            // Contacts
+            ["Contact"] = "/contact",
+            ["Contacts"] = "/contact",
+            ["ContactControl"] = "/contact",
+            ["ContactsBar"] = "/contact",
+            ["ผู้ติดต่อ"] = "/contact",
+
             // Company
             ["Company"] = "/company",
             ["Employee"] = "/employee",

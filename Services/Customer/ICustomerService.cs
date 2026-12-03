@@ -6,13 +6,13 @@ namespace UB.Web.Services.Customer;
 
 public interface ICustomerService
 {
-    Task<(IReadOnlyList<CustomerEntity> Items, int TotalCount)> GetPageAsync(string? searchText, int page, int pageSize, CancellationToken cancellationToken = default);
-    Task<CustomerEntity?> GetByIdAsync(long customerId, CancellationToken cancellationToken = default);
-    Task<string?> GetNextCodeAsync(CancellationToken cancellationToken = default);
+    Task<(IReadOnlyList<CustomerEntity> Items, int TotalCount)> GetPageAsync(string? searchText, int page, int pageSize, string customerType = "Accounts", CancellationToken cancellationToken = default);
+    Task<CustomerEntity?> GetByIdAsync(long customerId, string customerType = "Accounts", CancellationToken cancellationToken = default);
+    Task<string?> GetNextCodeAsync(string customerType = "Accounts", CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetCustomerOptionsAsync(bool contactsOnly = false, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetContactOptionsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Province>> GetProvincesAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetGenericOptionsAsync(string tableName, CancellationToken cancellationToken = default);
     Task<long> SaveAsync(CustomerEntity customer, CancellationToken cancellationToken = default);
-    Task DeleteAsync(long customerId, CancellationToken cancellationToken = default);
+    Task DeleteAsync(long customerId, string customerType = "Accounts", CancellationToken cancellationToken = default);
 }
