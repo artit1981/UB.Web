@@ -56,11 +56,11 @@
                 </div>
                 <div class="field">
                     <label>วันที่ออกบัตร</label>
-                    <DateInput Value="Model.IdentityCardDate" ValueChanged="d => Model.IdentityCardDate = d" />
+                    <input class="ub-input" type="date" value="@FormatDateInput(Model.IdentityCardDate)" @onchange="SetIdentityCardDate" />
                 </div>
                 <div class="field">
                     <label>วันหมดอายุ</label>
-                    <DateInput Value="Model.IdentityCardExpire" ValueChanged="d => Model.IdentityCardExpire = d" />
+                    <input class="ub-input" type="date" value="@FormatDateInput(Model.IdentityCardExpire)" @onchange="SetIdentityCardExpire" />
                 </div>
                 <div class="field">
                     <label>หมายเลขผู้เสียภาษี</label>
@@ -81,7 +81,7 @@
                 </div>
                 <div class="field">
                     <label>วันเกิด</label>
-                    <DateInput Value="Model.BirthDate" ValueChanged="d => Model.BirthDate = d" />
+                    <input class="ub-input" type="date" value="@FormatDateInput(Model.BirthDate)" @onchange="SetBirthDate" />
                 </div>
                 <div class="field">
                     <label>ส่วนสูง</label>
