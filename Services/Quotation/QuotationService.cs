@@ -74,8 +74,11 @@ public sealed class QuotationService : IQuotationService
             .Where(x => x.RefId == orderId && x.RefTable == RefTable && (x.IsDelete ?? 0) == 0 && (x.IsShow ?? 1) == 1)
             .OrderBy(x => x.Seq).ThenBy(x => x.ProductListId).ToListAsync(ct);
         var ids = o.Lines.Where(l => l.ProductId > 0).Select(l => l.ProductId!.Value).Distinct().ToList();
-        var codes = await db.Products.AsNoTracking().Where(p => ids.Contains(p.ProductId)).Select(p => new { p.ProductId, p.ProductCode }).ToListAsync(ct);
-        foreach (var l in o.Lines) l.ProductCode = codes.FirstOrDefault(c => c.ProductId == l.ProductId)?.ProductCode;
+        foreach (var id in ids)
+        {
+            var code = await db.Products.AsNoTracking().Where(p => p.ProductId == id).Select(p => p.ProductCode).FirstOrDefaultAsync(ct);
+            foreach (var l in o.Lines.Where(l => l.ProductId == id)) l.ProductCode = code;
+        }
         o.Notes = (await _notes.GetByReferenceAsync(RefTable, orderId, ct)).ToList();
         if (o.CreateBy.GetValueOrDefault() > 0)
             o.CreateByUserName = await db.AdminUsers.AsNoTracking().Where(x => x.UserId == o.CreateBy).Select(x => x.UserName).FirstOrDefaultAsync(ct);

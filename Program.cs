@@ -143,8 +143,10 @@ builder.Services.AddDbContextFactory<UBDbContext>(
         }
         else
         {
+            // SQL Server 2012 = compatibility level 110: stops EF Core from emitting OPENJSON for Contains(list)
             options.UseSqlServer(
-                connectionString);
+                connectionString,
+                sql => sql.UseCompatibilityLevel(110));
         }
     });
 
