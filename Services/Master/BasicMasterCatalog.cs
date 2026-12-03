@@ -162,6 +162,15 @@ public static class BasicMasterCatalog
                 Title = "เงื่อนไขการขนส่ง",
                 Subtitle = "จัดการข้อมูลเงื่อนไขการขนส่ง",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["QuotationRemark"] = new()
+            {
+                Key = "QuotationRemark",
+                // Legacy MasterType 76: the table name comes from Menu.TableName.
+                MenuId = 76,
+                Title = "หมายเหตุใบเสนอราคา",
+                Subtitle = "จัดการข้อมูลหมายเหตุใบเสนอราคา",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             }
         };
 

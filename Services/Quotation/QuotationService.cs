@@ -212,6 +212,7 @@ public sealed class QuotationService : IQuotationService
             e.CurrencyId = c.CurrencyId.GetValueOrDefault(); e.ExchangeRate = c.ExchangeRate is > 0 ? c.ExchangeRate : 1;
             e.ShipingById = c.ShipingById.GetValueOrDefault(); e.ShipingMethodeId = c.ShipingMethodeId.GetValueOrDefault();
             e.BillMedthodId = c.BillMedthodId.GetValueOrDefault(); e.ShipingRuleId = c.ShipingRuleId.GetValueOrDefault();
+            e.Institute = c.Institute?.Trim() ?? ""; e.IsMass = c.IsMass.GetValueOrDefault();
             e.PayType = c.PayType ?? ""; e.SendBy = c.SendBy?.Trim() ?? ""; e.Remark = c.Remark?.Trim() ?? "";
             e.QuotationRemarkId = c.QuotationRemarkId.GetValueOrDefault(); e.CampaignId = c.CampaignId.GetValueOrDefault();
             e.Total = c.Total; e.DiscountPercen = c.DiscountPercen.GetValueOrDefault(); e.DiscountAmount = c.DiscountAmount.GetValueOrDefault();

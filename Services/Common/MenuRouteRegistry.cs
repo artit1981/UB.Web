@@ -25,6 +25,10 @@ public static class MenuRouteRegistry
             ["QuotationBar"] = "/quotation",
             ["QuotationControl"] = "/quotation",
             ["ใบเสนอราคา"] = "/quotation",
+            ["QuotationRemark"] = "/master/quotation-remark",
+            ["QuotationRemarkBar"] = "/master/quotation-remark",
+            ["QuotationRemarkControl"] = "/master/quotation-remark",
+            ["หมายเหตุใบเสนอราคา"] = "/master/quotation-remark",
 
             // Contacts
             ["Contact"] = "/contact",
