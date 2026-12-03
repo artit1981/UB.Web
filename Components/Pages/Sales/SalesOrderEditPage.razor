@@ -4,9 +4,10 @@
 @using UB.Web.Models.Quotation
 @inject UB.Web.Services.Quotation.ISalesOrderService Service
 
-<OrderEdit Kind="OrderDocKind.SalesOrder" Service="Service" OrderId="OrderId" FromQuotationId="From" />
+<OrderEdit Kind="OrderDocKind.SalesOrder" Service="Service" OrderId="OrderId" FromId="From" FromTableId="Src" />
 
 @code {
     [Parameter] public long OrderId { get; set; }
     [SupplyParameterFromQuery(Name = "from")] public long? From { get; set; }
+    [SupplyParameterFromQuery(Name = "src")] public long? Src { get; set; }
 }

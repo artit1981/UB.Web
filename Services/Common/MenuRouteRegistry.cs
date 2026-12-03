@@ -28,6 +28,12 @@ public static class MenuRouteRegistry
             ["SellOrders"] = "/sales-order",
             ["ใบสั่งขาย"] = "/sales-order",
 
+            // Reserve (legacy MasterType.Reserve = 53)
+            ["Reserve"] = "/reserve",
+            ["ReserveBar"] = "/reserve",
+            ["ReserveControl"] = "/reserve",
+            ["ใบสั่งจอง"] = "/reserve",
+
             // Quotation
             ["Quotation"] = "/quotation",
             ["QuotationBar"] = "/quotation",

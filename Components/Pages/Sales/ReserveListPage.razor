@@ -1,0 +1,6 @@
+@page "/reserve"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IReserveService Service
+
+<OrderList Kind="OrderDocKind.Reserve" Service="Service" ConvertTargets="new[] { OrderDocKind.SalesOrder }" />

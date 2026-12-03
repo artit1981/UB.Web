@@ -14,6 +14,8 @@ public interface IQuotationService
     Task<OrderHeader?> GetByIdAsync(long orderId, CancellationToken ct = default);
     Task<QuotationPrintModel?> GetPrintAsync(long orderId, CancellationToken ct = default);
     Task<string?> GetNextCodeAsync(CancellationToken ct = default);
+    /// <summary>Legacy MakeOrder: prefill a new document from a source document (TableID of the source).</summary>
+    Task<OrderHeader?> BuildFromSourceAsync(long sourceId, long sourceTableId, CancellationToken ct = default);
     Task<long> SaveAsync(OrderHeader order, CancellationToken ct = default);
     Task DeleteAsync(long orderId, CancellationToken ct = default);
 
@@ -28,8 +30,6 @@ public interface IQuotationService
     void Calculate(OrderHeader order, VatTypeEntity? vat);
 }
 
-public interface ISalesOrderService : IQuotationService
-{
-    /// <summary>Legacy MakeOrder: prefill a new sales order from a quotation (header + lines).</summary>
-    Task<OrderHeader?> BuildFromQuotationAsync(long quotationId, CancellationToken ct = default);
-}
+public interface ISalesOrderService : IQuotationService { }
+
+public interface IReserveService : IQuotationService { }

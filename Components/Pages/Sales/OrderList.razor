@@ -44,7 +44,7 @@
                             <td>@x.OrderStatus</td>
                             <td>@x.ModifiedTime?.ToString("dd/MM/yyyy HH:mm")</td>
                             <td><div class="ub-master-row-actions">
-                                @if (CanConvert && x.OrderStatus == "Open" && !x.IsCancel && _canAddSales) { <MasterButton Text="→ ใบสั่งขาย" Small="true" OnClick="() => ConvertRow(x.OrderId)" /> }
+                                @if (x.OrderStatus == "Open" && !x.IsCancel) { foreach (var t in _convertOk) { var target = t; <MasterButton Text="@ConvertText(target)" Small="true" OnClick="() => ConvertRow(target, x.OrderId)" /> } }
                                 <MasterButton Text="พิมพ์" Small="true" OnClick="() => PrintRow(x.OrderId)" />
                                 @if (_canEdit) { <MasterButton Text="แก้ไข" Small="true" OnClick="() => Edit(x.OrderId)" /> }
                                 @if (_canDelete) { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => Delete(x)" /> }
@@ -64,14 +64,15 @@
 @code {
     [Parameter, EditorRequired] public UB.Web.Models.Quotation.OrderDocKind Kind { get; set; } = UB.Web.Models.Quotation.OrderDocKind.Quotation;
     [Parameter, EditorRequired] public UB.Web.Services.Quotation.IQuotationService Service { get; set; } = default!;
-    /// <summary>Quotation list only: show "สร้างใบสั่งขาย" on each row.</summary>
-    [Parameter] public bool CanConvert { get; set; }
+    /// <summary>Make-order targets offered on each Open row (e.g. Quotation → Reserve, Sales order).</summary>
+    [Parameter] public IReadOnlyList<UB.Web.Models.Quotation.OrderDocKind> ConvertTargets { get; set; } = [];
+    private readonly List<UB.Web.Models.Quotation.OrderDocKind> _convertOk = [];
 
     List<QuotationListRow> _items = [];
     QuotationListRow? _delete;
     string _search = "", _status = "";
     string? _error;
-    bool _loading, _deleting, _canAdd, _canEdit, _canDelete, _canAddSales;
+    bool _loading, _deleting, _canAdd, _canEdit, _canDelete;
     int _page = 1, _size = 50, _total;
 
     protected override async Task OnInitializedAsync()
@@ -79,7 +80,8 @@
         var p = await PermissionService.GetAsync(Kind.BaseRoute);
         if (p is null) { _error = $"คุณไม่มีสิทธิ์เข้าใช้งานหน้า{Kind.Label}"; return; }
         _canAdd = p.CanAdd; _canEdit = p.CanEdit; _canDelete = p.CanDelete;
-        if (CanConvert) _canAddSales = (await PermissionService.GetAsync("/sales-order"))?.CanAdd == true;
+        foreach (var t in ConvertTargets)
+            if ((await PermissionService.GetAsync(t.BaseRoute))?.CanAdd == true) _convertOk.Add(t);
         await LoadAsync();
     }
     async Task LoadAsync()
@@ -94,7 +96,8 @@
     async Task KeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Enter") await SearchAsync(); }
     async Task GoPage(int p) { if (p < 1 || p == _page) return; _page = p; await LoadAsync(); }
     async Task ChangeSize(int s) { if (s is not (25 or 50 or 100 or 200)) return; _size = s; _page = 1; await LoadAsync(); }
-    void ConvertRow(long id) => Navigation.NavigateTo($"/sales-order/edit?from={id}");
+    static string ConvertText(UB.Web.Models.Quotation.OrderDocKind t) => "→ " + t.Label;
+    void ConvertRow(UB.Web.Models.Quotation.OrderDocKind target, long id) => Navigation.NavigateTo($"{target.BaseRoute}/edit?from={id}&src={Kind.TableId}");
     void PrintRow(long id) => Navigation.NavigateTo($"{Kind.BaseRoute}/print/{id}");
     void Add() => Navigation.NavigateTo($"{Kind.BaseRoute}/edit");
     void Edit(long id) => Navigation.NavigateTo($"{Kind.BaseRoute}/edit/{id}");

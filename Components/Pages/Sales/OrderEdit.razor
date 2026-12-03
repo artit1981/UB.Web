@@ -274,8 +274,9 @@
     [Parameter, EditorRequired] public UB.Web.Models.Quotation.OrderDocKind Kind { get; set; } = UB.Web.Models.Quotation.OrderDocKind.Quotation;
     [Parameter, EditorRequired] public UB.Web.Services.Quotation.IQuotationService Service { get; set; } = default!;
     [Parameter] public long OrderId { get; set; }
-    /// <summary>Sales order only: id of the quotation to convert.</summary>
-    [Parameter] public long? FromQuotationId { get; set; }
+    /// <summary>Make-order: id and TableID of the source document to convert.</summary>
+    [Parameter] public long? FromId { get; set; }
+    [Parameter] public long? FromTableId { get; set; }
 
     private long _id;
     private OrderHeader? _o;
@@ -328,10 +329,10 @@
             _shipRule = await MasterOptionsAsync("ShipingRule");
             _quoRemark = await MasterOptionsAsync("QuotationRemark");
 
-            if (_id == 0 && FromQuotationId > 0 && Service is UB.Web.Services.Quotation.ISalesOrderService so)
+            if (_id == 0 && FromId > 0 && FromTableId > 0)
             {
-                _o = await so.BuildFromQuotationAsync(FromQuotationId.Value);
-                if (_o is null) { _error = "ไม่พบใบเสนอราคาต้นทาง"; _canSave = false; return; }
+                _o = await Service.BuildFromSourceAsync(FromId.Value, FromTableId.Value);
+                if (_o is null) { _error = "ไม่พบเอกสารต้นทาง"; _canSave = false; return; }
                 _o.OrderCode = await Service.GetNextCodeAsync();
                 Recalc();
             }
