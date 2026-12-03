@@ -299,10 +299,7 @@
                 <div class="company-form-grid">
                     <div class="field">
                         <label>วันที่จดทะเบียน</label>
-                        <input class="ub-input"
-                               type="date"
-                               value="@FormatDateInput(_company.RegisterDate)"
-                               @onchange="SetRegisterDate" />
+                        <DateInput Value="_company.RegisterDate" ValueChanged="d => _company.RegisterDate = d" />
                     </div>
 
                     <div class="field">

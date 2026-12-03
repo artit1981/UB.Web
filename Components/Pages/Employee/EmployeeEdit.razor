@@ -76,9 +76,7 @@
                             <input class="ub-input" @bind="_employee.NickName" />
                         </MasterField>
                         <MasterField Label="วันที่เริ่มงาน">
-                            <input class="ub-input" type="date"
-                                   value="@FormatDateInput(_employee.StartDate)"
-                                   @onchange="SetStartDate" />
+                            <DateInput Value="_employee.StartDate" ValueChanged="d => _employee.StartDate = d" />
                         </MasterField>
                         <MasterField Label="สถานะการทำงาน">
                             <select class="ub-input" @bind="_employee.WorkingStatus">

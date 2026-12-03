@@ -29,11 +29,11 @@
     <MasterCard Title="เงื่อนไขการค้นหา">
         <div class="ub-master-form-grid">
             <MasterField Label="วันเริ่มต้น">
-                <input class="ub-input" type="date" @bind="_startDate" disabled="@_loading" />
+                <DateInput Value="_startDate" ValueChanged="d => _startDate = d ?? _startDate" Disabled="@_loading" />
             </MasterField>
 
             <MasterField Label="วันสิ้นสุด">
-                <input class="ub-input" type="date" @bind="_endDate" disabled="@_loading" />
+                <DateInput Value="_endDate" ValueChanged="d => _endDate = d ?? _endDate" Disabled="@_loading" />
             </MasterField>
 
             <MasterField Label="ผู้ใช้งาน">
