@@ -23,6 +23,8 @@ public class QuotationService : IQuotationService
     protected virtual string Route => "/quotation";
     protected virtual string Label => "ใบเสนอราคา";
     protected virtual bool UsesQuotationDays => true;
+    /// <summary>Legacy CheckIsUseStock: 0 = no stock movement, 1 = sales order (sum-stock location).</summary>
+    protected virtual int StockMode => 0;
     protected virtual string NewMakePoStatus => "";       // Reserve starts as "Waiting" (legacy)
 
     protected readonly IDbContextFactory<UBDbContext> _dbFactory;
@@ -313,6 +315,8 @@ public class QuotationService : IQuotationService
 
             // lines: soft-delete removed, update existing, insert new (ProductListID = MAX+1)
             var existing = await db.OrderLines.Where(x => x.RefId == e.OrderId && x.RefTable == RefTable && (x.IsDelete ?? 0) == 0).ToListAsync(ct);
+            var oldSnap = existing.Select(x => new StockLine(x.ProductId ?? 0, x.UnitId ?? 0, x.UnitMainId ?? 0, x.Units ?? 0, x.AdjustUnit ?? 0)).ToList();
+            var savedRows = new List<OrderLine>();
             var keep = lines.Where(l => l.ProductListId > 0).Select(l => l.ProductListId).ToHashSet();
             foreach (var old in existing.Where(x => !keep.Contains(x.ProductListId))) old.IsDelete = 1;
             var nextId = (await db.OrderLines.MaxAsync(x => (long?)x.ProductListId, ct) ?? 0) + 1;
@@ -331,6 +335,7 @@ public class QuotationService : IQuotationService
                     };
                     db.OrderLines.Add(row);
                 }
+                savedRows.Add(row);
                 row.Seq = seq++;
                 row.ProductId = l.ProductId.GetValueOrDefault(); row.ProductName = l.ProductName!.Trim(); row.ProductNameExt = l.ProductNameExt ?? "";
                 row.UnitId = l.UnitId; row.UnitMainId = l.UnitMainId.GetValueOrDefault() > 0 ? l.UnitMainId : l.UnitId;
@@ -339,6 +344,8 @@ public class QuotationService : IQuotationService
                 row.Discount = l.Discount.GetValueOrDefault(); row.Total = l.Total; row.Remark = l.Remark?.Trim() ?? "";
             }
             await db.SaveChangesAsync(ct);
+            if (StockMode > 0)
+                await ApplyStockAsync(db, e, oldSnap, savedRows.Select(r => new StockLine(r.ProductId ?? 0, r.UnitId ?? 0, r.UnitMainId ?? 0, r.Units ?? 0, r.AdjustUnit ?? 0)).ToList(), uid, ct);
             await tr.CommitAsync(ct);
             c.OrderId = e.OrderId;
         }
@@ -420,14 +427,81 @@ public class QuotationService : IQuotationService
         if (!p.CanDelete) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์ลบ{Label}");
         var uid = await CurrentUserIdAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await using var tr = await db.Database.BeginTransactionAsync(ct);
         var e = await db.OrderHeaders.FirstOrDefaultAsync(x => x.OrderId == orderId && x.TableId == TableId && (x.IsDelete ?? 0) == 0, ct);
         if (e is null) return;
         e.IsDelete = 1; e.ModifiedBy = uid; e.ModifiedTime = DateTime.Now;
         await db.SaveChangesAsync(ct);
+        if (StockMode > 0 && (e.IsCancel ?? 0) == 0)
+        {
+            // legacy ModeDelete: the stock taken by the document is returned
+            var live = await db.OrderLines.AsNoTracking().Where(x => x.RefId == orderId && x.RefTable == RefTable && (x.IsDelete ?? 0) == 0 && (x.IsShow ?? 1) == 1)
+                .Select(x => new StockLine(x.ProductId ?? 0, x.UnitId ?? 0, x.UnitMainId ?? 0, x.Units ?? 0, x.AdjustUnit ?? 0)).ToListAsync(ct);
+            await ApplyStockAsync(db, e, live, new List<StockLine>(), uid, ct);
+        }
         // legacy: deleting a converted document re-opens its source documents
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE Orders SET OrderStatus = 'Open' WHERE IsCancel = 0 AND OrderID IN (SELECT RefOrderID FROM OrdersRef WHERE OrderID = {0} AND IsDelete = 0)", new object[] { orderId }, ct);
         await db.Database.ExecuteSqlRawAsync("DELETE FROM OrdersRef WHERE OrderID = {0}", new object[] { orderId }, ct);
+        await tr.CommitAsync(ct);
+    }
+
+    // ---- stock (legacy OrderSDAO.UpdateStock, mode 1 = sum-stock location) ----
+    protected sealed record StockLine(long ProductId, long UnitId, long UnitMainId, long Units, long AdjustUnit);
+
+    /// <summary>
+    /// Net stock change = old lines given back − new lines taken. The legacy form takes AdjustUnit of the ordered unit
+    /// and, when the main unit differs, Units of the main unit. Runs inside the caller's transaction.
+    /// </summary>
+    private async Task ApplyStockAsync(UBDbContext db, OrderHeader order, List<StockLine> oldLines, List<StockLine> newLines, long uid, CancellationToken ct)
+    {
+        var net = new Dictionary<(long Product, long Unit), long>();
+        void Add(StockLine l, int sign)
+        {
+            if (l.ProductId <= 0) return;
+            net[(l.ProductId, l.UnitId)] = net.GetValueOrDefault((l.ProductId, l.UnitId)) + sign * l.AdjustUnit;
+            if (l.UnitMainId > 0 && l.UnitMainId != l.UnitId)
+                net[(l.ProductId, l.UnitMainId)] = net.GetValueOrDefault((l.ProductId, l.UnitMainId)) + sign * l.Units;
+        }
+        foreach (var l in oldLines) Add(l, +1);
+        foreach (var l in newLines) Add(l, -1);
+        var changes = net.Where(x => x.Value != 0).ToList();
+        if (changes.Count == 0) return;
+
+        var sumLoc = await db.RunningFormats.AsNoTracking().Where(x => x.MenuId == TableId).Select(x => x.LocationDTLID).FirstOrDefaultAsync(ct) ?? 0;
+        if (sumLoc <= 0) throw new InvalidOperationException("กรุณาระบุคลังรวม (หน้า running format)");
+
+        // stock check (legacy "สินค้าในสต๊อกไม่เพียงพอ")
+        var shortage = new List<string>();
+        foreach (var ((product, unit), delta) in changes.Where(x => x.Value < 0))
+        {
+            var have = (await db.Database.SqlQueryRaw<long>(
+                "SELECT CAST(ISNULL(SUM(Units), 0) AS bigint) AS Value FROM Product_Stock WHERE ProductID = {0} AND UnitID = {1} AND LocationDTLID = {2} AND IsSumStock = 1",
+                product, unit, sumLoc).ToListAsync(ct)).FirstOrDefault();
+            if (have + delta < 0)
+            {
+                var code = await db.Products.AsNoTracking().Where(p => p.ProductId == product).Select(p => p.ProductCode).FirstOrDefaultAsync(ct);
+                shortage.Add($"{code} (คงเหลือ {have:N0} ต้องการ {-delta:N0})");
+            }
+        }
+        if (shortage.Count > 0)
+            throw new InvalidOperationException("สินค้าในสต๊อกไม่เพียงพอ — ควรทำใบสั่งจองแทน: " + string.Join(", ", shortage));
+
+        var userName = await db.AdminUsers.AsNoTracking().Where(x => x.UserId == uid).Select(x => x.UserName).FirstOrDefaultAsync(ct) ?? "";
+        foreach (var ((product, unit), delta) in changes)
+        {
+            var updated = await db.Database.ExecuteSqlRawAsync(
+                "UPDATE Product_Stock SET Units = Units + {0} WHERE ProductID = {1} AND UnitID = {2} AND LocationDTLID = {3} AND IsSumStock = 1",
+                new object[] { delta, product, unit, sumLoc }, ct);
+            var costType = await db.Products.AsNoTracking().Where(p => p.ProductId == product).Select(p => p.CostType).FirstOrDefaultAsync(ct) ?? 0;
+            if (updated == 0)
+                await db.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO Product_Stock (ProductID, UnitID, LocationDTLID, Units, CostType, Lot, Cost, IsSumStock) VALUES ({0}, {1}, {2}, {3}, {4}, 1, 0, 1)",
+                    new object[] { product, unit, sumLoc, delta, costType }, ct);
+            await db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO Product_Stock_Log (ProductID, UnitID, LocationDTLID, Units, CostType, Lot, Cost, IsSumStock, OrderID, OrderCode, OrderBy) VALUES ({0}, {1}, {2}, {3}, {4}, 1, 0, 1, {5}, {6}, {7})",
+                new object[] { product, unit, sumLoc, delta, costType, order.OrderId, order.OrderCode ?? "", userName }, ct);
+        }
     }
 
     // ---- lookups ----

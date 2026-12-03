@@ -18,6 +18,7 @@ public sealed class SalesOrderService : QuotationService, ISalesOrderService
     protected override string Route => "/sales-order";
     protected override string Label => "ใบสั่งขาย";
     protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 1;   // legacy CheckIsUseStock = 1 (sum stock)
 
     public SalesOrderService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
