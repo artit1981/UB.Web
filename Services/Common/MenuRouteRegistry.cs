@@ -149,6 +149,22 @@ public static class MenuRouteRegistry
             ["CustomerGroupControl"] = "/master/customer-group",
             ["กลุ่มลูกค้า"] = "/master/customer-group",
             ["สกุลเงิน"] = "/master/currency",
+            ["CriterionPrice"] = "/master/criterion-price",
+            ["CriterionPriceControl"] = "/master/criterion-price",
+            ["CriterionPriceBar"] = "/master/criterion-price",
+            ["เกณฑ์ราคา"] = "/master/criterion-price",
+            ["CompanyType"] = "/master/company-type",
+            ["CompanyTypeControl"] = "/master/company-type",
+            ["CompanyTypeBar"] = "/master/company-type",
+            ["ประเภทบริษัท"] = "/master/company-type",
+            ["IndustryType"] = "/master/industry-type",
+            ["IndustryTypeControl"] = "/master/industry-type",
+            ["IndustryTypeBar"] = "/master/industry-type",
+            ["ประเภทอุตสาหกรรม"] = "/master/industry-type",
+            ["BusinessType"] = "/master/business-type",
+            ["BusinessTypeControl"] = "/master/business-type",
+            ["BusinessTypeBar"] = "/master/business-type",
+            ["ประเภทธุรกิจ"] = "/master/business-type",
             ["BankAccount"] = "/master/bank-account",
             ["BankAccountControl"] = "/master/bank-account",
             ["บัญชีธนาคาร"] = "/master/bank-account",
@@ -176,6 +192,16 @@ public static class MenuRouteRegistry
         // Database menu names in the legacy application are not required
         // to be identical to the display caption. Keep the registry as the
         // primary mapping, but support stable aliases used by the old app.
+        // Must precede the generic "company" alias below, otherwise
+        // CompanyType / ประเภทบริษัท would resolve to the company screen.
+        if (key.Contains("companytype", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("company type", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("ประเภทบริษัท", StringComparison.OrdinalIgnoreCase))
+        {
+            route = "/master/company-type";
+            return true;
+        }
+
         if (key.Contains("company", StringComparison.OrdinalIgnoreCase) ||
             key.Contains("บริษัท", StringComparison.OrdinalIgnoreCase))
         {
