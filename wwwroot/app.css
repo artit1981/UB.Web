@@ -2228,3 +2228,30 @@ textarea.ub-master-input{min-height:90px;resize:vertical}
     .ub-mega-backdrop { animation: none; }
     .ub-mega-item { transition: none; }
 }
+
+/* favourites / recents */
+.ub-mega-divider { height: 1px; margin: 6px 6px; background: #d6e4f2; }
+
+.ub-mega-card { position: relative; min-width: 0; }
+.ub-mega-card .ub-mega-item { width: 100%; padding-right: 40px; }
+
+.ub-mega-star {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #b3c2d1;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    transition: color .12s ease, background .12s ease, transform .12s ease;
+}
+
+.ub-mega-star:hover { background: #fff6dc; color: #d49a10; transform: translateY(-50%) scale(1.12); }
+.ub-mega-star.on { color: #e0a210; }
+.ub-mega-star:focus-visible { outline: 2px solid #4b96e0; outline-offset: 1px; }

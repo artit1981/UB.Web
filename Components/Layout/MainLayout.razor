@@ -4,6 +4,7 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.JSInterop
 @using UB.Web.Models.Authentication
 @using UB.Web.Models.Common
 @using UB.Web.Services.Common
@@ -15,6 +16,7 @@
 @inject NavigationManager Navigation
 @inject ICurrentCompanyContext CurrentCompanyContext
 @inject IDbContextFactory<UBDbContext> DbFactory
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 <div class="ub-layout">
 
@@ -179,12 +181,24 @@
 
         var filter = _navFilter.Trim();
         var searching = filter.Length > 0;
-        IEnumerable<MenuItemModel> source = searching
-            ? (activeSystemGroup?.Where(m => MatchesMenu(m, filter)) ?? Enumerable.Empty<MenuItemModel>())
-            : (activeModuleGroup ?? Enumerable.Empty<MenuItemModel>());
-        var items = source.OrderBy(m => m.MenuDisplay, ThaiComparer).ToList();
+        var special = !searching && (_activeModule == FavoritesKey || _activeModule == RecentKey);
+        List<MenuItemModel> items;
+        if (special)
+        {
+            // Keep the saved order: favourites as added, recents newest first.
+            items = ResolveMenus(_activeModule == FavoritesKey ? _favorites : _recents);
+        }
+        else
+        {
+            IEnumerable<MenuItemModel> source = searching
+                ? (activeSystemGroup?.Where(m => MatchesMenu(m, filter)) ?? Enumerable.Empty<MenuItemModel>())
+                : (activeModuleGroup ?? Enumerable.Empty<MenuItemModel>());
+            items = source.OrderBy(m => m.MenuDisplay, ThaiComparer).ToList();
+        }
         var panelTitle = searching
             ? $"ผลการค้นหาใน {_activeSystem}"
+            : _activeModule == FavoritesKey ? "รายการโปรด"
+            : _activeModule == RecentKey ? "ใช้ล่าสุด"
             : (string.IsNullOrWhiteSpace(activeModuleGroup?.Key) ? _activeSystem : activeModuleGroup!.Key);
 
         <button type="button"
@@ -204,10 +218,26 @@
                     </div>
 
                     <div class="ub-mega-modules">
+                        <button type="button"
+                                class="ub-mega-module tone-6 @(!searching && _activeModule == FavoritesKey ? "active" : "")"
+                                @onclick="() => SelectModule(FavoritesKey)">
+                            <span class="ub-mega-chip">★</span>
+                            <span class="ub-mega-module-name">รายการโปรด</span>
+                            <span class="ub-mega-count">@ResolveMenus(_favorites).Count</span>
+                        </button>
+                        <button type="button"
+                                class="ub-mega-module tone-5 @(!searching && _activeModule == RecentKey ? "active" : "")"
+                                @onclick="() => SelectModule(RecentKey)">
+                            <span class="ub-mega-chip">◷</span>
+                            <span class="ub-mega-module-name">ใช้ล่าสุด</span>
+                            <span class="ub-mega-count">@ResolveMenus(_recents).Count</span>
+                        </button>
+                        <div class="ub-mega-divider"></div>
+
                         @foreach (var moduleGroup in moduleGroups)
                         {
                             var moduleName = string.IsNullOrWhiteSpace(moduleGroup.Key) ? "ทั่วไป" : moduleGroup.Key;
-                            var isActive = !searching && string.Equals(moduleGroup.Key, activeModuleGroup?.Key, StringComparison.OrdinalIgnoreCase);
+                            var isActive = !searching && !special && string.Equals(moduleGroup.Key, activeModuleGroup?.Key, StringComparison.OrdinalIgnoreCase);
                             <button type="button"
                                     class="ub-mega-module tone-@Tone(moduleName) @(isActive ? "active" : "")"
                                     @onclick="() => SelectModule(moduleGroup.Key)">
@@ -223,7 +253,7 @@
                     <div class="ub-mega-head">
                         <div class="ub-mega-title">
                             <h2>@panelTitle</h2>
-                            <p>@(searching ? $"พบ {items.Count} เมนู" : "เลือกเมนูที่ต้องการใช้งาน")</p>
+                            <p>@(searching ? $"พบ {items.Count} เมนู" : special ? "เมนูของคุณจากทุกระบบ" : "เลือกเมนูที่ต้องการใช้งาน")</p>
                         </div>
 
                         <div class="ub-mega-filter">
@@ -245,28 +275,53 @@
 
                     @if (items.Count == 0)
                     {
-                        <div class="ub-mega-empty">ไม่พบเมนูที่ตรงกับ “@filter”</div>
+                        <div class="ub-mega-empty">
+                            @if (searching)
+                            {
+                                <span>ไม่พบเมนูที่ตรงกับ “@filter”</span>
+                            }
+                            else if (_activeModule == FavoritesKey)
+                            {
+                                <span>ยังไม่มีรายการโปรด — กดดาว ☆ ที่การ์ดเมนูเพื่อเพิ่ม</span>
+                            }
+                            else if (_activeModule == RecentKey)
+                            {
+                                <span>ยังไม่มีเมนูที่ใช้ล่าสุด</span>
+                            }
+                            else
+                            {
+                                <span>ไม่มีเมนูในโมดูลนี้</span>
+                            }
+                        </div>
                     }
                     else
                     {
                         <div class="ub-mega-items">
                             @foreach (var menu in items)
                             {
-                                <button type="button"
-                                        class="ub-mega-item tone-@Tone(menu.Module ?? menu.System) @(IsActiveMenu(menu) ? "active" : "")"
-                                        disabled="@(!menu.IsEnable)"
-                                        title="@menu.MenuDisplay"
-                                        @onclick="() => OpenMenu(menu)">
-                                    <span class="ub-mega-chip">@GetMenuIcon(menu)</span>
-                                    <span class="ub-mega-text">
-                                        <strong>@menu.MenuDisplay</strong>
-                                        @if (searching && !string.IsNullOrWhiteSpace(menu.Module))
-                                        {
-                                            <small>@menu.Module</small>
-                                        }
-                                    </span>
-                                    <span class="ub-mega-arrow">›</span>
-                                </button>
+                                var isFavorite = _favorites.Contains(menu.MenuId);
+                                <div class="ub-mega-card">
+                                    <button type="button"
+                                            class="ub-mega-item tone-@Tone(menu.Module ?? menu.System) @(IsActiveMenu(menu) ? "active" : "")"
+                                            disabled="@(!menu.IsEnable)"
+                                            title="@menu.MenuDisplay"
+                                            @onclick="() => OpenMenu(menu)">
+                                        <span class="ub-mega-chip">@GetMenuIcon(menu)</span>
+                                        <span class="ub-mega-text">
+                                            <strong>@menu.MenuDisplay</strong>
+                                            @if (searching || special)
+                                            {
+                                                <small>@($"{menu.System}{(string.IsNullOrWhiteSpace(menu.Module) ? "" : " › " + menu.Module)}")</small>
+                                            }
+                                        </span>
+                                    </button>
+                                    <button type="button"
+                                            class="ub-mega-star @(isFavorite ? "on" : "")"
+                                            title="@(isFavorite ? "นำออกจากรายการโปรด" : "เพิ่มในรายการโปรด")"
+                                            aria-label="@(isFavorite ? "นำออกจากรายการโปรด" : "เพิ่มในรายการโปรด")"
+                                            aria-pressed="@(isFavorite ? "true" : "false")"
+                                            @onclick="() => ToggleFavorite(menu)">@(isFavorite ? "★" : "☆")</button>
+                                </div>
                             }
                         </div>
                     }
@@ -433,6 +488,90 @@
     private string? _activeModule;
     private bool _showContextNav;
     private string _navFilter = string.Empty;
+
+    // Per-user favourites / recents, stored in the browser (localStorage),
+    // keyed by user id, so no database change is required.
+    private const string FavoritesKey = "__fav";
+    private const string RecentKey = "__recent";
+    private const int MaxRecents = 8;
+    private List<long> _favorites = new();
+    private List<long> _recents = new();
+
+    private string NavStorageKey => $"ub.nav.{_currentUser?.UserId ?? 0}";
+
+    private sealed class NavState
+    {
+        public List<long> F { get; set; } = new();
+        public List<long> R { get; set; } = new();
+    }
+
+    private List<MenuItemModel> ResolveMenus(IEnumerable<long> ids)
+    {
+        var byId = _menus
+            .Where(x => x.IsVisible)
+            .GroupBy(x => x.MenuId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        // ids that are no longer permitted / no longer exist are skipped
+        return ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _currentUser is null)
+            return;
+
+        try
+        {
+            var json = await JS.InvokeAsync<string?>("ubNav.load", NavStorageKey);
+            if (!string.IsNullOrWhiteSpace(json))
+            {
+                var state = System.Text.Json.JsonSerializer.Deserialize<NavState>(json);
+                if (state is not null)
+                {
+                    _favorites = state.F ?? new();
+                    _recents = state.R ?? new();
+                    StateHasChanged();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            // storage unavailable or corrupted: start with empty lists
+        }
+    }
+
+    private async Task SaveNavStateAsync()
+    {
+        try
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(new NavState { F = _favorites, R = _recents });
+            await JS.InvokeVoidAsync("ubNav.save", NavStorageKey, json);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // best effort only
+        }
+    }
+
+    private void ToggleFavorite(MenuItemModel menu)
+    {
+        if (!_favorites.Remove(menu.MenuId))
+            _favorites.Add(menu.MenuId);
+
+        _ = SaveNavStateAsync();
+    }
+
+    private void TouchRecent(MenuItemModel menu)
+    {
+        _recents.Remove(menu.MenuId);
+        _recents.Insert(0, menu.MenuId);
+
+        if (_recents.Count > MaxRecents)
+            _recents.RemoveRange(MaxRecents, _recents.Count - MaxRecents);
+
+        _ = SaveNavStateAsync();
+    }
     private string _globalSearch = string.Empty;
 
     private static readonly StringComparer ThaiComparer =
@@ -766,6 +905,7 @@
 
         if (MenuRouteRegistry.TryGetRoute(menu, out var route))
         {
+            TouchRecent(menu);
             _sidebarOpen = false;
             Navigation.NavigateTo(route);
             return;
