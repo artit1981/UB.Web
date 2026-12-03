@@ -33,6 +33,7 @@ using UB.Web.Services.OpportunityStageMaster;
 using UB.Web.Services.ProvinceMaster;
 using UB.Web.Services.Territory;
 using UB.Web.Services.CreditGroup;
+using UB.Web.Services.CreditRole;
 using UB.Web.Services.Unit;
 using UB.Web.State;
 
@@ -216,6 +217,7 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<IProvinceService, ProvinceService>();
 
 builder.Services.AddScoped<ICreditGroupService, CreditGroupService>();
+builder.Services.AddScoped<ICreditRoleService, CreditRoleService>();
 
 builder.Services.AddScoped<
     IUnitService,

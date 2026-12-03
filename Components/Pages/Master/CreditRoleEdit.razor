@@ -1,0 +1,261 @@
+@page "/master/credit-role/edit"
+@page "/master/credit-role/edit/{CreditRoleId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using CreditRoleEntity = UB.Web.Data.Entities.CreditRole
+
+@inject UB.Web.Services.CreditRole.ICreditRoleService CreditRoleService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Note.INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_creditRoleId == 0 ? "เพิ่มรหัสเครดิต" : "แก้ไขรหัสเครดิต")</PageTitle>
+
+<MasterPage Title="@(_creditRoleId == 0 ? "เพิ่มรหัสเครดิต" : "แก้ไขรหัสเครดิต")"
+            Subtitle="@($"ข้อมูลรหัสเครดิต{(_creditRoleId != 0 ? $" · ID: {_creditRoleId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          OnClick="SaveAsync"
+                          Disabled="@_saving" />
+        }
+        <MasterButton Text="ยกเลิก" OnClick="Cancel" Disabled="@_saving" />
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <MasterButton Text="กลับรายการรหัสเครดิต" OnClick="Cancel" />
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_creditRole is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสรหัสเครดิต" Required="true">
+                            <input class="ub-input"
+                                   maxlength="20"
+                                   @bind="_creditRole.CreditRoleCode"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อรหัสเครดิต" Required="true">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_creditRole.NameThai"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อรหัสเครดิต (Eng)">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_creditRole.NameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="จำนวนวันเครดิต">
+                            <input class="ub-input"
+                                   type="number"
+                                   step="1"
+                                   min="0"
+                                   @bind="_creditRole.CreditDay"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea"
+                                      maxlength="100"
+                                      @bind="_creditRole.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_creditRole.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                            RefId="_creditRole.CreditRoleId"
+                            RefTable="CreditRole"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับรหัสเครดิตนี้" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_creditRole.CreditRoleId"
+                                      RefTable="CreditRole" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_creditRole.CreateBy"
+                                CreateByUserName="@_creditRole.CreateByUserName"
+                                CreateTime="@_creditRole.CreateTime"
+                                ModifiedById="@_creditRole.ModifiedBy"
+                                ModifiedByUserName="@_creditRole.ModifiedByUserName"
+                                ModifiedTime="@_creditRole.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? CreditRoleId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
+        "ผู้บันทึก"
+    ];
+
+    private long _creditRoleId;
+    private CreditRoleEntity? _creditRole;
+    private List<Note> _notes = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _creditRoleId = CreditRoleId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/credit-role");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลรหัสเครดิต";
+            return;
+        }
+
+        _canSave = _creditRoleId == 0 ? permission.CanAdd : permission.CanEdit;
+        if (!_canSave)
+        {
+            _error = _creditRoleId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มรหัสเครดิต"
+                : "คุณไม่มีสิทธิ์แก้ไขรหัสเครดิต";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            if (_creditRoleId == 0)
+            {
+                _creditRole = new CreditRoleEntity
+                {
+                    IsInActive = 0,
+                    IsDelete = 0
+                };
+            }
+            else
+            {
+                _creditRole = await CreditRoleService.GetByIdAsync(_creditRoleId);
+                if (_creditRole is null)
+                {
+                    _error = "ไม่พบข้อมูลรหัสเครดิตที่ต้องการแก้ไข";
+                    return;
+                }
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "CreditRole",
+                    _creditRoleId)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_creditRole is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_creditRole.CreditRoleCode))
+        {
+            _error = "กรุณาระบุรหัสรหัสเครดิต";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_creditRole.NameThai))
+        {
+            _error = "กรุณาระบุชื่อรหัสเครดิต";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if ((_creditRole.CreditDay ?? 0) < 0)
+        {
+            _error = "จำนวนวันต้องมากกว่าหรือเท่ากับ 0";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            await CreditRoleService.SaveAsync(_creditRole);
+            Navigation.NavigateTo("/master/credit-role");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        if (!_saving)
+            Navigation.NavigateTo("/master/credit-role");
+    }
+}

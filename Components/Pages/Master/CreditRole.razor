@@ -1,0 +1,253 @@
+@page "/master/credit-role"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Web
+@using UB.Web.Data.Entities
+@using UB.Web.Components.Shared
+@using CreditRoleEntity = UB.Web.Data.Entities.CreditRole
+
+@inject UB.Web.Services.CreditRole.ICreditRoleService CreditRoleService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>รหัสเครดิต</PageTitle>
+
+<MasterListPage Title="รหัสเครดิต"
+                Subtitle="จัดการข้อมูลรหัสเครดิต"
+                Error="@_error"
+                Loading="@_loading"
+                ItemCount="@_totalCount"
+                EnablePagination="true"
+                CurrentPage="@_currentPage"
+                PageSize="@_pageSize"
+                PageChanged="GoToPage"
+                PageSizeChanged="ChangePageSize">
+    <Actions>
+        <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canAdd)
+        {
+            <MasterButton Text="+ เพิ่มรหัสเครดิต" Variant="Primary" OnClick="AddItem" />
+        }
+    </Actions>
+
+    <SearchContent>
+        <input class="ub-input"
+               placeholder="รหัส / ชื่อรหัสเครดิต"
+               @bind="_searchText"
+               @bind:event="oninput"
+               @onkeydown="HandleSearchKeyDown" />
+    </SearchContent>
+
+    <FilterActions>
+        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="SearchAsync" />
+        <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearSearch" />
+    </FilterActions>
+
+    <EmptyContent>
+        <div class="ub-master-empty">ไม่พบข้อมูลรหัสเครดิต</div>
+    </EmptyContent>
+
+    <TableContent>
+        <div class="ub-master-table-wrap">
+            <table class="ub-master-table">
+                <thead>
+                    <tr>
+                        <th class="col-id">ID</th>
+                        <th>รหัสรหัสเครดิต</th>
+                        <th>ชื่อรหัสเครดิต</th>
+                        <th>ชื่อรหัสเครดิต (Eng)</th>
+                        <th class="col-amount">จำนวนวัน</th>
+                        <th class="col-status">สถานะ</th>
+                        <th class="col-date">แก้ไขล่าสุด</th>
+                        <th class="col-action">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _items)
+                    {
+                        <tr>
+                            <td class="col-id">@item.CreditRoleId</td>
+                            <td>@item.CreditRoleCode</td>
+                            <td class="ub-master-name">@item.NameThai</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.NameEng) ? "-" : item.NameEng)</td>
+                            <td class="col-amount" style="text-align:right">@(item.CreditDay ?? 0)</td>
+                            <td class="col-status">
+                                <MasterStatusBadge Active="@((item.IsInActive ?? 0) == 0)" />
+                            </td>
+                            <td class="col-date">@FormatDate(item.ModifiedTime)</td>
+                            <td class="col-action">
+                                <div class="ub-master-row-actions">
+                                    @if (_canEdit)
+                                    {
+                                        <MasterButton Text="แก้ไข" Small="true" OnClick="@(() => EditItem(item.CreditRoleId))" />
+                                    }
+                                    @if (_canDelete)
+                                    {
+                                        <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="@(() => AskDelete(item))" />
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </TableContent>
+</MasterListPage>
+
+<MasterDeleteDialog Visible="@(_deleteTarget is not null)"
+                    ItemName="@(_deleteTarget?.NameThai ?? string.Empty)"
+                    BodyPrefix="ต้องการลบรหัสเครดิต"
+                    Busy="@_deleting"
+                    OnConfirm="DeleteAsync"
+                    OnCancel="CloseDelete" />
+
+@code {
+    private int _currentPage = 1;
+    private int _pageSize = 50;
+    private int _totalCount;
+
+    private List<CreditRoleEntity> _items = [];
+    private string _searchText = string.Empty;
+    private bool _loading;
+    private bool _deleting;
+    private string? _error;
+    private CreditRoleEntity? _deleteTarget;
+
+    private bool _canAdd;
+    private bool _canEdit;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var menu = await MenuPermissionService.GetAsync("/master/credit-role");
+
+        if (menu is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลรหัสเครดิต";
+            return;
+        }
+
+        _canAdd = menu.CanAdd;
+        _canEdit = menu.CanEdit;
+        _canDelete = menu.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var result = await CreditRoleService.GetPageAsync(_searchText, _currentPage, _pageSize);
+            _items = result.Items.ToList();
+            _totalCount = result.TotalCount;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+            if (_currentPage > totalPages)
+            {
+                _currentPage = totalPages;
+                result = await CreditRoleService.GetPageAsync(_searchText, _currentPage, _pageSize);
+                _items = result.Items.ToList();
+                _totalCount = result.TotalCount;
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _items = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            _currentPage = 1;
+            await LoadAsync();
+        }
+    }
+
+    private async Task ClearSearch()
+    {
+        _searchText = string.Empty;
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private void AddItem()
+    {
+        if (_canAdd)
+            Navigation.NavigateTo("/master/credit-role/edit");
+    }
+
+    private void EditItem(long id)
+    {
+        if (_canEdit)
+            Navigation.NavigateTo($"/master/credit-role/edit/{id}");
+    }
+
+    private void AskDelete(CreditRoleEntity item)
+    {
+        if (_canDelete)
+            _deleteTarget = item;
+    }
+
+    private void CloseDelete()
+    {
+        if (!_deleting)
+            _deleteTarget = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null || _deleting)
+            return;
+
+        _deleting = true;
+        _error = null;
+
+        try
+        {
+            await CreditRoleService.DeleteAsync(_deleteTarget.CreditRoleId);
+            _deleteTarget = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private static string FormatDate(DateTime? value)
+        => value?.ToString("dd/MM/yyyy HH:mm") ?? "-";
+
+    private async Task SearchAsync()
+    {
+        _currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page == _currentPage) return;
+        _currentPage = page;
+        await LoadAsync();
+    }
+
+    private async Task ChangePageSize(int pageSize)
+    {
+        if (pageSize is not (25 or 50 or 100)) pageSize = 50;
+        _pageSize = pageSize;
+        _currentPage = 1;
+        await LoadAsync();
+    }
+}

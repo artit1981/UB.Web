@@ -27,6 +27,7 @@ public sealed class UBDbContext : DbContext
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<CreditGroup> CreditGroups => Set<CreditGroup>();
+    public DbSet<CreditRole> CreditRoles => Set<CreditRole>();
     public DbSet<ProductType> ProductTypes => Set<ProductType>();
     public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<Bank> Banks => Set<Bank>();
