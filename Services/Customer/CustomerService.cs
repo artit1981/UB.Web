@@ -225,6 +225,8 @@ public sealed class CustomerService : ICustomerService
         address ??= new Address();
         if (id.GetValueOrDefault() <= 0) { id = (await db.Addresses.MaxAsync(x => (long?)x.AddressId, ct) ?? 0) + 1; address.AddressId = id.Value; address.IsDelete = 0; db.Addresses.Add(address); }
         else { var e = await db.Addresses.FirstOrDefaultAsync(x => x.AddressId == id.Value, ct); if (e is null) { address.AddressId = id.Value; address.IsDelete = 0; db.Addresses.Add(address); } else db.Entry(e).CurrentValues.SetValues(address); }
+        // flush now: the next call (shipping address) computes MAX+1 from the database and must see this row
+        await db.SaveChangesAsync(ct);
         return id.Value;
     }
     private static async Task<long> SaveHistoryAsync(UBDbContext db, History? h, long? id, CancellationToken ct)
