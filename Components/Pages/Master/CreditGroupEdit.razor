@@ -1,0 +1,261 @@
+@page "/master/credit-group/edit"
+@page "/master/credit-group/edit/{CreditGroupId:long}"
+@rendermode InteractiveServer
+
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Data.Entities
+@using CreditGroupEntity = UB.Web.Data.Entities.CreditGroup
+
+@inject UB.Web.Services.CreditGroup.ICreditGroupService CreditGroupService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject UB.Web.Services.Note.INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_creditGroupId == 0 ? "เพิ่มกลุ่มวงเงิน" : "แก้ไขกลุ่มวงเงิน")</PageTitle>
+
+<MasterPage Title="@(_creditGroupId == 0 ? "เพิ่มกลุ่มวงเงิน" : "แก้ไขกลุ่มวงเงิน")"
+            Subtitle="@($"ข้อมูลกลุ่มวงเงิน{(_creditGroupId != 0 ? $" · ID: {_creditGroupId}" : string.Empty)}")"
+            Tabs="Tabs"
+            ActiveTab="_activeTab"
+            ActiveTabChanged="OnTabChanged"
+            Error="@_error">
+    <Actions>
+        @if (_canSave)
+        {
+            <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")"
+                          Variant="Primary"
+                          OnClick="SaveAsync"
+                          Disabled="@_saving" />
+        }
+        <MasterButton Text="ยกเลิก" OnClick="Cancel" Disabled="@_saving" />
+    </Actions>
+
+    <ChildContent>
+        @if (!_canSave && _error is not null)
+        {
+            <MasterCard Title="ไม่สามารถแก้ไขข้อมูล">
+                <div>@_error</div>
+                <div class="ub-master-toolbar-actions" style="margin-top:14px;">
+                    <MasterButton Text="กลับรายการกลุ่มวงเงิน" OnClick="Cancel" />
+                </div>
+            </MasterCard>
+        }
+        else if (_loading)
+        {
+            <MasterCard>
+                <div class="ub-master-empty">กำลังโหลดข้อมูล...</div>
+            </MasterCard>
+        }
+        else if (_creditGroup is not null)
+        {
+            @if (_activeTab == "ข้อมูลทั่วไป")
+            {
+                <MasterCard Title="ข้อมูลทั่วไป">
+                    <div class="ub-master-form-grid">
+                        <MasterField Label="รหัสกลุ่มวงเงิน" Required="true">
+                            <input class="ub-input"
+                                   maxlength="20"
+                                   @bind="_creditGroup.CreditGroupCode"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อกลุ่มวงเงิน" Required="true">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_creditGroup.NameThai"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="ชื่อกลุ่มวงเงิน (Eng)">
+                            <input class="ub-input"
+                                   maxlength="50"
+                                   @bind="_creditGroup.NameEng"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="วงเงิน">
+                            <input class="ub-input"
+                                   type="number"
+                                   step="0.01"
+                                   min="0"
+                                   @bind="_creditGroup.CreditAmount"
+                                   disabled="@_saving" />
+                        </MasterField>
+
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea"
+                                      maxlength="100"
+                                      @bind="_creditGroup.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+
+                        <MasterField Label="สถานะ">
+                            <select class="ub-input"
+                                    @bind="_creditGroup.IsInActive"
+                                    disabled="@_saving">
+                                <option value="0">ใช้งาน</option>
+                                <option value="1">ไม่ใช้งาน</option>
+                            </select>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+            }
+            else if (_activeTab == "บันทึกข้อความ")
+            {
+                <NoteEditor Notes="_notes"
+                            RefId="_creditGroup.CreditGroupId"
+                            RefTable="CreditGroup"
+                            HelpText="บันทึกข้อความที่เกี่ยวข้องกับกลุ่มวงเงินนี้" />
+            }
+            else if (_activeTab == "ไฟล์แนบ")
+            {
+                <FileAttachmentEditor RefId="_creditGroup.CreditGroupId"
+                                      RefTable="CreditGroup" />
+            }
+            else if (_activeTab == "ผู้บันทึก")
+            {
+                <MasterCard Title="ข้อมูลการบันทึก">
+                    <AuditPanel CreateById="@_creditGroup.CreateBy"
+                                CreateByUserName="@_creditGroup.CreateByUserName"
+                                CreateTime="@_creditGroup.CreateTime"
+                                ModifiedById="@_creditGroup.ModifiedBy"
+                                ModifiedByUserName="@_creditGroup.ModifiedByUserName"
+                                ModifiedTime="@_creditGroup.ModifiedTime" />
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long? CreditGroupId { get; set; }
+
+    private static readonly string[] Tabs =
+    [
+        "ข้อมูลทั่วไป",
+        "บันทึกข้อความ",
+        "ไฟล์แนบ",
+        "ผู้บันทึก"
+    ];
+
+    private long _creditGroupId;
+    private CreditGroupEntity? _creditGroup;
+    private List<Note> _notes = [];
+    private string _activeTab = "ข้อมูลทั่วไป";
+    private bool _loading;
+    private bool _saving;
+    private bool _canSave;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _creditGroupId = CreditGroupId ?? 0;
+
+        var permission = await MenuPermissionService.GetAsync("/master/credit-group");
+        if (permission is null)
+        {
+            _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าข้อมูลกลุ่มวงเงิน";
+            return;
+        }
+
+        _canSave = _creditGroupId == 0 ? permission.CanAdd : permission.CanEdit;
+        if (!_canSave)
+        {
+            _error = _creditGroupId == 0
+                ? "คุณไม่มีสิทธิ์เพิ่มกลุ่มวงเงิน"
+                : "คุณไม่มีสิทธิ์แก้ไขกลุ่มวงเงิน";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            if (_creditGroupId == 0)
+            {
+                _creditGroup = new CreditGroupEntity
+                {
+                    IsInActive = 0,
+                    IsDelete = 0
+                };
+            }
+            else
+            {
+                _creditGroup = await CreditGroupService.GetByIdAsync(_creditGroupId);
+                if (_creditGroup is null)
+                {
+                    _error = "ไม่พบข้อมูลกลุ่มวงเงินที่ต้องการแก้ไข";
+                    return;
+                }
+
+                _notes = (await NoteService.GetByReferenceAsync(
+                    "CreditGroup",
+                    _creditGroupId)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnTabChanged(string tab)
+    {
+        _activeTab = tab;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_creditGroup is null || _saving)
+            return;
+
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_creditGroup.CreditGroupCode))
+        {
+            _error = "กรุณาระบุรหัสกลุ่มวงเงิน";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_creditGroup.NameThai))
+        {
+            _error = "กรุณาระบุชื่อกลุ่มวงเงิน";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        if ((_creditGroup.CreditAmount ?? 0) < 0)
+        {
+            _error = "วงเงินต้องมากกว่าหรือเท่ากับ 0";
+            _activeTab = "ข้อมูลทั่วไป";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            await CreditGroupService.SaveAsync(_creditGroup);
+            Navigation.NavigateTo("/master/credit-group");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        if (!_saving)
+            Navigation.NavigateTo("/master/credit-group");
+    }
+}

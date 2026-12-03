@@ -32,6 +32,7 @@ using UB.Web.Services.RunningFormatSN;
 using UB.Web.Services.OpportunityStageMaster;
 using UB.Web.Services.ProvinceMaster;
 using UB.Web.Services.Territory;
+using UB.Web.Services.CreditGroup;
 using UB.Web.Services.Unit;
 using UB.Web.State;
 
@@ -213,6 +214,8 @@ builder.Services.AddScoped<
     TerritoryService>();
 
 builder.Services.AddScoped<IProvinceService, ProvinceService>();
+
+builder.Services.AddScoped<ICreditGroupService, CreditGroupService>();
 
 builder.Services.AddScoped<
     IUnitService,
