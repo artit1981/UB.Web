@@ -410,9 +410,9 @@
                 <FileAttachmentEditor RefId="@_customer.CustomerId" RefTable="Accounts" />
             </MasterCard>
         }
-        else if (_tab == "History")
+        else if (_tab == "ข้อมูลส่วนตัว")
         {
-            <MasterCard Title="ประวัติ">
+            <MasterCard Title="ข้อมูลส่วนตัว">
                 <HistoryEditor Value="@_customer.History" />
             </MasterCard>
         }
@@ -429,7 +429,7 @@
     private bool _canSave;
     private string? _error;
 
-    private readonly string[] Tabs = ["ข้อมูลทั่วไป", "Credit Info", "ที่อยู่", "ที่อยู่จัดส่ง", "Note", "FileAttach", "History"];
+    private readonly string[] Tabs = ["ข้อมูลทั่วไป", "Credit Info", "ที่อยู่", "ที่อยู่จัดส่ง", "Note", "FileAttach", "ข้อมูลส่วนตัว"];
 
     private static readonly int[] _days = Enumerable.Range(1, 31).ToArray();
 
