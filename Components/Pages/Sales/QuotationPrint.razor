@@ -45,6 +45,7 @@ else
                 <div class="qp-strong">@_m.CustomerName</div>
                 <div>@_m.CustomerAddress</div>
                 <div>@_m.CustomerContact</div>
+                @if (_m.CustomerTaxId != "") { <div>เลขประจำตัวผู้เสียภาษี @_m.CustomerTaxId</div> }
             </div>
             <div class="qp-box qp-meta">
                 <div><span>เลขที่</span><b>@o.OrderCode</b></div>

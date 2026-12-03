@@ -26,6 +26,7 @@ public sealed class QuotationPrintModel
     public string CustomerCode { get; set; } = "";
     public string CustomerAddress { get; set; } = "";
     public string CustomerContact { get; set; } = "";
+    public string CustomerTaxId { get; set; } = "";
     public string SaleName { get; set; } = "";
     public string CreditRuleName { get; set; } = "";
     public string VatTypeName { get; set; } = "";

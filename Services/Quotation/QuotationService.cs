@@ -112,6 +112,9 @@ public sealed class QuotationService : IQuotationService
             m.CustomerName = !string.IsNullOrWhiteSpace(cust.CompanyName) ? cust.CompanyName! : $"{cust.Title}{cust.Firstname} {cust.LastName}".Trim();
             var a = cust.AddressId > 0 ? await db.Addresses.AsNoTracking().FirstOrDefaultAsync(x => x.AddressId == cust.AddressId, ct) : null;
             m.CustomerAddress = FormatAddress(a); m.CustomerContact = FormatContact(a);
+            // tax number lives in the personal-info (History) record, like legacy ucHistory
+            if (cust.HistoryId > 0)
+                m.CustomerTaxId = await db.Set<History>().AsNoTracking().Where(x => x.HistoryId == cust.HistoryId).Select(x => x.TaxId).FirstOrDefaultAsync(ct) ?? "";
         }
         if (o.EmpId > 0)
         {
