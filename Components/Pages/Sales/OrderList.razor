@@ -44,7 +44,7 @@
                             <td>@x.OrderStatus</td>
                             <td>@x.ModifiedTime?.ToString("dd/MM/yyyy HH:mm")</td>
                             <td><div class="ub-master-row-actions">
-                                @if (CanConvert && x.OrderStatus == "Open" && !x.IsCancel && _canAddSales) { <MasterButton Text="→ ใบสั่งขาย" Small="true" OnClick="() => Navigation.NavigateTo($"/sales-order/edit?from={x.OrderId}")" /> }
+                                @if (CanConvert && x.OrderStatus == "Open" && !x.IsCancel && _canAddSales) { <MasterButton Text="→ ใบสั่งขาย" Small="true" OnClick="() => ConvertRow(x.OrderId)" /> }
                                 <MasterButton Text="พิมพ์" Small="true" OnClick="() => PrintRow(x.OrderId)" />
                                 @if (_canEdit) { <MasterButton Text="แก้ไข" Small="true" OnClick="() => Edit(x.OrderId)" /> }
                                 @if (_canDelete) { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => Delete(x)" /> }
@@ -94,6 +94,7 @@
     async Task KeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Enter") await SearchAsync(); }
     async Task GoPage(int p) { if (p < 1 || p == _page) return; _page = p; await LoadAsync(); }
     async Task ChangeSize(int s) { if (s is not (25 or 50 or 100 or 200)) return; _size = s; _page = 1; await LoadAsync(); }
+    void ConvertRow(long id) => Navigation.NavigateTo($"/sales-order/edit?from={id}");
     void PrintRow(long id) => Navigation.NavigateTo($"{Kind.BaseRoute}/print/{id}");
     void Add() => Navigation.NavigateTo($"{Kind.BaseRoute}/edit");
     void Edit(long id) => Navigation.NavigateTo($"{Kind.BaseRoute}/edit/{id}");
