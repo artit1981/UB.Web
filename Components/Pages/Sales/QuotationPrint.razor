@@ -1,0 +1,118 @@
+@page "/quotation/print/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@using UB.Web.Services.Common
+@inject UB.Web.Services.Quotation.IQuotationService QuotationService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>ใบเสนอราคา @_m?.Order.OrderCode</PageTitle>
+
+<div class="qp-toolbar">
+    <button type="button" class="qp-btn qp-primary" @onclick="PrintAsync">🖨 พิมพ์</button>
+    <button type="button" class="qp-btn" @onclick="Back">กลับ</button>
+</div>
+
+@if (_error is not null)
+{
+    <div class="qp-error">@_error</div>
+}
+else if (_m is null)
+{
+    <div class="qp-error">กำลังโหลดข้อมูล...</div>
+}
+else
+{
+    var o = _m.Order;
+    <div class="qp-page">
+        <div class="qp-header">
+            <div class="qp-company">
+                <div class="qp-company-name">@_m.CompanyName</div>
+                <div>@_m.CompanyAddress</div>
+                <div>@_m.CompanyContact</div>
+                @if (_m.CompanyTaxId != "") { <div>เลขประจำตัวผู้เสียภาษี @_m.CompanyTaxId</div> }
+            </div>
+            <div class="qp-title">
+                <h1>ใบเสนอราคา</h1>
+                <div class="qp-sub">Quotation</div>
+            </div>
+        </div>
+
+        <div class="qp-info">
+            <div class="qp-box">
+                <div class="qp-label">ลูกค้า</div>
+                <div class="qp-strong">@_m.CustomerName</div>
+                <div>@_m.CustomerAddress</div>
+                <div>@_m.CustomerContact</div>
+            </div>
+            <div class="qp-box qp-meta">
+                <div><span>เลขที่</span><b>@o.OrderCode</b></div>
+                <div><span>วันที่</span><b>@o.OrderDate?.ToString("dd/MM/yyyy")</b></div>
+                <div><span>ยืนราคาถึง</span><b>@o.ExpireDate?.ToString("dd/MM/yyyy")</b></div>
+                <div><span>เงื่อนไขชำระเงิน</span><b>@_m.CreditRuleName</b></div>
+                <div><span>พนักงานขาย</span><b>@_m.SaleName</b></div>
+                @if (!string.IsNullOrWhiteSpace(o.PO)) { <div><span>PO ลูกค้า</span><b>@o.PO</b></div> }
+            </div>
+        </div>
+
+        <table class="qp-table">
+            <thead>
+                <tr><th style="width:6%">ลำดับ</th><th style="width:14%">รหัสสินค้า</th><th>รายการ</th><th style="width:8%">หน่วย</th><th class="r" style="width:8%">จำนวน</th><th class="r" style="width:13%">ราคา/หน่วย</th><th class="r" style="width:10%">ส่วนลด</th><th class="r" style="width:14%">จำนวนเงิน</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var l in _m.Lines)
+            {
+                <tr>
+                    <td class="c">@l.No</td><td>@l.Code</td>
+                    <td>@l.Name@if (l.Remark != "") { <div class="qp-note">@l.Remark</div> }</td>
+                    <td class="c">@l.Unit</td><td class="r">@l.Units.ToString("N0")</td>
+                    <td class="r">@l.Price.ToString("N2")</td><td class="r">@l.Discount.ToString("N2")</td><td class="r">@l.Total.ToString("N2")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+
+        <div class="qp-bottom">
+            <div class="qp-words">
+                <div class="qp-label">หมายเหตุ</div>
+                <div class="qp-remark">@o.Remark</div>
+                <div class="qp-label" style="margin-top:10px">จำนวนเงิน (ตัวอักษร)</div>
+                <div class="qp-strong">(@ThaiBahtText.Convert(o.GrandTotal ?? 0))</div>
+            </div>
+            <table class="qp-sum">
+                <tr><td>รวมเงิน</td><td class="r">@((o.Total ?? 0).ToString("N2"))</td></tr>
+                <tr><td>ส่วนลด</td><td class="r">@((o.DiscountAmount ?? 0).ToString("N2"))</td></tr>
+                <tr><td>ยอดหลังหักส่วนลด</td><td class="r">@_m.AfterDiscount.ToString("N2")</td></tr>
+                <tr><td>ภาษีมูลค่าเพิ่ม @((o.VatPercen ?? 0).ToString("0.##"))%</td><td class="r">@((o.VatAmount ?? 0).ToString("N2"))</td></tr>
+                <tr class="qp-grand"><td>ยอดรวมทั้งสิ้น @(_m.CurrencyName)</td><td class="r">@((o.GrandTotal ?? 0).ToString("N2"))</td></tr>
+            </table>
+        </div>
+
+        <div class="qp-sign">
+            <div><div class="line"></div>ผู้เสนอราคา<br /><small>วันที่ ____/____/______</small></div>
+            <div><div class="line"></div>ผู้อนุมัติ<br /><small>วันที่ ____/____/______</small></div>
+            <div><div class="line"></div>ลูกค้า (ผู้สั่งซื้อ)<br /><small>วันที่ ____/____/______</small></div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+    private QuotationPrintModel? _m;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (await PermissionService.GetAsync("/quotation") is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าใบเสนอราคา"; return; }
+            _m = await QuotationService.GetPrintAsync(OrderId);
+            if (_m is null) _error = "ไม่พบใบเสนอราคา";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+    private void Back() => Navigation.NavigateTo($"/quotation/edit/{OrderId}");
+}

@@ -1,0 +1,34 @@
+.qp-toolbar { display:flex; gap:8px; margin:12px auto; max-width:210mm; }
+.qp-btn { border:1px solid #b9c9d9; background:#fff; border-radius:5px; padding:8px 18px; cursor:pointer; font-size:13px; }
+.qp-primary { background:#2d6da5; color:#fff; border-color:#2d6da5; }
+.qp-error { max-width:210mm; margin:20px auto; padding:16px; background:#fff3f3; border:1px solid #e7b4b4; border-radius:6px; color:#a02d2d; }
+
+.qp-page { width:210mm; min-height:297mm; margin:0 auto 24px; padding:14mm 14mm 12mm; box-sizing:border-box; background:#fff; color:#1b2733; font-size:12.5px; line-height:1.5; box-shadow:0 2px 12px rgba(0,0,0,.15); }
+.qp-header { display:flex; justify-content:space-between; gap:20px; border-bottom:2px solid #1f4d7a; padding-bottom:10px; margin-bottom:12px; }
+.qp-company-name { font-size:17px; font-weight:700; color:#1f4d7a; }
+.qp-title { text-align:right; }
+.qp-title h1 { margin:0; font-size:26px; color:#1f4d7a; }
+.qp-sub { color:#6a7b90; letter-spacing:2px; }
+.qp-info { display:grid; grid-template-columns:1.4fr 1fr; gap:12px; margin-bottom:12px; }
+.qp-box { border:1px solid #c9d6e4; border-radius:5px; padding:8px 10px; }
+.qp-label { font-size:11px; color:#6a7b90; }
+.qp-strong { font-weight:700; }
+.qp-meta div { display:flex; justify-content:space-between; gap:8px; }
+.qp-meta span { color:#6a7b90; }
+.qp-table { width:100%; border-collapse:collapse; margin-bottom:10px; }
+.qp-table th { background:#e7eff8; border:1px solid #b8c9dc; padding:5px 6px; font-weight:600; }
+.qp-table td { border:1px solid #d3dde9; padding:4px 6px; vertical-align:top; }
+.r { text-align:right; } .c { text-align:center; }
+.qp-note { font-size:11px; color:#6a7b90; }
+.qp-bottom { display:grid; grid-template-columns:1fr 70mm; gap:14px; align-items:start; }
+.qp-remark { white-space:pre-wrap; min-height:30px; }
+.qp-sum { width:100%; border-collapse:collapse; }
+.qp-sum td { padding:3px 8px; border-bottom:1px solid #e3eaf2; }
+.qp-grand td { font-weight:700; font-size:14px; background:#e7eff8; border-top:2px solid #1f4d7a; }
+.qp-sign { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:34mm; text-align:center; }
+.qp-sign .line { border-top:1px solid #444; margin:0 14px 4px; }
+
+@media print {
+    .qp-toolbar { display:none; }
+    .qp-page { margin:0; box-shadow:none; width:auto; min-height:auto; padding:0; }
+}

@@ -87,6 +87,72 @@ public sealed class QuotationService : IQuotationService
         return o;
     }
 
+    public async Task<QuotationPrintModel?> GetPrintAsync(long orderId, CancellationToken ct = default)
+    {
+        var o = await GetByIdAsync(orderId, ct);
+        if (o is null) return null;
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var m = new QuotationPrintModel { Order = o };
+
+        // company: the one selected at login, else the main company
+        var state = await _auth.GetAuthenticationStateAsync();
+        long.TryParse(state.User.FindFirst("UB.CompanyId")?.Value, out var companyId);
+        var company = await db.Companies.AsNoTracking().FirstOrDefaultAsync(x => companyId > 0 ? x.CompanyId == companyId : x.IsMainCompany == 1, ct);
+        if (company is not null)
+        {
+            m.CompanyName = company.CompanyName ?? ""; m.CompanyTaxId = company.TaxId ?? "";
+            var ca = company.AddressId > 0 ? await db.Addresses.AsNoTracking().FirstOrDefaultAsync(x => x.AddressId == company.AddressId, ct) : null;
+            m.CompanyAddress = FormatAddress(ca); m.CompanyContact = FormatContact(ca);
+        }
+
+        var cust = o.CustomerId > 0 ? await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerId == o.CustomerId, ct) : null;
+        if (cust is not null)
+        {
+            m.CustomerCode = cust.CustomerCode ?? "";
+            m.CustomerName = !string.IsNullOrWhiteSpace(cust.CompanyName) ? cust.CompanyName! : $"{cust.Title}{cust.Firstname} {cust.LastName}".Trim();
+            var a = cust.AddressId > 0 ? await db.Addresses.AsNoTracking().FirstOrDefaultAsync(x => x.AddressId == cust.AddressId, ct) : null;
+            m.CustomerAddress = FormatAddress(a); m.CustomerContact = FormatContact(a);
+        }
+        if (o.EmpId > 0)
+        {
+            var e = await db.Employees.AsNoTracking().FirstOrDefaultAsync(x => x.EmpId == o.EmpId, ct);
+            m.SaleName = e is null ? "" : $"{e.Firstname} {e.LastName}".Trim();
+        }
+        if (o.CreditRuleId > 0)
+            m.CreditRuleName = await db.CreditRoles.AsNoTracking().Where(x => x.CreditRoleId == o.CreditRuleId).Select(x => x.NameThai).FirstOrDefaultAsync(ct) ?? "";
+        m.VatTypeName = await db.VatTypes.AsNoTracking().Where(x => x.VatTypeId == o.VatTypeId).Select(x => x.NameThai).FirstOrDefaultAsync(ct) ?? "";
+        m.CurrencyName = await db.Currencies.AsNoTracking().Where(x => x.CurrencyId == o.CurrencyId).Select(x => x.NameThai).FirstOrDefaultAsync(ct) ?? "";
+        m.AfterDiscount = (o.Total ?? 0) - (o.PledgeTotal ?? 0) - (o.DiscountAmount ?? 0);
+
+        var units = await db.Units.AsNoTracking().ToListAsync(ct);
+        var no = 0;
+        foreach (var l in o.Lines)
+            m.Lines.Add(new QuotationPrintLine
+            {
+                No = ++no, Code = l.ProductCode ?? "", Name = l.ProductName ?? "",
+                Unit = units.FirstOrDefault(u => u.UnitId == l.UnitId)?.CodeThai ?? "",
+                Units = l.Units ?? 0, Price = l.Price ?? 0, Discount = l.Discount ?? 0, Total = l.Total ?? 0, Remark = l.Remark ?? ""
+            });
+        return m;
+    }
+
+    private static string FormatAddress(Address? a)
+    {
+        if (a is null) return "";
+        string P(string? v, string prefix = "") => string.IsNullOrWhiteSpace(v) ? "" : prefix + v.Trim() + " ";
+        return (P(a.AddressNo) + P(a.GroupNo, "หมู่ ") + P(a.Building) + P(a.Lane, "ซ.") + P(a.Street, "ถ.") + P(a.District) + P(a.Amphur) + P(a.Province) + P(a.PostalCode)).Trim();
+    }
+
+    private static string FormatContact(Address? a)
+    {
+        if (a is null) return "";
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(a.Phone1)) parts.Add("โทร " + a.Phone1.Trim());
+        if (!string.IsNullOrWhiteSpace(a.Fax)) parts.Add("แฟกซ์ " + a.Fax.Trim());
+        if (!string.IsNullOrWhiteSpace(a.Email1)) parts.Add(a.Email1.Trim());
+        return string.Join("  ", parts);
+    }
+
     // ---- running code (legacy RunningFormat by MenuID = 35) ----
     public async Task<string?> GetNextCodeAsync(CancellationToken ct = default)
     {

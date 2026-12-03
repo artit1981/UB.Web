@@ -11,6 +11,7 @@ public interface IQuotationService
 {
     Task<(IReadOnlyList<QuotationListRow> Items, int TotalCount)> GetPageAsync(string? searchText, string? status, int page, int pageSize, CancellationToken ct = default);
     Task<OrderHeader?> GetByIdAsync(long orderId, CancellationToken ct = default);
+    Task<QuotationPrintModel?> GetPrintAsync(long orderId, CancellationToken ct = default);
     Task<string?> GetNextCodeAsync(CancellationToken ct = default);
     Task<long> SaveAsync(OrderHeader order, CancellationToken ct = default);
     Task DeleteAsync(long orderId, CancellationToken ct = default);
