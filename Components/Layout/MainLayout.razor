@@ -4,11 +4,11 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.EntityFrameworkCore
-@using Microsoft.JSInterop
 @using UB.Web.Models.Authentication
 @using UB.Web.Models.Common
 @using UB.Web.Services.Common
 @using UB.Web.Services.Company
+@using UB.Web.Services.UserMenu
 @using UB.Web.Data.Context
 
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -16,7 +16,7 @@
 @inject NavigationManager Navigation
 @inject ICurrentCompanyContext CurrentCompanyContext
 @inject IDbContextFactory<UBDbContext> DbFactory
-@inject Microsoft.JSInterop.IJSRuntime JS
+@inject IUserMenuPreferenceService MenuPreferences
 
 <div class="ub-layout">
 
@@ -489,21 +489,14 @@
     private bool _showContextNav;
     private string _navFilter = string.Empty;
 
-    // Per-user favourites / recents, stored in the browser (localStorage),
-    // keyed by user id, so no database change is required.
+    // Per-user favourites / recents, stored in the database (UserMenuPreference).
     private const string FavoritesKey = "__fav";
     private const string RecentKey = "__recent";
     private const int MaxRecents = 8;
     private List<long> _favorites = new();
     private List<long> _recents = new();
 
-    private string NavStorageKey => $"ub.nav.{_currentUser?.UserId ?? 0}";
-
-    private sealed class NavState
-    {
-        public List<long> F { get; set; } = new();
-        public List<long> R { get; set; } = new();
-    }
+    private long CurrentUserId => _currentUser?.UserId ?? 0;
 
     private List<MenuItemModel> ResolveMenus(IEnumerable<long> ids)
     {
@@ -516,50 +509,21 @@
         return ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private async Task LoadMenuPreferencesAsync()
     {
-        if (!firstRender || _currentUser is null)
-            return;
-
-        try
-        {
-            var json = await JS.InvokeAsync<string?>("ubNav.load", NavStorageKey);
-            if (!string.IsNullOrWhiteSpace(json))
-            {
-                var state = System.Text.Json.JsonSerializer.Deserialize<NavState>(json);
-                if (state is not null)
-                {
-                    _favorites = state.F ?? new();
-                    _recents = state.R ?? new();
-                    StateHasChanged();
-                }
-            }
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or System.Text.Json.JsonException)
-        {
-            // storage unavailable or corrupted: start with empty lists
-        }
-    }
-
-    private async Task SaveNavStateAsync()
-    {
-        try
-        {
-            var json = System.Text.Json.JsonSerializer.Serialize(new NavState { F = _favorites, R = _recents });
-            await JS.InvokeVoidAsync("ubNav.save", NavStorageKey, json);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
-        {
-            // best effort only
-        }
+        var prefs = await MenuPreferences.GetAsync(CurrentUserId);
+        _favorites = prefs.Favorites.ToList();
+        _recents = prefs.Recents.ToList();
     }
 
     private void ToggleFavorite(MenuItemModel menu)
     {
-        if (!_favorites.Remove(menu.MenuId))
-            _favorites.Add(menu.MenuId);
+        var on = !_favorites.Contains(menu.MenuId);
 
-        _ = SaveNavStateAsync();
+        // update the UI at once, then persist in the background
+        if (on) _favorites.Add(menu.MenuId); else _favorites.Remove(menu.MenuId);
+
+        _ = MenuPreferences.SetFavoriteAsync(CurrentUserId, menu.MenuId, on);
     }
 
     private void TouchRecent(MenuItemModel menu)
@@ -570,7 +534,7 @@
         if (_recents.Count > MaxRecents)
             _recents.RemoveRange(MaxRecents, _recents.Count - MaxRecents);
 
-        _ = SaveNavStateAsync();
+        _ = MenuPreferences.TouchRecentAsync(CurrentUserId, menu.MenuId);
     }
     private string _globalSearch = string.Empty;
 
@@ -790,6 +754,7 @@
             try
             {
                 _menus = await MenuService.GetUserMenusAsync(privilegeId);
+                await LoadMenuPreferencesAsync();
                 SetActiveSystemFromCurrentPage();
             }
             finally

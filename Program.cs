@@ -35,6 +35,7 @@ using UB.Web.Services.Territory;
 using UB.Web.Services.CreditGroup;
 using UB.Web.Services.CreditRole;
 using UB.Web.Services.Unit;
+using UB.Web.Services.UserMenu;
 using UB.Web.State;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -218,6 +219,7 @@ builder.Services.AddScoped<IProvinceService, ProvinceService>();
 
 builder.Services.AddScoped<ICreditGroupService, CreditGroupService>();
 builder.Services.AddScoped<ICreditRoleService, CreditRoleService>();
+builder.Services.AddScoped<IUserMenuPreferenceService, UserMenuPreferenceService>();
 
 builder.Services.AddScoped<
     IUnitService,

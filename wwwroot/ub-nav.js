@@ -9,13 +9,3 @@ document.addEventListener('keydown', function (e) {
         }
     }
 });
-
-// Per-user favourites / recent menus, stored in the browser.
-window.ubNav = {
-    load: function (key) {
-        try { return window.localStorage.getItem(key); } catch (e) { return null; }
-    },
-    save: function (key, value) {
-        try { window.localStorage.setItem(key, value); } catch (e) { /* storage full / disabled */ }
-    }
-};
