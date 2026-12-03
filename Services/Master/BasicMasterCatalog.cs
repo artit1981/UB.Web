@@ -126,6 +126,42 @@ public static class BasicMasterCatalog
                 Title = "ประเภทธุรกิจ",
                 Subtitle = "จัดการข้อมูลประเภทธุรกิจ",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["ShipingMethod"] = new()
+            {
+                Key = "ShipingMethod",
+                // Legacy MasterType 42: the table name comes from Menu.TableName.
+                MenuId = 42,
+                Title = "วิธีการขนส่ง",
+                Subtitle = "จัดการข้อมูลวิธีการขนส่ง",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["ShipingBy"] = new()
+            {
+                Key = "ShipingBy",
+                // Legacy MasterType 43: the table name comes from Menu.TableName.
+                MenuId = 43,
+                Title = "ขนส่งโดย",
+                Subtitle = "จัดการข้อมูลขนส่งโดย",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["BillMethod"] = new()
+            {
+                Key = "BillMethod",
+                // Legacy MasterType 45: the table name comes from Menu.TableName.
+                MenuId = 45,
+                Title = "วิธีการวางบิล",
+                Subtitle = "จัดการข้อมูลวิธีการวางบิล",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["ShipingRule"] = new()
+            {
+                Key = "ShipingRule",
+                // Legacy MasterType 63: the table name comes from Menu.TableName.
+                MenuId = 63,
+                Title = "เงื่อนไขการขนส่ง",
+                Subtitle = "จัดการข้อมูลเงื่อนไขการขนส่ง",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             }
         };
 

@@ -1,6 +1,9 @@
+using System.Collections.Concurrent;
 using System.Data;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
+using UB.Web.Data.Entities;
 using UB.Web.Models.Master;
 
 namespace UB.Web.Services.Master;
@@ -29,7 +32,7 @@ public sealed class BasicMasterService : IBasicMasterService
         await connection.OpenAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, ModifiedTime FROM {QuoteIdentifier(db, definition.TableName)} WHERE IsDelete = 0" +
+        command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, ModifiedTime FROM {await QuotedTableAsync(db, definition, cancellationToken)} WHERE IsDelete = 0" +
                               (onlyActive ? " AND IsInActive = 0" : "") +
                               " ORDER BY CodeThai";
 
@@ -67,7 +70,7 @@ public sealed class BasicMasterService : IBasicMasterService
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
         var connection = db.Database.GetDbConnection();
         await connection.OpenAsync(cancellationToken);
-        var table = QuoteIdentifier(db, definition.TableName);
+        var table = await QuotedTableAsync(db, definition, cancellationToken);
         var where = " WHERE IsDelete = 0" + (onlyActive ? " AND IsInActive = 0" : "");
         if (!string.IsNullOrWhiteSpace(keyword))
             where += " AND (CodeThai LIKE @search OR CodeEng LIKE @search OR Remark LIKE @search)";
@@ -126,7 +129,7 @@ public sealed class BasicMasterService : IBasicMasterService
         await connection.OpenAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, CreateBy, CreateTime, ModifiedBy, ModifiedTime FROM {QuoteIdentifier(db, definition.TableName)} WHERE MasterID = @id AND IsDelete = 0";
+        command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, CreateBy, CreateTime, ModifiedBy, ModifiedTime FROM {await QuotedTableAsync(db, definition, cancellationToken)} WHERE MasterID = @id AND IsDelete = 0";
         AddParameter(command, "@id", id);
 
         BasicMasterItem item;
@@ -226,7 +229,7 @@ public sealed class BasicMasterService : IBasicMasterService
         await connection.OpenAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT COUNT(1) FROM {QuoteIdentifier(db, definition.TableName)} WHERE CodeThai = @codeThai AND IsDelete = 0" +
+        command.CommandText = $"SELECT COUNT(1) FROM {await QuotedTableAsync(db, definition, cancellationToken)} WHERE CodeThai = @codeThai AND IsDelete = 0" +
                               (excludeId > 0 ? " AND MasterID <> @excludeId" : "");
         AddParameter(command, "@codeThai", codeThai.Trim());
         if (excludeId > 0)
@@ -249,7 +252,7 @@ public sealed class BasicMasterService : IBasicMasterService
         await connection.OpenAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
-        var table = QuoteIdentifier(db, definition.TableName);
+        var table = await QuotedTableAsync(db, definition, cancellationToken);
         var now = DateTime.Now;
 
         if (isNew)
@@ -308,7 +311,7 @@ public sealed class BasicMasterService : IBasicMasterService
         await connection.OpenAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
-        command.CommandText = $"UPDATE {QuoteIdentifier(db, definition.TableName)} SET IsDelete = 1, ModifiedBy = @modifiedBy, ModifiedTime = @modifiedTime WHERE MasterID = @id AND IsDelete = 0";
+        command.CommandText = $"UPDATE {await QuotedTableAsync(db, definition, cancellationToken)} SET IsDelete = 1, ModifiedBy = @modifiedBy, ModifiedTime = @modifiedTime WHERE MasterID = @id AND IsDelete = 0";
         AddParameter(command, "@modifiedBy", userId);
         AddParameter(command, "@modifiedTime", DateTime.Now);
         AddParameter(command, "@id", id);
@@ -319,6 +322,36 @@ public sealed class BasicMasterService : IBasicMasterService
     {
         var remark = value?.Trim() ?? string.Empty;
         return remark.Length <= 100 ? remark : remark[..100];
+    }
+
+    private static readonly ConcurrentDictionary<long, string> ResolvedTables = new();
+    private static readonly Regex SafeTableName = new("^[A-Za-z0-9_]+$", RegexOptions.Compiled);
+
+    // Catalog entries with a MenuId take their table name from Menu.TableName
+    // (exactly like the legacy GetMasterTableName); the rest use the fixed name.
+    private static async Task<string> QuotedTableAsync(UBDbContext db, BasicMasterDefinition definition, CancellationToken cancellationToken)
+    {
+        var table = definition.TableName;
+
+        if (definition.MenuId is long menuId)
+        {
+            if (!ResolvedTables.TryGetValue(menuId, out var resolved))
+            {
+                resolved = (await db.Set<Menu>().AsNoTracking()
+                    .Where(x => x.MenuId == menuId)
+                    .Select(x => x.TableName)
+                    .FirstOrDefaultAsync(cancellationToken))?.Trim();
+
+                if (string.IsNullOrEmpty(resolved) || !SafeTableName.IsMatch(resolved))
+                    throw new InvalidOperationException($"ไม่พบชื่อตารางของเมนู MenuID {menuId} ในตาราง Menu (คอลัมน์ TableName)");
+
+                ResolvedTables[menuId] = resolved;
+            }
+
+            table = resolved;
+        }
+
+        return QuoteIdentifier(db, table);
     }
 
     private static BasicMasterDefinition GetDefinition(string key)
