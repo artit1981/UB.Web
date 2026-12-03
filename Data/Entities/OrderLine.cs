@@ -6,7 +6,7 @@ namespace UB.Web.Data.Entities;
 public sealed class OrderLine
 {
     public long ProductListId { get; set; }
-    public long? Seq { get; set; }
+    public int? Seq { get; set; }
     public long? RefId { get; set; }
     public string? RefTable { get; set; }
     public long? ProductId { get; set; }
@@ -15,9 +15,9 @@ public sealed class OrderLine
     public long? UnitId { get; set; }
     public long? UnitMainId { get; set; }
     public decimal? RateUnit { get; set; }
-    public decimal? AdjustUnit { get; set; }
-    public decimal? Units { get; set; }
-    public decimal? KeepMin { get; set; }
+    public long? AdjustUnit { get; set; }
+    public long? Units { get; set; }
+    public long? KeepMin { get; set; }
     public decimal? Price { get; set; }
     public decimal? PriceMain { get; set; }
     public decimal? RealPrice { get; set; }

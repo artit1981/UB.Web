@@ -12,7 +12,7 @@ public sealed class OrderHeader
     public DateTime? OrderDate { get; set; }
     public DateTime? ShipingDate { get; set; }
     public DateTime? ExpireDate { get; set; }
-    public long? QuotationDays { get; set; }
+    public int? QuotationDays { get; set; }
     public long? CustomerId { get; set; }
     public long? EmpId { get; set; }
     public long? SaleOwnerId { get; set; }
@@ -42,7 +42,7 @@ public sealed class OrderHeader
     public decimal? TaxTotal { get; set; }
     public string? Remark { get; set; }
     public string? SendBy { get; set; }
-    public long? QuotationRemarkId { get; set; }
+    public int? QuotationRemarkId { get; set; }
     public long? CampaignId { get; set; }
     public int? IsMass { get; set; }
 

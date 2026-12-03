@@ -87,9 +87,9 @@ public sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
         b.Property(x => x.UnitId).HasColumnName("UnitID");
         b.Property(x => x.UnitMainId).HasColumnName("UnitMainID");
         b.Property(x => x.RateUnit).HasColumnName("RateUnit").HasColumnType("decimal(18,4)");
-        b.Property(x => x.AdjustUnit).HasColumnName("AdjustUnit").HasColumnType("decimal(18,4)");
-        b.Property(x => x.Units).HasColumnName("Units").HasColumnType("decimal(18,4)");
-        b.Property(x => x.KeepMin).HasColumnName("KeepMin").HasColumnType("decimal(18,4)");
+        b.Property(x => x.AdjustUnit).HasColumnName("AdjustUnit");
+        b.Property(x => x.Units).HasColumnName("Units");
+        b.Property(x => x.KeepMin).HasColumnName("KeepMin");
         b.Property(x => x.Price).HasColumnName("Price").HasColumnType("decimal(18,2)");
         b.Property(x => x.PriceMain).HasColumnName("PriceMain").HasColumnType("decimal(18,2)");
         b.Property(x => x.RealPrice).HasColumnName("RealPrice").HasColumnType("decimal(18,2)");

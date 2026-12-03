@@ -115,9 +115,10 @@ public sealed class QuotationService : IQuotationService
     {
         foreach (var l in o.Lines)
         {
-            var qty = l.Units.GetValueOrDefault();
-            l.AdjustUnit = qty * (l.RateUnit is > 0 ? l.RateUnit.Value : 1);
-            l.Total = Math.Round(l.AdjustUnit.GetValueOrDefault() * l.Price.GetValueOrDefault() - l.Discount.GetValueOrDefault() * l.AdjustUnit.GetValueOrDefault(), 2);
+            // legacy: Units/AdjustUnit are whole numbers (bigint); Total = Adjust*Price - Discount*Adjust
+            var adj = (long)Math.Round(l.Units.GetValueOrDefault() * (l.RateUnit is > 0 ? l.RateUnit.Value : 1m), 0, MidpointRounding.AwayFromZero);
+            l.AdjustUnit = adj;
+            l.Total = Math.Round(adj * l.Price.GetValueOrDefault() - l.Discount.GetValueOrDefault() * adj, 2);
         }
         var type = vat?.Type ?? "N";
         var rate = type == "N" ? 0 : (vat?.VatRate ?? o.VatPercen ?? 0);
@@ -200,8 +201,8 @@ public sealed class QuotationService : IQuotationService
             e.OrderCode = code; e.PO = c.PO?.Trim() ?? "";
             e.OrderDate = c.OrderDate ?? now.Date;
             e.ShipingDate = c.ShipingDate ?? e.OrderDate;
-            e.QuotationDays = c.QuotationDays.GetValueOrDefault();
-            e.ExpireDate = c.QuotationDays > 0 ? e.OrderDate.Value.AddDays(c.QuotationDays!.Value - 1) : (c.ExpireDate ?? e.OrderDate);
+            e.QuotationDays = Math.Max(0, c.QuotationDays.GetValueOrDefault());
+            e.ExpireDate = c.QuotationDays > 0 ? e.OrderDate.Value.AddDays(c.QuotationDays!.Value - 1d) : (c.ExpireDate ?? e.OrderDate);
             e.CustomerId = c.CustomerId; e.EmpId = c.EmpId.GetValueOrDefault() > 0 ? c.EmpId : uid;
             e.SaleOwnerId = c.SaleOwnerId.GetValueOrDefault();
             e.CreditRuleId = c.CreditRuleId.GetValueOrDefault(); e.VatTypeId = c.VatTypeId;

@@ -85,7 +85,7 @@
                         <option value="">-</option><option value="CASH">เงินสด</option><option value="CREDIT">เครดิต</option>
                     </select>
                 </MasterField>
-                <MasterField Label="ผู้ส่ง / ผู้เสนอ"><input class="ub-input" maxlength="100" @bind="_o.SendBy" disabled="@_saving" /></MasterField>
+                <MasterField Label="ผู้ส่ง / ผู้เสนอ"><input class="ub-input" maxlength="50" @bind="_o.SendBy" disabled="@_saving" /></MasterField>
             </div>
         </MasterCard>
 
@@ -129,7 +129,7 @@
                                     @foreach (var u in _units) { <option value="@u.Id">@u.Text</option> }
                                 </select>
                             </td>
-                            <td><input class="ub-input" type="number" step="0.01" style="width:90px" value="@line.Units" @onchange="e => { line.Units = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
+                            <td><input class="ub-input" type="number" step="1" min="1" style="width:90px" value="@line.Units" @onchange="e => { line.Units = (long)Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
                             <td><input class="ub-input" type="number" step="0.01" style="width:110px" value="@line.Price" @onchange="e => { line.Price = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
                             <td><input class="ub-input" type="number" step="0.01" style="width:100px" value="@line.Discount" @onchange="e => { line.Discount = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
                             <td style="text-align:right">@((line.Total ?? 0).ToString("N2"))</td>
@@ -171,7 +171,7 @@
                     <MasterField Label="ยกเลิกเอกสาร">
                         <label><input type="checkbox" checked="@((_o.IsCancel ?? 0) == 1)" @onchange="e => _o.IsCancel = (bool)e.Value! ? 1 : 0" disabled="@_saving" /> ยกเลิก</label>
                     </MasterField>
-                    <MasterField Label="เหตุผลการยกเลิก"><input class="ub-input" maxlength="200" @bind="_o.CancelRemark" disabled="@_saving" /></MasterField>
+                    <MasterField Label="เหตุผลการยกเลิก"><input class="ub-input" maxlength="100" @bind="_o.CancelRemark" disabled="@_saving" /></MasterField>
                 }
                 <MasterField Label="สถานะใช้งาน">
                     <label><input type="checkbox" checked="@((_o.IsInActive ?? 0) == 0)" @onchange="e => _o.IsInActive = (bool)e.Value! ? 0 : 1" disabled="@_saving" /> ใช้งาน</label>
@@ -277,7 +277,7 @@
         _o.ExpireDate = days > 0 ? (_o.OrderDate ?? DateTime.Today).AddDays(days - 1) : DateTime.Today;
     }
     private void OnOrderDate(ChangeEventArgs e) { if (_o is null) return; _o.OrderDate = DateTime.TryParse(e.Value?.ToString(), out var d) ? d : DateTime.Today; CalcExpire(); }
-    private void OnDays(ChangeEventArgs e) { if (_o is null) return; _o.QuotationDays = (long)Dec(e.Value); CalcExpire(); }
+    private void OnDays(ChangeEventArgs e) { if (_o is null) return; _o.QuotationDays = (int)Dec(e.Value); CalcExpire(); }
 
     private async Task OnCustomer(ChangeEventArgs e)
     {
