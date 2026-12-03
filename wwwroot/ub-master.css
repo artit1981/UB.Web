@@ -150,6 +150,39 @@
     box-shadow: 0 0 0 2px rgba(67,128,182,.10);
 }
 
+/* Base control look for every .ub-input (specificity 0,1,1 – any container-specific rule above/below still wins).
+   Guarantees no screen falls back to the raw browser style. */
+input.ub-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select.ub-input,
+textarea.ub-input {
+    width: 100%;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid #b9c9d9;
+    border-radius: 5px;
+    background: #fff;
+    color: #253b53;
+    font: inherit;
+    font-size: 13px;
+}
+
+input.ub-input:focus,
+select.ub-input:focus,
+textarea.ub-input:focus {
+    outline: none;
+    border-color: #4380b6;
+    box-shadow: 0 0 0 2px rgba(67,128,182,.10);
+}
+
+input.ub-input:disabled,
+select.ub-input:disabled,
+textarea.ub-input:disabled {
+    background: #f1f5f9;
+    color: #6b7f94;
+    cursor: not-allowed;
+}
+
 /* .ub-form-scope = same control look as .ub-master-field, for compact custom layouts (e.g. Quotation). */
 
 /* Standard checkbox size for all UB screens.

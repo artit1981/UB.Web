@@ -1,6 +1,10 @@
-.ub-dateinput { position: relative; display: flex; align-items: stretch; width: 100%; }
-.ub-dateinput > .ub-input { flex: 1 1 auto; min-width: 0; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
-.ub-dateinput-btn { flex: 0 0 40px; border: 1px solid #b9c9d9; border-left: none; background: #f4f8fd; border-radius: 0 5px 5px 0; cursor: pointer; font-size: 15px; }
+/* Date field: text box + calendar button that read as one control (matches .ub-input metrics) */
+.ub-dateinput { position: relative; display: flex; align-items: stretch; width: 100%; border-radius: 5px; }
+.ub-dateinput:focus-within { box-shadow: 0 0 0 2px rgba(67,128,182,.10); }
+.ub-dateinput:focus-within > .ub-input,
+.ub-dateinput:focus-within > .ub-dateinput-btn { border-color: #4380b6; }
+.ub-dateinput > .ub-input { flex: 1 1 auto; min-width: 0; box-shadow: none !important; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+.ub-dateinput-btn { flex: 0 0 42px; min-height: 36px; border: 1px solid #b9c9d9; border-left: none; background: #f4f8fd; border-radius: 0 5px 5px 0; cursor: pointer; font-size: 15px; line-height: 1; transition: background .12s; }
 .ub-dateinput-btn:hover:not(:disabled) { background: #e3eefb; }
-.ub-dateinput-btn:disabled { cursor: not-allowed; opacity: .6; }
+.ub-dateinput-btn:disabled { cursor: not-allowed; opacity: .55; background: #f1f5f9; }
 .ub-dateinput-native { position: absolute !important; right: 0; bottom: 0; width: 1px !important; height: 1px !important; min-height: 0 !important; opacity: 0; pointer-events: none; border: 0 !important; padding: 0 !important; }
