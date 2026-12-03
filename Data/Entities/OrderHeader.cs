@@ -72,6 +72,9 @@ public sealed class OrderHeader
     public int? IsInActive { get; set; }
     public int? IsDelete { get; set; }
 
+    /// <summary>Source documents (legacy OrdersRef) – set when converting, e.g. Quotation → Sales order.</summary>
+    [NotMapped] public List<long> RefOrderIds { get; set; } = new();
+    [NotMapped] public string? RefOrderCodes { get; set; }
     [NotMapped] public List<OrderLine> Lines { get; set; } = new();
     [NotMapped] public List<Note> Notes { get; set; } = new();
     [NotMapped] public string? CreateByUserName { get; set; }

@@ -1,15 +1,12 @@
-@page "/quotation"
-@rendermode InteractiveServer
 @using UB.Web.Models.Quotation
 @using UB.Web.Components.Shared.Master
-@inject UB.Web.Services.Quotation.IQuotationService QuotationService
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
 @inject NavigationManager Navigation
-<PageTitle>ใบเสนอราคา</PageTitle>
-<MasterListPage Title="ใบเสนอราคา" Subtitle="ข้อมูลใบเสนอราคา / Quotation" Error="@_error" Loading="@_loading" ItemCount="@_total" EnablePagination="true" CurrentPage="@_page" PageSize="@_size" PageChanged="GoPage" PageSizeChanged="ChangeSize">
+<PageTitle>@Kind.Label</PageTitle>
+<MasterListPage Title="@Kind.Label" Subtitle="@($"ข้อมูล{Kind.Label} / {Kind.English}")" Error="@_error" Loading="@_loading" ItemCount="@_total" EnablePagination="true" CurrentPage="@_page" PageSize="@_size" PageChanged="GoPage" PageSizeChanged="ChangeSize">
     <Actions>
         <MasterButton OnClick="LoadAsync">รีเฟรช</MasterButton>
-        @if (_canAdd) { <MasterButton Variant="Primary" OnClick="Add">+ เพิ่มใบเสนอราคา</MasterButton> }
+        @if (_canAdd) { <MasterButton Variant="Primary" OnClick="Add">+ เพิ่ม@(Kind.Label)</MasterButton> }
     </Actions>
     <SearchContent>
         <input class="ub-input" placeholder="เลขที่ / PO / ลูกค้า" @bind="_search" @bind:event="oninput" @onkeydown="KeyDown" />
@@ -28,7 +25,7 @@
     <TableContent>
         @if (_items.Count == 0)
         {
-            <div class="ub-master-empty">@(_loading ? "กำลังโหลดข้อมูล..." : "ไม่พบใบเสนอราคา")</div>
+            <div class="ub-master-empty">@(_loading ? "กำลังโหลดข้อมูล..." : $"ไม่พบ{Kind.Label}")</div>
         }
         else
         {
@@ -47,6 +44,7 @@
                             <td>@x.OrderStatus</td>
                             <td>@x.ModifiedTime?.ToString("dd/MM/yyyy HH:mm")</td>
                             <td><div class="ub-master-row-actions">
+                                @if (CanConvert && x.OrderStatus == "Open" && !x.IsCancel && _canAddSales) { <MasterButton Text="→ ใบสั่งขาย" Small="true" OnClick="() => Navigation.NavigateTo($"/sales-order/edit?from={x.OrderId}")" /> }
                                 <MasterButton Text="พิมพ์" Small="true" OnClick="() => PrintRow(x.OrderId)" />
                                 @if (_canEdit) { <MasterButton Text="แก้ไข" Small="true" OnClick="() => Edit(x.OrderId)" /> }
                                 @if (_canDelete) { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => Delete(x)" /> }
@@ -64,24 +62,30 @@
     <MasterDeleteDialog Visible="true" ItemName="@_delete.OrderCode" Busy="@_deleting" OnConfirm="ConfirmDelete" OnCancel="() => _delete = null" />
 }
 @code {
+    [Parameter, EditorRequired] public UB.Web.Models.Quotation.OrderDocKind Kind { get; set; } = UB.Web.Models.Quotation.OrderDocKind.Quotation;
+    [Parameter, EditorRequired] public UB.Web.Services.Quotation.IQuotationService Service { get; set; } = default!;
+    /// <summary>Quotation list only: show "สร้างใบสั่งขาย" on each row.</summary>
+    [Parameter] public bool CanConvert { get; set; }
+
     List<QuotationListRow> _items = [];
     QuotationListRow? _delete;
     string _search = "", _status = "";
     string? _error;
-    bool _loading, _deleting, _canAdd, _canEdit, _canDelete;
+    bool _loading, _deleting, _canAdd, _canEdit, _canDelete, _canAddSales;
     int _page = 1, _size = 50, _total;
 
     protected override async Task OnInitializedAsync()
     {
-        var p = await PermissionService.GetAsync("/quotation");
-        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าใบเสนอราคา"; return; }
+        var p = await PermissionService.GetAsync(Kind.BaseRoute);
+        if (p is null) { _error = $"คุณไม่มีสิทธิ์เข้าใช้งานหน้า{Kind.Label}"; return; }
         _canAdd = p.CanAdd; _canEdit = p.CanEdit; _canDelete = p.CanDelete;
+        if (CanConvert) _canAddSales = (await PermissionService.GetAsync("/sales-order"))?.CanAdd == true;
         await LoadAsync();
     }
     async Task LoadAsync()
     {
         _loading = true; _error = null;
-        try { var r = await QuotationService.GetPageAsync(_search, _status, _page, _size); _items = r.Items.ToList(); _total = r.TotalCount; }
+        try { var r = await Service.GetPageAsync(_search, _status, _page, _size); _items = r.Items.ToList(); _total = r.TotalCount; }
         catch (Exception ex) { _error = ex.Message; }
         finally { _loading = false; }
     }
@@ -90,15 +94,15 @@
     async Task KeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Enter") await SearchAsync(); }
     async Task GoPage(int p) { if (p < 1 || p == _page) return; _page = p; await LoadAsync(); }
     async Task ChangeSize(int s) { if (s is not (25 or 50 or 100 or 200)) return; _size = s; _page = 1; await LoadAsync(); }
-    void PrintRow(long id) => Navigation.NavigateTo($"/quotation/print/{id}");
-    void Add() => Navigation.NavigateTo("/quotation/edit");
-    void Edit(long id) => Navigation.NavigateTo($"/quotation/edit/{id}");
+    void PrintRow(long id) => Navigation.NavigateTo($"{Kind.BaseRoute}/print/{id}");
+    void Add() => Navigation.NavigateTo($"{Kind.BaseRoute}/edit");
+    void Edit(long id) => Navigation.NavigateTo($"{Kind.BaseRoute}/edit/{id}");
     void Delete(QuotationListRow x) => _delete = x;
     async Task ConfirmDelete()
     {
         if (_delete is null) return;
         _deleting = true;
-        try { await QuotationService.DeleteAsync(_delete.OrderId); _delete = null; await LoadAsync(); }
+        try { await Service.DeleteAsync(_delete.OrderId); _delete = null; await LoadAsync(); }
         catch (Exception ex) { _error = ex.Message; }
         finally { _deleting = false; }
     }

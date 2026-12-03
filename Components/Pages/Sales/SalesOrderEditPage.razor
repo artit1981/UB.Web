@@ -1,0 +1,12 @@
+@page "/sales-order/edit"
+@page "/sales-order/edit/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.ISalesOrderService Service
+
+<OrderEdit Kind="OrderDocKind.SalesOrder" Service="Service" OrderId="OrderId" FromQuotationId="From" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public long? From { get; set; }
+}

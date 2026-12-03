@@ -1,0 +1,6 @@
+@page "/sales-order"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.ISalesOrderService Service
+
+<OrderList Kind="OrderDocKind.SalesOrder" Service="Service" />

@@ -20,6 +20,14 @@ public static class MenuRouteRegistry
             ["ลูกค้า"] = "/customer",
             ["ข้อมูลลูกค้า"] = "/customer",
 
+            // Sales order (legacy MasterType.SellOrders = 34, menu Orders / OrderBar)
+            ["Orders"] = "/sales-order",
+            ["Order"] = "/sales-order",
+            ["OrderBar"] = "/sales-order",
+            ["OrderControl"] = "/sales-order",
+            ["SellOrders"] = "/sales-order",
+            ["ใบสั่งขาย"] = "/sales-order",
+
             // Quotation
             ["Quotation"] = "/quotation",
             ["QuotationBar"] = "/quotation",

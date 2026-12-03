@@ -1,0 +1,6 @@
+@page "/quotation"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IQuotationService Service
+
+<OrderList Kind="OrderDocKind.Quotation" Service="Service" CanConvert="true" />

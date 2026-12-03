@@ -1,25 +1,21 @@
-@page "/quotation/edit"
-@page "/quotation/edit/{OrderId:long}"
-@rendermode InteractiveServer
 @using UB.Web.Data.Entities
 @using UB.Web.Models.Customer
 @using UB.Web.Models.Quotation
 @using UB.Web.Components.Shared
 @using UB.Web.Components.Shared.Master
-@inject UB.Web.Services.Quotation.IQuotationService QuotationService
 @inject UB.Web.Services.Customer.ICustomerService CustomerService
 @inject UB.Web.Services.Master.IBasicMasterService BasicMasterService
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
 @inject NavigationManager Navigation
 
-<PageTitle>@(_id == 0 ? "เพิ่มใบเสนอราคา" : "แก้ไขใบเสนอราคา")</PageTitle>
+<PageTitle>@(_id == 0 ? $"เพิ่ม{Kind.Label}" : $"แก้ไข{Kind.Label}")</PageTitle>
 
-<MasterPage Title="@(_id == 0 ? "เพิ่มใบเสนอราคา" : "แก้ไขใบเสนอราคา")"
-            Subtitle="@(_id > 0 ? $"Quotation · ID: {_id}" : "Quotation")"
+<MasterPage Title="@(_id == 0 ? $"เพิ่ม{Kind.Label}" : $"แก้ไข{Kind.Label}")"
+            Subtitle="@(_id > 0 ? $"{Kind.English} · ID: {_id}" : Kind.English)"
             Actions="@ToolbarActions" Error="@_error" Tabs="@Tabs" ActiveTab="@_tab" ActiveTabChanged="@(v => _tab = v)">
     @if (_o is null)
     {
-        <MasterCard Title="ใบเสนอราคา"><div class="ub-master-empty">@(_canSave ? "กำลังโหลดข้อมูล..." : _error)</div></MasterCard>
+        <MasterCard Title="@Kind.Label"><div class="ub-master-empty">@(_canSave ? "กำลังโหลดข้อมูล..." : _error)</div></MasterCard>
     }
     else if (_tab == "ข้อมูลทั่วไป")
     {
@@ -65,10 +61,13 @@
                             <input class="ub-input" maxlength="100" placeholder="เหตุผลการยกเลิก" @bind="_o.CancelRemark" disabled="@(_saving || (_o.IsCancel ?? 0) == 0)" />
                         </div>
                     </div>
+                    @if (Kind.IsQuotation)
+                    {
                     <div class="qt-row">
                         <label>ไม่ผ่าน</label>
                         <input type="checkbox" checked="@((_o.IsNotPass ?? 0) == 1)" @onchange="e => _o.IsNotPass = (bool)e.Value! ? 1 : 0" disabled="@_saving" />
                     </div>
+                    }
                     <div class="qt-row">
                         <label>วิธีการขนส่ง</label>
                         <select class="ub-input" @bind="_o.ShipingMethodeId" disabled="@_saving">
@@ -83,6 +82,8 @@
                             @foreach (var x in _shipRule) { <option value="@x.Id">@x.Text</option> }
                         </select>
                     </div>
+                    @if (Kind.IsQuotation)
+                    {
                     <div class="qt-row">
                         <label>หมายเหตุใบเสนอราคา</label>
                         <select class="ub-input" @bind="_o.QuotationRemarkId" disabled="@_saving">
@@ -90,6 +91,7 @@
                             @foreach (var x in _quoRemark) { <option value="@x.Id">@x.Text</option> }
                         </select>
                     </div>
+                    }
                     <div class="qt-row">
                         <label>ดึงไป Mass</label>
                         <div class="qt-inline qt-radio">
@@ -106,7 +108,7 @@
                     </div>
                     <div class="qt-row">
                         <label>วันที่ครบกำหนด</label>
-                        <DateInput Value="_o.ExpireDate" Disabled="true" />
+                        <DateInput Value="_o.ExpireDate" ValueChanged="d => _o.ExpireDate = d" Disabled="@(_saving || Kind.IsQuotation)" />
                     </div>
                     <div class="qt-row">
                         <label>วันที่ส่งของ</label>
@@ -119,10 +121,17 @@
                             <label><input type="radio" name="paytype" checked='@(_o.PayType != "CASH")' @onchange='() => _o.PayType = "CREDIT"' /> เงินเชื่อ</label>
                         </div>
                     </div>
+                    @if (Kind.IsQuotation)
+                    {
                     <div class="qt-row">
                         <label>ยืนราคา (วัน)</label>
                         <input class="ub-input" type="number" min="0" value="@_o.QuotationDays" @onchange="OnDays" disabled="@_saving" />
                     </div>
+                    }
+                    @if (!Kind.IsQuotation)
+                    {
+                    <div class="qt-row"><label>เอกสารอ้างอิง</label><input class="ub-input qt-ro" disabled value="@(_o.RefOrderCodes ?? "")" /></div>
+                    }
                     <div class="qt-row">
                         <label>การส่งมอบ</label>
                         <select class="ub-input" @bind="_o.ShipingById" disabled="@_saving">
@@ -131,7 +140,7 @@
                         </select>
                     </div>
                     <div class="qt-row"><label>PO ลูกค้า</label><input class="ub-input" maxlength="50" @bind="_o.PO" disabled="@_saving" /></div>
-                    <div class="qt-row"><label>ผู้ส่ง / ผู้เสนอ</label><input class="ub-input" maxlength="50" @bind="_o.SendBy" disabled="@_saving" /></div>
+                    @if (Kind.IsQuotation) { <div class="qt-row"><label>ผู้ส่ง / ผู้เสนอ</label><input class="ub-input" maxlength="50" @bind="_o.SendBy" disabled="@_saving" /></div> }
                     <div class="qt-row">
                         <label>เจ้าของงานขาย</label>
                         <select class="ub-input" @bind="_o.SaleOwnerId" disabled="@_saving">
@@ -245,7 +254,7 @@
     }
     else if (_tab == "Note")
     {
-        <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="Quotation" />
+        <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="@Kind.RefTable" />
     }
     else if (_tab == "ผู้บันทึก")
     {
@@ -257,12 +266,16 @@
     else if (_tab == "FileAttach")
     {
         @if (_id == 0) { <MasterCard Title="ไฟล์แนบ"><div class="ub-master-empty">กรุณาบันทึกเอกสารก่อนแนบไฟล์</div></MasterCard> }
-        else { <FileAttachmentEditor RefId="@_o.OrderId" RefTable="Quotation" /> }
+        else { <FileAttachmentEditor RefId="@_o.OrderId" RefTable="@Kind.RefTable" /> }
     }
 </MasterPage>
 
 @code {
+    [Parameter, EditorRequired] public UB.Web.Models.Quotation.OrderDocKind Kind { get; set; } = UB.Web.Models.Quotation.OrderDocKind.Quotation;
+    [Parameter, EditorRequired] public UB.Web.Services.Quotation.IQuotationService Service { get; set; } = default!;
     [Parameter] public long OrderId { get; set; }
+    /// <summary>Sales order only: id of the quotation to convert.</summary>
+    [Parameter] public long? FromQuotationId { get; set; }
 
     private long _id;
     private OrderHeader? _o;
@@ -299,23 +312,30 @@
     protected override async Task OnInitializedAsync()
     {
         _id = OrderId;
-        var p = await PermissionService.GetAsync("/quotation");
+        var p = await PermissionService.GetAsync(Kind.BaseRoute);
         _canSave = _id == 0 ? p?.CanAdd == true : p?.CanEdit == true;
-        if (!_canSave) { _error = "คุณไม่มีสิทธิ์แก้ไขใบเสนอราคา"; return; }
+        if (!_canSave) { _error = $"คุณไม่มีสิทธิ์แก้ไข{Kind.Label}"; return; }
         try
         {
             _customers = (await CustomerService.GetCustomerOptionsAsync()).ToList();
             _creditRule = (await CustomerService.GetGenericOptionsAsync("CreditRule")).ToList();
-            _sales = (await QuotationService.GetSaleOptionsAsync()).ToList();
-            _units = (await QuotationService.GetUnitOptionsAsync()).ToList();
-            _vat = (await QuotationService.GetVatTypesAsync()).ToList();
-            _currency = (await QuotationService.GetCurrenciesAsync()).ToList();
+            _sales = (await Service.GetSaleOptionsAsync()).ToList();
+            _units = (await Service.GetUnitOptionsAsync()).ToList();
+            _vat = (await Service.GetVatTypesAsync()).ToList();
+            _currency = (await Service.GetCurrenciesAsync()).ToList();
             _shipMethod = await MasterOptionsAsync("ShipingMethod");
             _shipBy = await MasterOptionsAsync("ShipingBy");
             _shipRule = await MasterOptionsAsync("ShipingRule");
             _quoRemark = await MasterOptionsAsync("QuotationRemark");
 
-            if (_id == 0)
+            if (_id == 0 && FromQuotationId > 0 && Service is UB.Web.Services.Quotation.ISalesOrderService so)
+            {
+                _o = await so.BuildFromQuotationAsync(FromQuotationId.Value);
+                if (_o is null) { _error = "ไม่พบใบเสนอราคาต้นทาง"; _canSave = false; return; }
+                _o.OrderCode = await Service.GetNextCodeAsync();
+                Recalc();
+            }
+            else if (_id == 0)
             {
                 _o = new OrderHeader
                 {
@@ -323,12 +343,12 @@
                     DiscountPercen = 0, DiscountAmount = 0, Total = 0, VatAmount = 0, GrandTotal = 0, PayType = "CREDIT"
                 };
                 _o.ExpireDate = _o.OrderDate;
-                _o.OrderCode = await QuotationService.GetNextCodeAsync();
+                _o.OrderCode = await Service.GetNextCodeAsync();
             }
             else
             {
-                _o = await QuotationService.GetByIdAsync(_id);
-                if (_o is null) { _error = "ไม่พบใบเสนอราคา"; _canSave = false; }
+                _o = await Service.GetByIdAsync(_id);
+                if (_o is null) { _error = $"ไม่พบ{Kind.Label}"; _canSave = false; }
             }
         }
         catch (Exception ex) { _error = ex.Message; }
@@ -354,10 +374,10 @@
     {
         if (_o is null) return;
         _o.IsEditVat ??= 0;
-        QuotationService.Calculate(_o, _vat.FirstOrDefault(v => v.VatTypeId == _o.VatTypeId));
+        Service.Calculate(_o, _vat.FirstOrDefault(v => v.VatTypeId == _o.VatTypeId));
     }
 
-    private async Task GenCode() { if (_o is not null) _o.OrderCode = await QuotationService.GetNextCodeAsync(); }
+    private async Task GenCode() { if (_o is not null) _o.OrderCode = await Service.GetNextCodeAsync(); }
 
     private void CalcExpire()
     {
@@ -375,7 +395,7 @@
         if (_o.CustomerId > 0 && _id == 0)
         {
             // legacy InitialCusInfo: credit rule, VAT type, currency, sales rep come from the customer
-            var c = await QuotationService.GetCustomerDefaultsAsync(_o.CustomerId.Value);
+            var c = await Service.GetCustomerDefaultsAsync(_o.CustomerId.Value);
             if (c is not null)
             {
                 if (c.CreditRuleId > 0) _o.CreditRuleId = c.CreditRuleId;
@@ -409,7 +429,7 @@
         Recalc();
     }
 
-    private async Task SearchProducts() { _proResults = (await QuotationService.SearchProductsAsync(_proSearch)).ToList(); }
+    private async Task SearchProducts() { _proResults = (await Service.SearchProductsAsync(_proSearch)).ToList(); }
     private async Task ProKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Enter") await SearchProducts(); }
     private void AddProduct(QuotationProductOption p)
     {
@@ -432,13 +452,13 @@
         _saving = true; _error = null;
         try
         {
-            _id = await QuotationService.SaveAsync(_o);
-            Navigation.NavigateTo("/quotation");
+            _id = await Service.SaveAsync(_o);
+            Navigation.NavigateTo(Kind.BaseRoute);
         }
         catch (Exception ex) { _error = ex.Message; }
         finally { _saving = false; }
     }
 
-    private void Print() => Navigation.NavigateTo($"/quotation/print/{_id}");
-    private void Cancel() => Navigation.NavigateTo("/quotation");
+    private void Print() => Navigation.NavigateTo($"{Kind.BaseRoute}/print/{_id}");
+    private void Cancel() => Navigation.NavigateTo(Kind.BaseRoute);
 }

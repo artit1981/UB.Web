@@ -1,13 +1,10 @@
-@page "/quotation/print/{OrderId:long}"
-@rendermode InteractiveServer
 @using UB.Web.Models.Quotation
 @using UB.Web.Services.Common
-@inject UB.Web.Services.Quotation.IQuotationService QuotationService
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<PageTitle>ใบเสนอราคา @_m?.Order.OrderCode</PageTitle>
+<PageTitle>@Kind.Label @_m?.Order.OrderCode</PageTitle>
 
 <div class="qp-toolbar">
     <button type="button" class="qp-btn qp-primary" @onclick="PrintAsync">🖨 พิมพ์</button>
@@ -34,8 +31,8 @@ else
                 @if (_m.CompanyTaxId != "") { <div>เลขประจำตัวผู้เสียภาษี @_m.CompanyTaxId</div> }
             </div>
             <div class="qp-title">
-                <h1>ใบเสนอราคา</h1>
-                <div class="qp-sub">Quotation</div>
+                <h1>@Kind.Label</h1>
+                <div class="qp-sub">@Kind.English</div>
             </div>
         </div>
 
@@ -99,6 +96,8 @@ else
 }
 
 @code {
+    [Parameter, EditorRequired] public UB.Web.Models.Quotation.OrderDocKind Kind { get; set; } = UB.Web.Models.Quotation.OrderDocKind.Quotation;
+    [Parameter, EditorRequired] public UB.Web.Services.Quotation.IQuotationService Service { get; set; } = default!;
     [Parameter] public long OrderId { get; set; }
     private QuotationPrintModel? _m;
     private string? _error;
@@ -107,13 +106,13 @@ else
     {
         try
         {
-            if (await PermissionService.GetAsync("/quotation") is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้าใบเสนอราคา"; return; }
-            _m = await QuotationService.GetPrintAsync(OrderId);
-            if (_m is null) _error = "ไม่พบใบเสนอราคา";
+            if (await PermissionService.GetAsync(Kind.BaseRoute) is null) { _error = $"คุณไม่มีสิทธิ์เข้าใช้งานหน้า{Kind.Label}"; return; }
+            _m = await Service.GetPrintAsync(OrderId);
+            if (_m is null) _error = $"ไม่พบ{Kind.Label}";
         }
         catch (Exception ex) { _error = ex.Message; }
     }
 
     private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
-    private void Back() => Navigation.NavigateTo($"/quotation/edit/{OrderId}");
+    private void Back() => Navigation.NavigateTo($"{Kind.BaseRoute}/edit/{OrderId}");
 }

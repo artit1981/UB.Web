@@ -7,6 +7,7 @@ using UB.Web.Models.Quotation;
 
 namespace UB.Web.Services.Quotation;
 
+/// <summary>Contract shared by the Orders-table documents (Quotation, Sales order, ...).</summary>
 public interface IQuotationService
 {
     Task<(IReadOnlyList<QuotationListRow> Items, int TotalCount)> GetPageAsync(string? searchText, string? status, int page, int pageSize, CancellationToken ct = default);
@@ -25,4 +26,10 @@ public interface IQuotationService
 
     /// <summary>Legacy frmOrderS.Calculation (sum lines, discount, VAT E/I/N, grand total).</summary>
     void Calculate(OrderHeader order, VatTypeEntity? vat);
+}
+
+public interface ISalesOrderService : IQuotationService
+{
+    /// <summary>Legacy MakeOrder: prefill a new sales order from a quotation (header + lines).</summary>
+    Task<OrderHeader?> BuildFromQuotationAsync(long quotationId, CancellationToken ct = default);
 }

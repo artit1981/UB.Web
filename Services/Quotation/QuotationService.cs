@@ -15,23 +15,26 @@ using UB.Web.Services.Note;
 
 namespace UB.Web.Services.Quotation;
 
-public sealed class QuotationService : IQuotationService
+public class QuotationService : IQuotationService
 {
-    public const long TableId = 35;                 // MasterType.Quotation
-    public const string RefTable = "Quotation";
-    private const string Route = "/quotation";
+    // Document descriptor – SalesOrderService overrides these (same Orders / ProductList tables, different TableID).
+    protected virtual long TableId => 35;                 // MasterType.Quotation
+    protected virtual string RefTable => "Quotation";
+    protected virtual string Route => "/quotation";
+    protected virtual string Label => "ใบเสนอราคา";
+    protected virtual bool UsesQuotationDays => true;
 
-    private readonly IDbContextFactory<UBDbContext> _dbFactory;
-    private readonly ICurrentMenuPermissionService _permission;
-    private readonly AuthenticationStateProvider _auth;
-    private readonly INoteService _notes;
+    protected readonly IDbContextFactory<UBDbContext> _dbFactory;
+    protected readonly ICurrentMenuPermissionService _permission;
+    protected readonly AuthenticationStateProvider _auth;
+    protected readonly INoteService _notes;
 
     public QuotationService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes)
     { _dbFactory = dbFactory; _permission = permission; _auth = auth; _notes = notes; }
 
-    private async Task<MenuItemModel> RequireAsync()
-        => await _permission.GetAsync(Route) ?? throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าใบเสนอราคา");
+    protected async Task<MenuItemModel> RequireAsync()
+        => await _permission.GetAsync(Route) ?? throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์เข้าใช้งานหน้า{Label}");
 
     public async Task<(IReadOnlyList<QuotationListRow> Items, int TotalCount)> GetPageAsync(string? searchText, string? status, int page, int pageSize, CancellationToken ct = default)
     {
@@ -64,7 +67,7 @@ public sealed class QuotationService : IQuotationService
         return (rows, total);
     }
 
-    public async Task<OrderHeader?> GetByIdAsync(long orderId, CancellationToken ct = default)
+    public virtual async Task<OrderHeader?> GetByIdAsync(long orderId, CancellationToken ct = default)
     {
         await RequireAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -87,7 +90,7 @@ public sealed class QuotationService : IQuotationService
         return o;
     }
 
-    public async Task<QuotationPrintModel?> GetPrintAsync(long orderId, CancellationToken ct = default)
+    public virtual async Task<QuotationPrintModel?> GetPrintAsync(long orderId, CancellationToken ct = default)
     {
         var o = await GetByIdAsync(orderId, ct);
         if (o is null) return null;
@@ -218,8 +221,8 @@ public sealed class QuotationService : IQuotationService
     {
         var p = await RequireAsync();
         var isNew = c.OrderId == 0;
-        if (isNew && !p.CanAdd) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เพิ่มใบเสนอราคา");
-        if (!isNew && !p.CanEdit) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์แก้ไขใบเสนอราคา");
+        if (isNew && !p.CanAdd) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์เพิ่ม{Label}");
+        if (!isNew && !p.CanEdit) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์แก้ไข{Label}");
         var uid = await CurrentUserIdAsync();
         if (uid <= 0) throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
 
@@ -266,15 +269,23 @@ public sealed class QuotationService : IQuotationService
             else
             {
                 e = await db.OrderHeaders.FirstOrDefaultAsync(x => x.OrderId == c.OrderId && x.TableId == TableId && (x.IsDelete ?? 0) == 0, ct)
-                    ?? throw new InvalidOperationException("ไม่พบใบเสนอราคาที่ต้องการแก้ไข");
+                    ?? throw new InvalidOperationException($"ไม่พบ{Label}ที่ต้องการแก้ไข");
                 e.ModifiedBy = uid; e.ModifiedTime = now;
             }
 
             e.OrderCode = code; e.PO = c.PO?.Trim() ?? "";
             e.OrderDate = c.OrderDate ?? now.Date;
             e.ShipingDate = c.ShipingDate ?? e.OrderDate;
-            e.QuotationDays = Math.Max(0, c.QuotationDays.GetValueOrDefault());
-            e.ExpireDate = c.QuotationDays > 0 ? e.OrderDate.Value.AddDays(c.QuotationDays!.Value - 1d) : (c.ExpireDate ?? e.OrderDate);
+            if (UsesQuotationDays)
+            {
+                e.QuotationDays = Math.Max(0, c.QuotationDays.GetValueOrDefault());
+                e.ExpireDate = c.QuotationDays > 0 ? e.OrderDate.Value.AddDays(c.QuotationDays!.Value - 1d) : (c.ExpireDate ?? e.OrderDate);
+            }
+            else
+            {
+                e.QuotationDays = c.QuotationDays.GetValueOrDefault();
+                e.ExpireDate = c.ExpireDate ?? e.OrderDate;
+            }
             e.CustomerId = c.CustomerId; e.EmpId = c.EmpId.GetValueOrDefault() > 0 ? c.EmpId : uid;
             e.SaleOwnerId = c.SaleOwnerId.GetValueOrDefault();
             e.CreditRuleId = c.CreditRuleId.GetValueOrDefault(); e.VatTypeId = c.VatTypeId;
@@ -332,13 +343,17 @@ public sealed class QuotationService : IQuotationService
         catch { await tr.RollbackAsync(ct); throw; }
 
         await _notes.SaveAsync(RefTable, c.OrderId, c.Notes, ct);
+        await OnSavedAsync(c, isNew, ct);
         return c.OrderId;
     }
 
-    public async Task DeleteAsync(long orderId, CancellationToken ct = default)
+    /// <summary>Hook after a successful save (e.g. link a converted document to its source).</summary>
+    protected virtual Task OnSavedAsync(OrderHeader order, bool isNew, CancellationToken ct) => Task.CompletedTask;
+
+    public virtual async Task DeleteAsync(long orderId, CancellationToken ct = default)
     {
         var p = await RequireAsync();
-        if (!p.CanDelete) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์ลบใบเสนอราคา");
+        if (!p.CanDelete) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์ลบ{Label}");
         var uid = await CurrentUserIdAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var e = await db.OrderHeaders.FirstOrDefaultAsync(x => x.OrderId == orderId && x.TableId == TableId && (x.IsDelete ?? 0) == 0, ct);
@@ -397,7 +412,7 @@ public sealed class QuotationService : IQuotationService
         return await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerId == customerId, ct);
     }
 
-    private async Task<long> CurrentUserIdAsync()
+    protected async Task<long> CurrentUserIdAsync()
     {
         var s = await _auth.GetAuthenticationStateAsync();
         var v = s.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? s.User.FindFirst("UserId")?.Value;
