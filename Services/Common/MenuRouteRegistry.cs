@@ -185,6 +185,10 @@ public static class MenuRouteRegistry
             ["ShipingRuleBar"] = "/master/shipping-rule",
             ["ShippingRule"] = "/master/shipping-rule",
             ["เงื่อนไขการขนส่ง"] = "/master/shipping-rule",
+            ["OpportunityStage"] = "/master/opportunity-stage",
+            ["OpportunityStageControl"] = "/master/opportunity-stage",
+            ["OpportunityStageBar"] = "/master/opportunity-stage",
+            ["ช่วงโอกาสทางการขาย"] = "/master/opportunity-stage",
             ["BankAccount"] = "/master/bank-account",
             ["BankAccountControl"] = "/master/bank-account",
             ["บัญชีธนาคาร"] = "/master/bank-account",
@@ -194,6 +198,13 @@ public static class MenuRouteRegistry
             ["ธนาคาร"] = "/master/bank",
             ["ข้อมูลธนาคาร"] = "/master/bank",
         };
+
+    private static readonly string[] NoScreenYet =
+    {
+        "opportunity", "โอกาสทางการขาย",
+        "report", "รายงาน",
+        "bankaccountrecord", "บันทึกยอดธนาคาร",
+    };
 
     public static bool TryGetRoute(
         string? menuName,
@@ -208,6 +219,17 @@ public static class MenuRouteRegistry
 
         if (Routes.TryGetValue(key, out route!))
             return true;
+
+        // Menus whose web screen does not exist yet (or was cancelled) must not be
+        // swallowed by the loose aliases below. For example "Opportunity" contains
+        // "unit", "รายงานมูลค่าสต๊อกคลังสินค้า" contains "คลังสินค้า" and
+        // "บันทึกยอดธนาคาร" contains "ธนาคาร". Add an exact entry to Routes when
+        // one of these screens is built.
+        foreach (var blocked in NoScreenYet)
+        {
+            if (key.Contains(blocked, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
 
         // Database menu names in the legacy application are not required
         // to be identical to the display caption. Keep the registry as the
