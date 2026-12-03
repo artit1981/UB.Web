@@ -102,15 +102,15 @@
                 <div class="qt-col">
                     <div class="qt-row">
                         <label>วันที่เอกสาร</label>
-                        <input class="ub-input" type="date" value='@(_o.OrderDate?.ToString("yyyy-MM-dd"))' @onchange="OnOrderDate" disabled="@_saving" />
+                        <DateInput Value="_o.OrderDate" ValueChanged="OnOrderDate" Disabled="@_saving" />
                     </div>
                     <div class="qt-row">
                         <label>วันที่ครบกำหนด</label>
-                        <input class="ub-input qt-ro" type="date" value='@(_o.ExpireDate?.ToString("yyyy-MM-dd"))' disabled="true" />
+                        <DateInput Value="_o.ExpireDate" Disabled="true" />
                     </div>
                     <div class="qt-row">
                         <label>วันที่ส่งของ</label>
-                        <input class="ub-input" type="date" value='@(_o.ShipingDate?.ToString("yyyy-MM-dd"))' @onchange='e => _o.ShipingDate = DateTime.TryParse(e.Value?.ToString(), out var d) ? d : null' disabled="@_saving" />
+                        <DateInput Value="_o.ShipingDate" ValueChanged="d => _o.ShipingDate = d" Disabled="@_saving" />
                     </div>
                     <div class="qt-row">
                         <label>ประเภทการขาย</label>
@@ -364,7 +364,7 @@
         var days = _o.QuotationDays.GetValueOrDefault();
         _o.ExpireDate = days > 0 ? (_o.OrderDate ?? DateTime.Today).AddDays(days - 1) : DateTime.Today;
     }
-    private void OnOrderDate(ChangeEventArgs e) { if (_o is null) return; _o.OrderDate = DateTime.TryParse(e.Value?.ToString(), out var d) ? d : DateTime.Today; CalcExpire(); }
+    private void OnOrderDate(DateTime? d) { if (_o is null) return; _o.OrderDate = d ?? DateTime.Today; CalcExpire(); }
     private void OnDays(ChangeEventArgs e) { if (_o is null) return; _o.QuotationDays = (int)Dec(e.Value); CalcExpire(); }
 
     private async Task OnCustomer(ChangeEventArgs e)

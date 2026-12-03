@@ -1,0 +1,6 @@
+.ub-dateinput { position: relative; display: flex; align-items: stretch; width: 100%; }
+.ub-dateinput > .ub-input { flex: 1 1 auto; min-width: 0; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+.ub-dateinput-btn { flex: 0 0 40px; border: 1px solid #b9c9d9; border-left: none; background: #f4f8fd; border-radius: 0 5px 5px 0; cursor: pointer; font-size: 15px; }
+.ub-dateinput-btn:hover:not(:disabled) { background: #e3eefb; }
+.ub-dateinput-btn:disabled { cursor: not-allowed; opacity: .6; }
+.ub-dateinput-native { position: absolute !important; right: 0; bottom: 0; width: 1px !important; height: 1px !important; min-height: 0 !important; opacity: 0; pointer-events: none; border: 0 !important; padding: 0 !important; }

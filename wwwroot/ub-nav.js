@@ -9,3 +9,10 @@ document.addEventListener('keydown', function (e) {
         }
     }
 });
+
+// Opens the native date picker of a hidden <input type="date"> (used by DateInput).
+window.ubShowPicker = function (el) {
+    if (!el) return;
+    try { if (el.showPicker) { el.showPicker(); return; } } catch (e) { /* fall through */ }
+    el.focus(); el.click();
+};

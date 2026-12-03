@@ -1,0 +1,49 @@
+@using System.Globalization
+@inject IJSRuntime JS
+
+@* Date field that always shows dd/MM/yyyy (native type=date follows the browser locale).
+   Type the date, or click the calendar button to pick one. *@
+<div class="ub-dateinput">
+    <input class="ub-input" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy"
+           value="@Text" @onchange="OnTextChanged" disabled="@Disabled" />
+    <button type="button" class="ub-dateinput-btn" tabindex="-1" title="เลือกวันที่" disabled="@Disabled" @onclick="OpenPicker">📅</button>
+    <input @ref="_picker" type="date" class="ub-dateinput-native" tabindex="-1" aria-hidden="true"
+           value="@(Value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" @onchange="OnPickerChanged" />
+</div>
+
+@code {
+    [Parameter] public DateTime? Value { get; set; }
+    [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private ElementReference _picker;
+    private string Text => Value?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "";
+
+    private static readonly string[] Formats = { "dd/MM/yyyy", "d/M/yyyy", "dd/MM/yy", "ddMMyyyy" };
+
+    private async Task OnTextChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString()?.Trim() ?? "";
+        if (raw == "") { await ValueChanged.InvokeAsync(null); return; }
+        if (DateTime.TryParseExact(raw, Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+        {
+            // Buddhist-year typing (e.g. 25/06/2568) is converted to the Gregorian year
+            if (d.Year > 2400) d = d.AddYears(-543);
+            await ValueChanged.InvokeAsync(d);
+        }
+        else
+        {
+            // invalid text: keep the previous value (the field re-renders with it)
+            await ValueChanged.InvokeAsync(Value);
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnPickerChanged(ChangeEventArgs e)
+    {
+        if (DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+            await ValueChanged.InvokeAsync(d);
+    }
+
+    private async Task OpenPicker() => await JS.InvokeVoidAsync("ubShowPicker", _picker);
+}
