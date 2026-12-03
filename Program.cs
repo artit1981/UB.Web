@@ -219,6 +219,7 @@ builder.Services.AddScoped<IProvinceService, ProvinceService>();
 
 builder.Services.AddScoped<ICreditGroupService, CreditGroupService>();
 builder.Services.AddScoped<ICreditRoleService, CreditRoleService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IQuotationService, UB.Web.Services.Quotation.QuotationService>();
 builder.Services.AddScoped<IUserMenuPreferenceService, UserMenuPreferenceService>();
 
 builder.Services.AddScoped<

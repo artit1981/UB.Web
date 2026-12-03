@@ -1,0 +1,354 @@
+@page "/quotation/edit"
+@page "/quotation/edit/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Data.Entities
+@using UB.Web.Models.Customer
+@using UB.Web.Models.Quotation
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@inject UB.Web.Services.Quotation.IQuotationService QuotationService
+@inject UB.Web.Services.Customer.ICustomerService CustomerService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_id == 0 ? "เพิ่มใบเสนอราคา" : "แก้ไขใบเสนอราคา")</PageTitle>
+
+<MasterPage Title="@(_id == 0 ? "เพิ่มใบเสนอราคา" : "แก้ไขใบเสนอราคา")"
+            Subtitle="@(_id > 0 ? $"Quotation · ID: {_id}" : "Quotation")"
+            Actions="@ToolbarActions" Error="@_error" Tabs="@Tabs" ActiveTab="@_tab" ActiveTabChanged="@(v => _tab = v)">
+    @if (_o is null)
+    {
+        <MasterCard Title="ใบเสนอราคา"><div class="ub-master-empty">@(_canSave ? "กำลังโหลดข้อมูล..." : _error)</div></MasterCard>
+    }
+    else if (_tab == "ข้อมูลทั่วไป")
+    {
+        <MasterCard Title="ข้อมูลเอกสาร">
+            <div class="ub-master-form-grid">
+                <MasterField Label="เลขที่เอกสาร" Required="true">
+                    <div style="display:flex;gap:6px">
+                        <input class="ub-input" maxlength="50" @bind="_o.OrderCode" disabled="@_saving" />
+                        @if (_id == 0) { <MasterButton OnClick="GenCode">สร้างเลขที่</MasterButton> }
+                    </div>
+                </MasterField>
+                <MasterField Label="วันที่">
+                    <input class="ub-input" type="date" value="@(_o.OrderDate?.ToString("yyyy-MM-dd"))" @onchange="OnOrderDate" disabled="@_saving" />
+                </MasterField>
+                <MasterField Label="จำนวนวันยืนราคา">
+                    <input class="ub-input" type="number" min="0" value="@_o.QuotationDays" @onchange="OnDays" disabled="@_saving" />
+                </MasterField>
+                <MasterField Label="วันหมดอายุ">
+                    <input class="ub-input" type="date" value="@(_o.ExpireDate?.ToString("yyyy-MM-dd"))" disabled="true" />
+                </MasterField>
+                <MasterField Label="ลูกค้า" Required="true">
+                    <input class="ub-input" placeholder="พิมพ์เพื่อค้นหาลูกค้า" @bind="_custSearch" @bind:event="oninput" disabled="@_saving" />
+                    <select class="ub-input" value="@(_o.CustomerId ?? 0)" @onchange="OnCustomer" disabled="@_saving">
+                        <option value="0">-- เลือกลูกค้า --</option>
+                        @foreach (var c in FilteredCustomers) { <option value="@c.Id">@c.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="PO ลูกค้า"><input class="ub-input" maxlength="50" @bind="_o.PO" disabled="@_saving" /></MasterField>
+                <MasterField Label="พนักงานขาย">
+                    <select class="ub-input" @bind="_o.EmpId" disabled="@_saving">
+                        <option value="">-- เลือก --</option>
+                        @foreach (var x in _sales) { <option value="@x.Id">@x.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="เจ้าของงานขาย">
+                    <select class="ub-input" @bind="_o.SaleOwnerId" disabled="@_saving">
+                        <option value="">-- เลือก --</option>
+                        @foreach (var x in _sales) { <option value="@x.Id">@x.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="เงื่อนไขเครดิต">
+                    <select class="ub-input" @bind="_o.CreditRuleId" disabled="@_saving">
+                        <option value="">-- เลือก --</option>
+                        @foreach (var x in _creditRule) { <option value="@x.Id">@x.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="รูปแบบภาษี" Required="true">
+                    <select class="ub-input" value="@(_o.VatTypeId ?? 0)" @onchange="OnVat" disabled="@_saving">
+                        <option value="0">-- เลือก --</option>
+                        @foreach (var x in _vat) { <option value="@x.VatTypeId">@x.NameThai (@x.VatRate%)</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="สกุลเงิน">
+                    <select class="ub-input" value="@(_o.CurrencyId ?? 0)" @onchange="OnCurrency" disabled="@_saving">
+                        <option value="0">-- เลือก --</option>
+                        @foreach (var x in _currency) { <option value="@x.CurrencyId">@x.NameThai</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="อัตราแลกเปลี่ยน">
+                    <input class="ub-input" type="number" step="0.0001" value="@_o.ExchangeRate" @onchange="e => { _o.ExchangeRate = Dec(e.Value); Recalc(); }" disabled="@_saving" />
+                </MasterField>
+                <MasterField Label="วิธีชำระเงิน">
+                    <select class="ub-input" @bind="_o.PayType" disabled="@_saving">
+                        <option value="">-</option><option value="CASH">เงินสด</option><option value="CREDIT">เครดิต</option>
+                    </select>
+                </MasterField>
+                <MasterField Label="ผู้ส่ง / ผู้เสนอ"><input class="ub-input" maxlength="100" @bind="_o.SendBy" disabled="@_saving" /></MasterField>
+            </div>
+        </MasterCard>
+
+        <MasterCard Title="รายการสินค้า">
+            <div style="display:flex;gap:6px;margin-bottom:10px">
+                <input class="ub-input" placeholder="ค้นหาสินค้า (รหัส / ชื่อ / บาร์โค้ด)" @bind="_proSearch" @bind:event="oninput" @onkeydown="ProKey" disabled="@_saving" />
+                <MasterButton OnClick="SearchProducts">ค้นหา</MasterButton>
+                <MasterButton OnClick="AddBlankLine">+ รายการเปล่า</MasterButton>
+            </div>
+            @if (_proResults is not null)
+            {
+                <div class="ub-master-table-wrap" style="margin-bottom:12px">
+                    <table class="ub-master-table">
+                        <thead><tr><th>รหัส</th><th>ชื่อสินค้า</th><th style="text-align:right">ราคา</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (var p in _proResults)
+                        {
+                            <tr><td>@p.Code</td><td>@p.Name</td><td style="text-align:right">@p.Price.ToString("N2")</td>
+                                <td><MasterButton Small="true" Variant="Primary" OnClick="() => AddProduct(p)">เลือก</MasterButton></td></tr>
+                        }
+                        @if (_proResults.Count == 0) { <tr><td colspan="4">ไม่พบสินค้า</td></tr> }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="ub-master-table-wrap">
+                <table class="ub-master-table">
+                    <thead><tr><th>#</th><th>รหัส</th><th>ชื่อสินค้า</th><th>หน่วย</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>ส่วนลด/หน่วย</th><th style="text-align:right">รวม</th><th>หมายเหตุ</th><th></th></tr></thead>
+                    <tbody>
+                    @{ var n = 0; }
+                    @foreach (var l in _o.Lines.Where(x => (x.IsDelete ?? 0) == 0))
+                    {
+                        var line = l; n++;
+                        <tr>
+                            <td>@n</td>
+                            <td>@line.ProductCode</td>
+                            <td><input class="ub-input" maxlength="500" @bind="line.ProductName" disabled="@_saving" /></td>
+                            <td>
+                                <select class="ub-input" value="@(line.UnitId ?? 0)" @onchange="e => { line.UnitId = (long)Dec(e.Value); }" disabled="@_saving">
+                                    <option value="0">-</option>
+                                    @foreach (var u in _units) { <option value="@u.Id">@u.Text</option> }
+                                </select>
+                            </td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:90px" value="@line.Units" @onchange="e => { line.Units = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:110px" value="@line.Price" @onchange="e => { line.Price = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100px" value="@line.Discount" @onchange="e => { line.Discount = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
+                            <td style="text-align:right">@((line.Total ?? 0).ToString("N2"))</td>
+                            <td><input class="ub-input" maxlength="200" @bind="line.Remark" disabled="@_saving" /></td>
+                            <td><MasterButton Small="true" Variant="Danger" OnClick="() => RemoveLine(line)">ลบ</MasterButton></td>
+                        </tr>
+                    }
+                    @if (n == 0) { <tr><td colspan="10" class="ub-master-empty">ยังไม่มีรายการสินค้า</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        </MasterCard>
+
+        <MasterCard Title="สรุปยอด">
+            <div class="ub-master-form-grid">
+                <MasterField Label="รวมเงิน"><input class="ub-input" disabled value="@Fmt(_o.Total)" /></MasterField>
+                <MasterField Label="ส่วนลด (%)">
+                    <input class="ub-input" type="number" step="0.01" min="0" max="100" value="@_o.DiscountPercen" @onchange="OnDiscPercent" disabled="@_saving" />
+                </MasterField>
+                <MasterField Label="ส่วนลด (บาท)">
+                    <input class="ub-input" type="number" step="0.01" min="0" value="@_o.DiscountAmount" @onchange="OnDiscAmount" disabled="@_saving" />
+                </MasterField>
+                <MasterField Label="@($"ภาษีมูลค่าเพิ่ม ({_o.VatPercen:0.##}%)")">
+                    <div style="display:flex;gap:6px;align-items:center">
+                        <input class="ub-input" type="number" step="0.01" value="@_o.VatAmount" disabled="@((_o.IsEditVat ?? 0) == 0 || _saving)" @onchange="e => { _o.VatAmount = Dec(e.Value); Recalc(); }" />
+                        <label><input type="checkbox" checked="@((_o.IsEditVat ?? 0) == 1)" @onchange="e => { _o.IsEditVat = (bool)e.Value! ? 1 : 0; Recalc(); }" /> แก้ไขเอง</label>
+                    </div>
+                </MasterField>
+                <MasterField Label="ยอดสุทธิ"><input class="ub-input" disabled style="font-weight:700" value="@Fmt(_o.GrandTotal)" /></MasterField>
+            </div>
+        </MasterCard>
+
+        <MasterCard Title="หมายเหตุ / สถานะ">
+            <div class="ub-master-form-grid">
+                <MasterField Label="หมายเหตุ"><textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.Remark" disabled="@_saving"></textarea></MasterField>
+                @if (_id > 0)
+                {
+                    <MasterField Label="สถานะเอกสาร"><input class="ub-input" disabled value="@_o.OrderStatus" /></MasterField>
+                    <MasterField Label="ยกเลิกเอกสาร">
+                        <label><input type="checkbox" checked="@((_o.IsCancel ?? 0) == 1)" @onchange="e => _o.IsCancel = (bool)e.Value! ? 1 : 0" disabled="@_saving" /> ยกเลิก</label>
+                    </MasterField>
+                    <MasterField Label="เหตุผลการยกเลิก"><input class="ub-input" maxlength="200" @bind="_o.CancelRemark" disabled="@_saving" /></MasterField>
+                }
+                <MasterField Label="สถานะใช้งาน">
+                    <label><input type="checkbox" checked="@((_o.IsInActive ?? 0) == 0)" @onchange="e => _o.IsInActive = (bool)e.Value! ? 0 : 1" disabled="@_saving" /> ใช้งาน</label>
+                </MasterField>
+            </div>
+        </MasterCard>
+    }
+    else if (_tab == "Note")
+    {
+        <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="Quotation" />
+    }
+    else if (_tab == "FileAttach")
+    {
+        @if (_id == 0) { <MasterCard Title="ไฟล์แนบ"><div class="ub-master-empty">กรุณาบันทึกเอกสารก่อนแนบไฟล์</div></MasterCard> }
+        else { <FileAttachmentEditor RefId="@_o.OrderId" RefTable="Quotation" /> }
+    }
+</MasterPage>
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+
+    private long _id;
+    private OrderHeader? _o;
+    private string _tab = "ข้อมูลทั่วไป";
+    private readonly string[] Tabs = ["ข้อมูลทั่วไป", "Note", "FileAttach"];
+    private bool _saving, _canSave;
+    private string? _error;
+    private string _custSearch = "", _proSearch = "";
+    private List<QuotationProductOption>? _proResults;
+
+    private List<CustomerLookupOption> _customers = [], _sales = [], _creditRule = [], _units = [];
+    private List<VatType> _vat = [];
+    private List<Currency> _currency = [];
+
+    private IEnumerable<CustomerLookupOption> FilteredCustomers
+    {
+        get
+        {
+            var k = _custSearch.Trim();
+            var list = k == "" ? _customers : _customers.Where(c => c.Text.Contains(k, StringComparison.OrdinalIgnoreCase));
+            var top = list.Take(50).ToList();
+            if (_o?.CustomerId > 0 && top.All(c => c.Id != _o.CustomerId))
+            { var sel = _customers.FirstOrDefault(c => c.Id == _o.CustomerId); if (sel is not null) top.Insert(0, sel); }
+            return top;
+        }
+    }
+
+    private RenderFragment ToolbarActions => @<text>
+        @if (_canSave) { <MasterButton Variant="Primary" OnClick="SaveAsync" Disabled="@_saving">@(_saving ? "กำลังบันทึก..." : "บันทึก")</MasterButton> }
+        <MasterButton OnClick="Cancel" Disabled="@_saving">ยกเลิก</MasterButton>
+    </text>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _id = OrderId;
+        var p = await PermissionService.GetAsync("/quotation");
+        _canSave = _id == 0 ? p?.CanAdd == true : p?.CanEdit == true;
+        if (!_canSave) { _error = "คุณไม่มีสิทธิ์แก้ไขใบเสนอราคา"; return; }
+        try
+        {
+            _customers = (await CustomerService.GetCustomerOptionsAsync()).ToList();
+            _creditRule = (await CustomerService.GetGenericOptionsAsync("CreditRule")).ToList();
+            _sales = (await QuotationService.GetSaleOptionsAsync()).ToList();
+            _units = (await QuotationService.GetUnitOptionsAsync()).ToList();
+            _vat = (await QuotationService.GetVatTypesAsync()).ToList();
+            _currency = (await QuotationService.GetCurrenciesAsync()).ToList();
+
+            if (_id == 0)
+            {
+                _o = new OrderHeader
+                {
+                    OrderDate = DateTime.Today, ExchangeRate = 1, QuotationDays = 0, IsInActive = 0, IsCancel = 0, IsEditVat = 0,
+                    DiscountPercen = 0, DiscountAmount = 0, Total = 0, VatAmount = 0, GrandTotal = 0, PayType = "CREDIT"
+                };
+                _o.ExpireDate = _o.OrderDate;
+                _o.OrderCode = await QuotationService.GetNextCodeAsync();
+            }
+            else
+            {
+                _o = await QuotationService.GetByIdAsync(_id);
+                if (_o is null) { _error = "ไม่พบใบเสนอราคา"; _canSave = false; }
+            }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private static decimal Dec(object? v) => decimal.TryParse(v?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
+    private static string Fmt(decimal? v) => (v ?? 0).ToString("N2");
+
+    private void Recalc()
+    {
+        if (_o is null) return;
+        _o.IsEditVat ??= 0;
+        QuotationService.Calculate(_o, _vat.FirstOrDefault(v => v.VatTypeId == _o.VatTypeId));
+    }
+
+    private async Task GenCode() { if (_o is not null) _o.OrderCode = await QuotationService.GetNextCodeAsync(); }
+
+    private void CalcExpire()
+    {
+        if (_o is null) return;
+        var days = _o.QuotationDays.GetValueOrDefault();
+        _o.ExpireDate = days > 0 ? (_o.OrderDate ?? DateTime.Today).AddDays(days - 1) : DateTime.Today;
+    }
+    private void OnOrderDate(ChangeEventArgs e) { if (_o is null) return; _o.OrderDate = DateTime.TryParse(e.Value?.ToString(), out var d) ? d : DateTime.Today; CalcExpire(); }
+    private void OnDays(ChangeEventArgs e) { if (_o is null) return; _o.QuotationDays = (long)Dec(e.Value); CalcExpire(); }
+
+    private async Task OnCustomer(ChangeEventArgs e)
+    {
+        if (_o is null) return;
+        _o.CustomerId = (long)Dec(e.Value);
+        if (_o.CustomerId > 0 && _id == 0)
+        {
+            // legacy InitialCusInfo: credit rule, VAT type, currency, sales rep come from the customer
+            var c = await QuotationService.GetCustomerDefaultsAsync(_o.CustomerId.Value);
+            if (c is not null)
+            {
+                if (c.CreditRuleId > 0) _o.CreditRuleId = c.CreditRuleId;
+                if (c.VatTypeId > 0) _o.VatTypeId = c.VatTypeId;
+                if (c.CurrencyId > 0) { _o.CurrencyId = c.CurrencyId; _o.ExchangeRate = _currency.FirstOrDefault(x => x.CurrencyId == c.CurrencyId)?.ExchangeRate ?? 1; }
+                if (c.EmpId > 0) _o.EmpId = c.EmpId;
+                Recalc();
+            }
+        }
+    }
+    private void OnVat(ChangeEventArgs e) { if (_o is null) return; _o.VatTypeId = (long)Dec(e.Value); Recalc(); }
+    private void OnCurrency(ChangeEventArgs e)
+    {
+        if (_o is null) return;
+        _o.CurrencyId = (long)Dec(e.Value);
+        _o.ExchangeRate = _currency.FirstOrDefault(x => x.CurrencyId == _o.CurrencyId)?.ExchangeRate ?? 1;
+        Recalc();
+    }
+    private void OnDiscPercent(ChangeEventArgs e)
+    {
+        if (_o is null) return;
+        _o.DiscountPercen = Math.Clamp(Dec(e.Value), 0, 100);
+        _o.DiscountAmount = Math.Round((_o.Total ?? 0) * _o.DiscountPercen.Value / 100, 2);
+        Recalc();
+    }
+    private void OnDiscAmount(ChangeEventArgs e)
+    {
+        if (_o is null) return;
+        _o.DiscountAmount = Math.Max(0, Dec(e.Value));
+        _o.DiscountPercen = (_o.Total ?? 0) == 0 ? 0 : Math.Round(_o.DiscountAmount.Value * 100 / _o.Total!.Value, 2);
+        Recalc();
+    }
+
+    private async Task SearchProducts() { _proResults = (await QuotationService.SearchProductsAsync(_proSearch)).ToList(); }
+    private async Task ProKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Enter") await SearchProducts(); }
+    private void AddProduct(QuotationProductOption p)
+    {
+        if (_o is null) return;
+        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, Units = 1, Price = p.Price, Discount = 0, RateUnit = 1, IsDelete = 0 });
+        _proResults = null; _proSearch = "";
+        Recalc();
+    }
+    private void AddBlankLine() { _o?.Lines.Add(new OrderLine { Units = 1, Price = 0, Discount = 0, RateUnit = 1, IsDelete = 0 }); }
+    private void RemoveLine(OrderLine l)
+    {
+        if (_o is null) return;
+        if (l.ProductListId > 0) l.IsDelete = 1; else _o.Lines.Remove(l);
+        Recalc();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_o is null) return;
+        _saving = true; _error = null;
+        try
+        {
+            _id = await QuotationService.SaveAsync(_o);
+            Navigation.NavigateTo("/quotation");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/quotation");
+}

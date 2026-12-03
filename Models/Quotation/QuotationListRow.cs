@@ -1,0 +1,23 @@
+namespace UB.Web.Models.Quotation;
+
+public sealed class QuotationListRow
+{
+    public long OrderId { get; set; }
+    public string? OrderCode { get; set; }
+    public DateTime? OrderDate { get; set; }
+    public DateTime? ExpireDate { get; set; }
+    public string? CustomerName { get; set; }
+    public string? OrderStatus { get; set; }
+    public decimal GrandTotal { get; set; }
+    public bool IsCancel { get; set; }
+    public DateTime? ModifiedTime { get; set; }
+}
+
+public sealed class QuotationProductOption
+{
+    public long ProductId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public long UnitId { get; set; }
+    public decimal Price { get; set; }
+}

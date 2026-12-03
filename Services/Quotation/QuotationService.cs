@@ -1,0 +1,332 @@
+using System.Globalization;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.EntityFrameworkCore;
+using UB.Web.Data.Context;
+using UB.Web.Data.Entities;
+using CustomerEntity = UB.Web.Data.Entities.Customer;
+using VatTypeEntity = UB.Web.Data.Entities.VatType;
+using CurrencyEntity = UB.Web.Data.Entities.Currency;
+using UB.Web.Models.Common;
+using UB.Web.Models.Customer;
+using UB.Web.Models.Quotation;
+using UB.Web.Services.Common;
+using UB.Web.Services.Note;
+
+namespace UB.Web.Services.Quotation;
+
+public sealed class QuotationService : IQuotationService
+{
+    public const long TableId = 35;                 // MasterType.Quotation
+    public const string RefTable = "Quotation";
+    private const string Route = "/quotation";
+
+    private readonly IDbContextFactory<UBDbContext> _dbFactory;
+    private readonly ICurrentMenuPermissionService _permission;
+    private readonly AuthenticationStateProvider _auth;
+    private readonly INoteService _notes;
+
+    public QuotationService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes)
+    { _dbFactory = dbFactory; _permission = permission; _auth = auth; _notes = notes; }
+
+    private async Task<MenuItemModel> RequireAsync()
+        => await _permission.GetAsync(Route) ?? throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าใบเสนอราคา");
+
+    public async Task<(IReadOnlyList<QuotationListRow> Items, int TotalCount)> GetPageAsync(string? searchText, string? status, int page, int pageSize, CancellationToken ct = default)
+    {
+        await RequireAsync();
+        page = Math.Max(1, page);
+        pageSize = pageSize is 25 or 50 or 100 or 200 ? pageSize : 50;
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+
+        var q = from o in db.OrderHeaders.AsNoTracking()
+                where o.TableId == TableId && (o.IsDelete ?? 0) == 0
+                join c in db.Customers.AsNoTracking() on o.CustomerId equals (long?)c.CustomerId into cj
+                from c in cj.DefaultIfEmpty()
+                select new { o, c };
+        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(x => x.o.OrderStatus == status);
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var k = searchText.Trim();
+            q = q.Where(x => (x.o.OrderCode ?? "").Contains(k) || (x.o.PO ?? "").Contains(k)
+                || (x.c != null && ((x.c.CompanyName ?? "").Contains(k) || (x.c.Firstname ?? "").Contains(k) || (x.c.LastName ?? "").Contains(k) || (x.c.CustomerCode ?? "").Contains(k))));
+        }
+        var total = await q.CountAsync(ct);
+        var rows = await q.OrderByDescending(x => x.o.OrderDate).ThenByDescending(x => x.o.OrderId)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new QuotationListRow
+            {
+                OrderId = x.o.OrderId, OrderCode = x.o.OrderCode, OrderDate = x.o.OrderDate, ExpireDate = x.o.ExpireDate,
+                CustomerName = x.c == null ? "" : ((x.c.CompanyName ?? "") != "" ? x.c.CompanyName : ((x.c.Title ?? "") + (x.c.Firstname ?? "") + " " + (x.c.LastName ?? ""))),
+                OrderStatus = x.o.OrderStatus, GrandTotal = x.o.GrandTotal ?? 0, IsCancel = (x.o.IsCancel ?? 0) == 1, ModifiedTime = x.o.ModifiedTime ?? x.o.CreateTime
+            }).ToListAsync(ct);
+        return (rows, total);
+    }
+
+    public async Task<OrderHeader?> GetByIdAsync(long orderId, CancellationToken ct = default)
+    {
+        await RequireAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var o = await db.OrderHeaders.AsNoTracking().FirstOrDefaultAsync(x => x.OrderId == orderId && x.TableId == TableId && (x.IsDelete ?? 0) == 0, ct);
+        if (o is null) return null;
+        o.Lines = await db.OrderLines.AsNoTracking()
+            .Where(x => x.RefId == orderId && x.RefTable == RefTable && (x.IsDelete ?? 0) == 0 && (x.IsShow ?? 1) == 1)
+            .OrderBy(x => x.Seq).ThenBy(x => x.ProductListId).ToListAsync(ct);
+        var ids = o.Lines.Where(l => l.ProductId > 0).Select(l => l.ProductId!.Value).Distinct().ToList();
+        var codes = await db.Products.AsNoTracking().Where(p => ids.Contains(p.ProductId)).Select(p => new { p.ProductId, p.ProductCode }).ToListAsync(ct);
+        foreach (var l in o.Lines) l.ProductCode = codes.FirstOrDefault(c => c.ProductId == l.ProductId)?.ProductCode;
+        o.Notes = (await _notes.GetByReferenceAsync(RefTable, orderId, ct)).ToList();
+        if (o.CreateBy.GetValueOrDefault() > 0)
+            o.CreateByUserName = await db.AdminUsers.AsNoTracking().Where(x => x.UserId == o.CreateBy).Select(x => x.UserName).FirstOrDefaultAsync(ct);
+        o.ModifiedByUserName = o.ModifiedBy == o.CreateBy ? o.CreateByUserName
+            : o.ModifiedBy.GetValueOrDefault() > 0 ? await db.AdminUsers.AsNoTracking().Where(x => x.UserId == o.ModifiedBy).Select(x => x.UserName).FirstOrDefaultAsync(ct) : null;
+        return o;
+    }
+
+    // ---- running code (legacy RunningFormat by MenuID = 35) ----
+    public async Task<string?> GetNextCodeAsync(CancellationToken ct = default)
+    {
+        await RequireAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var f = await db.RunningFormats.AsNoTracking().FirstOrDefaultAsync(x => x.MenuId == TableId, ct);
+        var codes = await db.OrderHeaders.AsNoTracking().Where(x => x.TableId == TableId && (x.IsDelete ?? 0) == 0 && x.OrderCode != null)
+            .Select(x => x.OrderCode!).ToListAsync(ct);
+        if (f is null)
+        {
+            long m = 0; foreach (var c in codes) if (long.TryParse(c, out var n)) m = Math.Max(m, n);
+            return (m + 1).ToString("000000", CultureInfo.InvariantCulture);
+        }
+        var width = Math.Clamp(f.RunningCount.GetValueOrDefault(), 1, 10);
+        var prefix = string.Equals(f.FormatFront, "None", StringComparison.OrdinalIgnoreCase) ? "" : f.FormatFront ?? "";
+        if (!string.Equals(f.FormatDate, "None", StringComparison.OrdinalIgnoreCase))
+            prefix += DateTime.Now.ToString((f.FormatDate ?? "").Replace("mm", "MM", StringComparison.Ordinal),
+                CultureInfo.GetCultureInfo(string.Equals(f.FormatYear, "TH", StringComparison.OrdinalIgnoreCase) ? "th-TH" : "en-US"));
+        if (!string.Equals(f.FormatMidle, "None", StringComparison.OrdinalIgnoreCase)) prefix += f.FormatMidle ?? "";
+        long last = 0;
+        foreach (var code in codes)
+            if (code.StartsWith(prefix, StringComparison.Ordinal) && code.Length >= width && long.TryParse(code[^width..], NumberStyles.None, CultureInfo.InvariantCulture, out var n))
+                last = Math.Max(last, n);
+        return prefix + (last + 1).ToString(new string('0', width), CultureInfo.InvariantCulture);
+    }
+
+    // ---- calculation ----
+    public void Calculate(OrderHeader o, VatTypeEntity? vat)
+    {
+        foreach (var l in o.Lines)
+        {
+            var qty = l.Units.GetValueOrDefault();
+            l.AdjustUnit = qty * (l.RateUnit is > 0 ? l.RateUnit.Value : 1);
+            l.Total = Math.Round(l.AdjustUnit.GetValueOrDefault() * l.Price.GetValueOrDefault() - l.Discount.GetValueOrDefault() * l.AdjustUnit.GetValueOrDefault(), 2);
+        }
+        var type = vat?.Type ?? "N";
+        var rate = type == "N" ? 0 : (vat?.VatRate ?? o.VatPercen ?? 0);
+        o.VatPercen = rate;
+        var total = o.Lines.Where(l => (l.IsDelete ?? 0) == 0).Sum(l => l.Total.GetValueOrDefault());
+        var pledge = o.PledgeTotal.GetValueOrDefault();
+        if (o.DiscountPercen is < 0) o.DiscountPercen = 0;
+        if (o.DiscountPercen is > 100) o.DiscountPercen = 100;
+        if (total == 0)
+        {
+            o.Total = 0; o.VatAmount = 0; o.GrandTotal = 0; return;
+        }
+        if (type == "I") total = total * 100 / (100 + rate);
+        var afterPledge = total - pledge;
+        var afterDis = afterPledge - o.DiscountAmount.GetValueOrDefault();
+        var vatAmt = type == "N" ? 0 : afterDis * rate / 100;
+        o.Total = Math.Round(total, 2);
+        if ((o.IsEditVat ?? 0) == 0) o.VatAmount = Math.Round(vatAmt, 2);
+        var ex = o.ExchangeRate is > 0 ? o.ExchangeRate.Value : 1;
+        o.GrandTotal = Math.Round((afterDis + o.VatAmount.GetValueOrDefault() - o.TaxTotal.GetValueOrDefault()) * ex, 2);
+    }
+
+    // ---- save ----
+    public async Task<long> SaveAsync(OrderHeader c, CancellationToken ct = default)
+    {
+        var p = await RequireAsync();
+        var isNew = c.OrderId == 0;
+        if (isNew && !p.CanAdd) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เพิ่มใบเสนอราคา");
+        if (!isNew && !p.CanEdit) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์แก้ไขใบเสนอราคา");
+        var uid = await CurrentUserIdAsync();
+        if (uid <= 0) throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
+
+        var code = c.OrderCode?.Trim() ?? "";
+        if (code == "") throw new InvalidOperationException("กรุณาระบุเลขที่เอกสาร");
+        if (c.CustomerId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุลูกค้า");
+        if (c.VatTypeId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุรูปแบบภาษี");
+        var lines = c.Lines.Where(l => (l.IsDelete ?? 0) == 0 && (l.ProductId.GetValueOrDefault() > 0 || !string.IsNullOrWhiteSpace(l.ProductName))).ToList();
+        if (lines.Count == 0) throw new InvalidOperationException("กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ");
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(lines[i].ProductName)) throw new InvalidOperationException($"รายการที่ {i + 1}: กรุณาระบุชื่อสินค้า");
+            if (lines[i].UnitId.GetValueOrDefault() <= 0) throw new InvalidOperationException($"รายการที่ {i + 1}: กรุณาระบุหน่วย");
+            if (lines[i].Units.GetValueOrDefault() <= 0) throw new InvalidOperationException($"รายการที่ {i + 1}: จำนวนต้องมากกว่า 0");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await using var tr = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            if (await db.OrderHeaders.AnyAsync(x => x.TableId == TableId && x.OrderId != c.OrderId && x.OrderCode == code
+                    && (x.IsCancel ?? 0) == 0 && (x.IsDelete ?? 0) == 0, ct))
+                throw new InvalidOperationException("เลขที่เอกสารซ้ำ");
+
+            var vat = await db.VatTypes.AsNoTracking().FirstOrDefaultAsync(x => x.VatTypeId == c.VatTypeId, ct);
+            c.Lines = lines;
+            Calculate(c, vat);
+
+            var now = DateTime.Now;
+            OrderHeader e;
+            if (isNew)
+            {
+                e = new OrderHeader
+                {
+                    OrderId = (await db.OrderHeaders.MaxAsync(x => (long?)x.OrderId, ct) ?? 0) + 1,
+                    TableId = TableId, CreateBy = uid, CreateTime = now, IsDelete = 0,
+                    OrderStatus = "Open", OrderStatus2 = "", MakePOStatus = "", RefBillId = 0, AgencyId = 0,
+                    TaxCanYes = "N", TaxCondition = "", TaxNumber = "", TaxRemark = "", TaxSection = "", TaxType = "",
+                    TaxMonthYear = c.OrderDate ?? now.Date, InvoiceSuplierId = "", Institute = "", StockType = "",
+                    ClaimRemark = "", ClaimResult = "", IsSumStock = 0, IsMakePO = 0, PayTotal = 0, TaxTotal = 0, PledgeTotal = 0, IsMass = 0
+                };
+                db.OrderHeaders.Add(e);
+            }
+            else
+            {
+                e = await db.OrderHeaders.FirstOrDefaultAsync(x => x.OrderId == c.OrderId && x.TableId == TableId && (x.IsDelete ?? 0) == 0, ct)
+                    ?? throw new InvalidOperationException("ไม่พบใบเสนอราคาที่ต้องการแก้ไข");
+                e.ModifiedBy = uid; e.ModifiedTime = now;
+            }
+
+            e.OrderCode = code; e.PO = c.PO?.Trim() ?? "";
+            e.OrderDate = c.OrderDate ?? now.Date;
+            e.ShipingDate = c.ShipingDate ?? e.OrderDate;
+            e.QuotationDays = c.QuotationDays.GetValueOrDefault();
+            e.ExpireDate = c.QuotationDays > 0 ? e.OrderDate.Value.AddDays(c.QuotationDays!.Value - 1) : (c.ExpireDate ?? e.OrderDate);
+            e.CustomerId = c.CustomerId; e.EmpId = c.EmpId.GetValueOrDefault() > 0 ? c.EmpId : uid;
+            e.SaleOwnerId = c.SaleOwnerId.GetValueOrDefault();
+            e.CreditRuleId = c.CreditRuleId.GetValueOrDefault(); e.VatTypeId = c.VatTypeId;
+            e.CurrencyId = c.CurrencyId.GetValueOrDefault(); e.ExchangeRate = c.ExchangeRate is > 0 ? c.ExchangeRate : 1;
+            e.ShipingById = c.ShipingById.GetValueOrDefault(); e.ShipingMethodeId = c.ShipingMethodeId.GetValueOrDefault();
+            e.BillMedthodId = c.BillMedthodId.GetValueOrDefault(); e.ShipingRuleId = c.ShipingRuleId.GetValueOrDefault();
+            e.PayType = c.PayType ?? ""; e.SendBy = c.SendBy?.Trim() ?? ""; e.Remark = c.Remark?.Trim() ?? "";
+            e.QuotationRemarkId = c.QuotationRemarkId.GetValueOrDefault(); e.CampaignId = c.CampaignId.GetValueOrDefault();
+            e.Total = c.Total; e.DiscountPercen = c.DiscountPercen.GetValueOrDefault(); e.DiscountAmount = c.DiscountAmount.GetValueOrDefault();
+            e.VatPercen = c.VatPercen; e.VatAmount = c.VatAmount; e.IsEditVat = c.IsEditVat.GetValueOrDefault(); e.GrandTotal = c.GrandTotal;
+            e.IsInActive = c.IsInActive.GetValueOrDefault(); e.IsNotPass = c.IsNotPass.GetValueOrDefault();
+
+            // legacy cancel handling: remember previous status in OrderStatus2
+            var wasCancel = (e.IsCancel ?? 0) == 1; var nowCancel = (c.IsCancel ?? 0) == 1;
+            e.CancelRemark = c.CancelRemark?.Trim() ?? "";
+            if (nowCancel && !wasCancel) { e.OrderStatus2 = e.OrderStatus; e.OrderStatus = "Cancel"; }
+            else if (!nowCancel && wasCancel)
+                e.OrderStatus = string.IsNullOrEmpty(e.OrderStatus2) || e.OrderStatus2 == "Cancel" ? "Open" : e.OrderStatus2;
+            e.IsCancel = nowCancel ? 1 : 0;
+
+            await db.SaveChangesAsync(ct);
+
+            // lines: soft-delete removed, update existing, insert new (ProductListID = MAX+1)
+            var existing = await db.OrderLines.Where(x => x.RefId == e.OrderId && x.RefTable == RefTable && (x.IsDelete ?? 0) == 0).ToListAsync(ct);
+            var keep = lines.Where(l => l.ProductListId > 0).Select(l => l.ProductListId).ToHashSet();
+            foreach (var old in existing.Where(x => !keep.Contains(x.ProductListId))) old.IsDelete = 1;
+            var nextId = (await db.OrderLines.MaxAsync(x => (long?)x.ProductListId, ct) ?? 0) + 1;
+            var seq = 1;
+            foreach (var l in lines)
+            {
+                var row = l.ProductListId > 0 ? existing.FirstOrDefault(x => x.ProductListId == l.ProductListId) : null;
+                if (row is null)
+                {
+                    row = new OrderLine
+                    {
+                        ProductListId = nextId++, RefId = e.OrderId, RefTable = RefTable, IsDelete = 0, IsShow = 1, IsMerge = 0, IsConfirm = 0,
+                        LocationDtlId = 0, KeepMin = 0, Cost = 0, ProductListRefId = 0, ProductListRefId2 = 0, ProductListRefId3 = 0,
+                        ProductListRefId4 = 0, ProductListRefId5 = 0, ProductListUnitRef1 = 0, ProductListUnitRef2 = 0, ProductListUnitRef3 = 0,
+                        ProductListUnitRef4 = 0, ProductListUnitRef5 = 0, ClaimRemark = "", ClaimResult = ""
+                    };
+                    db.OrderLines.Add(row);
+                }
+                row.Seq = seq++;
+                row.ProductId = l.ProductId.GetValueOrDefault(); row.ProductName = l.ProductName!.Trim(); row.ProductNameExt = l.ProductNameExt ?? "";
+                row.UnitId = l.UnitId; row.UnitMainId = l.UnitMainId.GetValueOrDefault() > 0 ? l.UnitMainId : l.UnitId;
+                row.RateUnit = l.RateUnit is > 0 ? l.RateUnit : 1; row.AdjustUnit = l.AdjustUnit; row.Units = l.Units;
+                row.Price = l.Price.GetValueOrDefault(); row.PriceMain = row.Price; row.RealPrice = row.Price;
+                row.Discount = l.Discount.GetValueOrDefault(); row.Total = l.Total; row.Remark = l.Remark?.Trim() ?? "";
+            }
+            await db.SaveChangesAsync(ct);
+            await tr.CommitAsync(ct);
+            c.OrderId = e.OrderId;
+        }
+        catch { await tr.RollbackAsync(ct); throw; }
+
+        await _notes.SaveAsync(RefTable, c.OrderId, c.Notes, ct);
+        return c.OrderId;
+    }
+
+    public async Task DeleteAsync(long orderId, CancellationToken ct = default)
+    {
+        var p = await RequireAsync();
+        if (!p.CanDelete) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์ลบใบเสนอราคา");
+        var uid = await CurrentUserIdAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var e = await db.OrderHeaders.FirstOrDefaultAsync(x => x.OrderId == orderId && x.TableId == TableId && (x.IsDelete ?? 0) == 0, ct);
+        if (e is null) return;
+        e.IsDelete = 1; e.ModifiedBy = uid; e.ModifiedTime = DateTime.Now;
+        await db.SaveChangesAsync(ct);
+    }
+
+    // ---- lookups ----
+    public async Task<IReadOnlyList<QuotationProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default)
+    {
+        await RequireAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var q = db.Products.AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0);
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var k = text.Trim();
+            q = q.Where(x => (x.ProductCode ?? "").Contains(k) || (x.ProductName ?? "").Contains(k) || (x.BarCode ?? "").Contains(k));
+        }
+        return await q.OrderBy(x => x.ProductCode).Take(20)
+            .Select(x => new QuotationProductOption { ProductId = x.ProductId, Code = x.ProductCode ?? "", Name = x.ProductName ?? "", UnitId = x.UnitMainId ?? 0, Price = x.PriceStandard ?? 0 })
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<CustomerLookupOption>> GetUnitOptionsAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Units.AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0)
+            .OrderBy(x => x.CodeThai).Select(x => new CustomerLookupOption { Id = x.UnitId, Text = x.CodeThai ?? x.CodeEng ?? "" }).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<VatTypeEntity>> GetVatTypesAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.VatTypes.AsNoTracking().Where(x => x.IsDelete == 0 && x.IsInActive == 0).OrderBy(x => x.VatTypeCode).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<CurrencyEntity>> GetCurrenciesAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Currencies.AsNoTracking().Where(x => x.IsDelete == 0 && x.IsInActive == 0).OrderBy(x => x.CurrencyCode).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<CustomerLookupOption>> GetSaleOptionsAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Employees.AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0)
+            .OrderBy(x => x.EmpCode)
+            .Select(x => new CustomerLookupOption { Id = x.EmpId, Text = (x.EmpCode ?? "") + " - " + (x.Firstname ?? "") + " " + (x.LastName ?? "") })
+            .ToListAsync(ct);
+    }
+
+    public async Task<CustomerEntity?> GetCustomerDefaultsAsync(long customerId, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerId == customerId, ct);
+    }
+
+    private async Task<long> CurrentUserIdAsync()
+    {
+        var s = await _auth.GetAuthenticationStateAsync();
+        var v = s.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? s.User.FindFirst("UserId")?.Value;
+        return long.TryParse(v, out var id) ? id : 0;
+    }
+}

@@ -1,0 +1,27 @@
+using UB.Web.Data.Entities;
+using CustomerEntity = UB.Web.Data.Entities.Customer;
+using VatTypeEntity = UB.Web.Data.Entities.VatType;
+using CurrencyEntity = UB.Web.Data.Entities.Currency;
+using UB.Web.Models.Customer;
+using UB.Web.Models.Quotation;
+
+namespace UB.Web.Services.Quotation;
+
+public interface IQuotationService
+{
+    Task<(IReadOnlyList<QuotationListRow> Items, int TotalCount)> GetPageAsync(string? searchText, string? status, int page, int pageSize, CancellationToken ct = default);
+    Task<OrderHeader?> GetByIdAsync(long orderId, CancellationToken ct = default);
+    Task<string?> GetNextCodeAsync(CancellationToken ct = default);
+    Task<long> SaveAsync(OrderHeader order, CancellationToken ct = default);
+    Task DeleteAsync(long orderId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<QuotationProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default);
+    Task<IReadOnlyList<CustomerLookupOption>> GetUnitOptionsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<VatTypeEntity>> GetVatTypesAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CurrencyEntity>> GetCurrenciesAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CustomerLookupOption>> GetSaleOptionsAsync(CancellationToken ct = default);
+    Task<CustomerEntity?> GetCustomerDefaultsAsync(long customerId, CancellationToken ct = default);
+
+    /// <summary>Legacy frmOrderS.Calculation (sum lines, discount, VAT E/I/N, grand total).</summary>
+    void Calculate(OrderHeader order, VatTypeEntity? vat);
+}

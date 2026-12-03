@@ -38,6 +38,8 @@ public DbSet<VatType> VatTypes => Set<VatType>();
     public DbSet<RunningFormatSN> RunningFormatsSN => Set<RunningFormatSN>();
     public DbSet<OpportunityStage> OpportunityStages => Set<OpportunityStage>();
     public DbSet<EmployeeLookupOption> EmployeeLookupOptions => Set<EmployeeLookupOption>();
+    public DbSet<OrderHeader> OrderHeaders => Set<OrderHeader>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();
 

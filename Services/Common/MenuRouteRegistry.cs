@@ -20,6 +20,12 @@ public static class MenuRouteRegistry
             ["ลูกค้า"] = "/customer",
             ["ข้อมูลลูกค้า"] = "/customer",
 
+            // Quotation
+            ["Quotation"] = "/quotation",
+            ["QuotationBar"] = "/quotation",
+            ["QuotationControl"] = "/quotation",
+            ["ใบเสนอราคา"] = "/quotation",
+
             // Contacts
             ["Contact"] = "/contact",
             ["Contacts"] = "/contact",
