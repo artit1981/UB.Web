@@ -250,6 +250,36 @@
                     </div>
 
                     <div class="ub-master-field">
+                        <label>วางบิลทุกวันที่</label>
+                        <div class="ub-master-inline-fields">
+                            <select class="ub-input" @bind="_customer.BillDay" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var d in _days) { <option value="@d">@d</option> }
+                            </select>
+                            <span>ถึง</span>
+                            <select class="ub-input" @bind="_customer.BillDayTo" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var d in _days) { <option value="@d">@d</option> }
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="ub-master-field">
+                        <label>รับเช็คทุกวันที่</label>
+                        <div class="ub-master-inline-fields">
+                            <select class="ub-input" @bind="_customer.ChqDay" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var d in _days) { <option value="@d">@d</option> }
+                            </select>
+                            <span>ถึง</span>
+                            <select class="ub-input" @bind="_customer.ChqDayTo" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var d in _days) { <option value="@d">@d</option> }
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="ub-master-field">
                         <label>พนักงานขาย</label>
                         <select class="ub-input" @bind="_customer.EmpId" disabled="@_saving">
                             <option value="0">-- เลือก --</option>
@@ -400,6 +430,8 @@
     private string? _error;
 
     private readonly string[] Tabs = ["ข้อมูลทั่วไป", "Credit Info", "ที่อยู่", "ที่อยู่จัดส่ง", "Note", "FileAttach", "History"];
+
+    private static readonly int[] _days = Enumerable.Range(1, 31).ToArray();
 
     private List<CustomerLookupOption> _contacts = [];
     private List<CustomerLookupOption> _accounts = [];
