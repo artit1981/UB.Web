@@ -65,3 +65,33 @@ public sealed class ShipingService : QuotationService, IShipingService
     public ShipingService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }
+
+/// <summary>Debit note (legacy MasterType.AddCredit = 54): credit/debit note with product lines; StockType N/O/I (legacy mode 3).</summary>
+public sealed class AddCreditService : QuotationService, IAddCreditService
+{
+    protected override long TableId => 54;
+    protected override string RefTable => "AddCredit";
+    protected override string Route => "/add-credit";
+    protected override string Label => "บันทึกเพิ่มหนี้";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 3;
+    protected override bool ClosesSource => false;
+
+    public AddCreditService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+/// <summary>Credit note (legacy MasterType.ReduceCredit = 55): credit/debit note with product lines; StockType N/O/I (legacy mode 3).</summary>
+public sealed class ReduceCreditService : QuotationService, IReduceCreditService
+{
+    protected override long TableId => 55;
+    protected override string RefTable => "ReduceCredit";
+    protected override string Route => "/reduce-credit";
+    protected override string Label => "บันทึกลดหนี้";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 3;
+    protected override bool ClosesSource => false;
+
+    public ReduceCreditService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}

@@ -226,6 +226,8 @@ builder.Services.AddScoped<UB.Web.Services.Quotation.ISalesOrderService, UB.Web.
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReserveService, UB.Web.Services.SalesOrder.ReserveService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceService, UB.Web.Services.SalesOrder.InvoiceService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IShipingService, UB.Web.Services.SalesOrder.ShipingService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IAddCreditService, UB.Web.Services.SalesOrder.AddCreditService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IReduceCreditService, UB.Web.Services.SalesOrder.ReduceCreditService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IBillService, UB.Web.Services.Billing.BillService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReceiptService, UB.Web.Services.Billing.ReceiptService>();
 builder.Services.AddScoped<IUserMenuPreferenceService, UserMenuPreferenceService>();

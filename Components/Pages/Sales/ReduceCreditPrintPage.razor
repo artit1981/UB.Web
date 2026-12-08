@@ -1,0 +1,10 @@
+@page "/reduce-credit/print/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IReduceCreditService Service
+
+<OrderPrint Kind="OrderDocKind.ReduceCredit" Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}

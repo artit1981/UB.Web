@@ -61,6 +61,18 @@
                             <input class="ub-input" maxlength="100" placeholder="เหตุผลการยกเลิก" @bind="_o.CancelRemark" disabled="@(_saving || (_o.IsCancel ?? 0) == 0)" />
                         </div>
                     </div>
+                    @if (Kind.HasStockType)
+                    {
+                        <div class="qt-row">
+                            <label>สต็อก</label>
+                            <div class="qt-inline qt-radio">
+                                <label><input type="radio" name="stocktype" checked='@(_o.StockType != "O" && _o.StockType != "I")' @onchange='() => _o.StockType = "N"' /> ไม่ตัดสต็อก</label>
+                                <label><input type="radio" name="stocktype" checked='@(_o.StockType == "O")' @onchange='() => _o.StockType = "O"' /> ตัดสต็อก</label>
+                                <label><input type="radio" name="stocktype" checked='@(_o.StockType == "I")' @onchange='() => _o.StockType = "I"' /> คืนสต็อก</label>
+                            </div>
+                        </div>
+                        <div class="qt-row"><label>เอกสารอ้างอิง</label><input class="ub-input" maxlength="100" @bind="_o.InvoiceSuplierId" disabled="@_saving" /></div>
+                    }
                     @if (Kind.IsQuotation)
                     {
                     <div class="qt-row">

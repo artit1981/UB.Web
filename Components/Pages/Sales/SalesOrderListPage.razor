@@ -3,4 +3,4 @@
 @using UB.Web.Models.Quotation
 @inject UB.Web.Services.Quotation.ISalesOrderService Service
 
-<OrderList Kind="OrderDocKind.SalesOrder" Service="Service" ConvertTargets="new[] { OrderDocKind.Invoice, OrderDocKind.Shiping }" />
+<OrderList Kind="OrderDocKind.SalesOrder" Service="Service" ConvertTargets="new[] { OrderDocKind.Invoice, OrderDocKind.Shiping, OrderDocKind.AddCredit, OrderDocKind.ReduceCredit }" />

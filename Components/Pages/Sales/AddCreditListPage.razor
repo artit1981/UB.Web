@@ -1,0 +1,6 @@
+@page "/add-credit"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IAddCreditService Service
+
+<OrderList Kind="OrderDocKind.AddCredit" Service="Service" />
