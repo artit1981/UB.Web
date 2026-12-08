@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
 using UB.Web.Data.Entities;
+using UB.Web.Models.Customer;
 using UB.Web.Services.Common;
 using UB.Web.Services.Note;
 using UB.Web.Services.Quotation;
@@ -13,19 +14,21 @@ namespace UB.Web.Services.Billing;
 /// the documents being billed (table OrdersDetail) instead of products. Billing a document sets Orders.RefBillID and
 /// status "Billed"; deleting the bill releases them again (legacy modOrder.UpdateOrderByBill).
 /// </summary>
-public sealed class BillService : QuotationService, IBillService
+public class BillService : QuotationService, IBillService
 {
     protected override long TableId => 44;
     protected override string RefTable => "Bill";
     protected override string Route => "/bill";
     protected override string Label => "ใบวางบิล";
+    /// <summary>Receipt = a bill-like document that also carries payment lines (table Cheque) and settles the documents.</summary>
+    protected virtual bool IsReceipt => false;
     protected override bool UsesQuotationDays => false;
 
     // documents that can be put on a bill (legacy frmFindOrder order types); credit notes are billed as negative amounts
     private static readonly long[] CreditNoteTables = { 55, 62 };
     private static string TypeName(long tableId) => tableId switch
     {
-        39 => "ใบกำกับภาษี", 41 => "ใบส่งของ", 54 => "ใบเพิ่มหนี้", 55 => "ใบลดหนี้", _ => "เอกสาร"
+        39 => "ใบกำกับภาษี", 44 => "ใบวางบิล", 41 => "ใบส่งของ", 54 => "ใบเพิ่มหนี้", 55 => "ใบลดหนี้", _ => "เอกสาร"
     };
 
     public BillService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
@@ -37,6 +40,7 @@ public sealed class BillService : QuotationService, IBillService
         if (o is null) return null;
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         o.BillLines = await db.BillLines.AsNoTracking().Where(x => x.BillId == orderId && x.IsDelete == 0).OrderBy(x => x.Id).ToListAsync(ct);
+        if (IsReceipt) o.Payments = await db.Cheques.AsNoTracking().Where(x => x.RefOrderId == orderId && x.IsDelete == 0).OrderBy(x => x.Id).ToListAsync(ct);
         return o;
     }
 
@@ -48,18 +52,18 @@ public sealed class BillService : QuotationService, IBillService
         var d1 = from.Date; var d2 = to.Date;
         var rows = await (from o in db.OrderHeaders.AsNoTracking()
                           where o.TableId == tableId && (o.IsDelete ?? 0) == 0 && (o.IsCancel ?? 0) == 0 && (o.IsInActive ?? 0) == 0
-                                && o.CustomerId == customerId && (o.RefBillId ?? 0) == 0
-                                && (o.OrderStatus == "Open" || o.OrderStatus == "Approve")
+                                && o.CustomerId == customerId && (IsReceipt ? (o.RefReceiptId ?? 0) == 0 : (o.RefBillId ?? 0) == 0)
+                                && (IsReceipt ? (o.OrderStatus == "Open" || o.OrderStatus == "Approve" || o.OrderStatus == "Billed") : (o.OrderStatus == "Open" || o.OrderStatus == "Approve"))
                                 && o.OrderDate >= d1 && o.OrderDate <= d2
                           join e in db.Employees.AsNoTracking() on o.EmpId equals (long?)e.EmpId into ej
                           from e in ej.DefaultIfEmpty()
                           orderby o.OrderCode
-                          select new { o, Emp = e == null ? "" : ((e.Title ?? "") + (e.Firstname ?? "") + " " + (e.LastName ?? "")) }).ToListAsync(ct);
+                          select new { o, Paid = o.PayTotal ?? 0, Emp = e == null ? "" : ((e.Title ?? "") + (e.Firstname ?? "") + " " + (e.LastName ?? "")) }).ToListAsync(ct);
         var sign = CreditNoteTables.Contains(tableId) ? -1m : 1m;
         return rows.Select(x => new BillLine
         {
             TableId = tableId, OrderId = x.o.OrderId, OrderCode = x.o.OrderCode, OrderDate = x.o.OrderDate,
-            EmpName = x.Emp.Trim(), CusName = "", GrandTotal = (x.o.GrandTotal ?? 0) * sign, BillTotal = (x.o.GrandTotal ?? 0) * sign,
+            EmpName = x.Emp.Trim(), CusName = "", GrandTotal = (x.o.GrandTotal ?? 0) * sign, BillTotal = ((x.o.GrandTotal ?? 0) - (IsReceipt ? x.Paid : 0)) * sign,
             BillType = TypeName(tableId), Remark = ""
         }).ToList();
     }
@@ -79,6 +83,7 @@ public sealed class BillService : QuotationService, IBillService
         var lines = c.BillLines.Where(l => l.IsDelete == 0 && l.OrderId > 0).ToList();
         if (isNew && lines.Count == 0) throw new InvalidOperationException("กรุณาเลือกเอกสารที่ต้องการวางบิลอย่างน้อย 1 รายการ");
 
+        if (IsReceipt && c.Payments.Any(x => x.IsDelete == 0 && x.ChequePay < 0)) throw new InvalidOperationException("ยอดชำระต้องไม่ติดลบ");
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         await using var tr = await db.Database.BeginTransactionAsync(ct);
         if (await db.OrderHeaders.AnyAsync(x => x.TableId == TableId && x.OrderId != c.OrderId && x.OrderCode == code
@@ -89,8 +94,9 @@ public sealed class BillService : QuotationService, IBillService
         {
             // a document may only be on one bill
             foreach (var l in lines)
-                if (await db.OrderHeaders.AnyAsync(x => x.OrderId == l.OrderId && (x.RefBillId ?? 0) != 0, ct))
-                    throw new InvalidOperationException($"เอกสาร {l.OrderCode} ถูกวางบิลแล้ว");
+                if (await db.OrderHeaders.AnyAsync(x => x.OrderId == l.OrderId && (IsReceipt ? (x.RefReceiptId ?? 0) != 0 : (x.RefBillId ?? 0) != 0), ct))
+                    throw new InvalidOperationException(IsReceipt ? $"เอกสาร {l.OrderCode} ถูกรับชำระแล้ว" : $"เอกสาร {l.OrderCode} ถูกวางบิลแล้ว");
+            if (IsReceipt && lines.Any(l => l.BillTotal <= 0 && l.GrandTotal > 0)) throw new InvalidOperationException("กรุณาระบุยอดรับชำระมากกว่า 0");
             c.Total = lines.Sum(x => x.BillTotal);
         }
         var rate = c.ExchangeRate is > 0 ? c.ExchangeRate.Value : 1m;
@@ -123,6 +129,7 @@ public sealed class BillService : QuotationService, IBillService
                 ?? throw new InvalidOperationException($"ไม่พบ{Label}ที่ต้องการแก้ไข");
             e.ModifiedBy = uid; e.ModifiedTime = now;
         }
+        var oldCashEffect = isNew ? 0m : (IsReceipt && e.PayType == "CASH" ? -(e.GrandTotal ?? 0) : 0m);
         e.OrderCode = code;
         e.OrderDate = c.OrderDate ?? now.Date;
         e.ShipingDate = e.OrderDate;
@@ -154,14 +161,59 @@ public sealed class BillService : QuotationService, IBillService
                     CusName = l.CusName ?? "", EmpName = l.EmpName ?? "", GrandTotal = l.GrandTotal, BillTotal = l.BillTotal,
                     Remark = l.Remark?.Trim() ?? "", BillType = l.BillType ?? "", IsDelete = 0
                 });
-                await db.Database.ExecuteSqlRawAsync("UPDATE Orders SET RefBillID = {0}, OrderStatus = 'Billed' WHERE OrderID = {1}", new object[] { e.OrderId, l.OrderId }, ct);
+                if (IsReceipt)
+                    // legacy UpdateOrderByReceipt: the document is settled by this receipt
+                    await db.Database.ExecuteSqlRawAsync("UPDATE Orders SET RefReceiptID = {0}, PayTotal = {1}, OrderStatus = 'Close' WHERE OrderID = {2}", new object[] { e.OrderId, l.BillTotal, l.OrderId }, ct);
+                else
+                    await db.Database.ExecuteSqlRawAsync("UPDATE Orders SET RefBillID = {0}, OrderStatus = 'Billed' WHERE OrderID = {1}", new object[] { e.OrderId, l.OrderId }, ct);
             }
             await db.SaveChangesAsync(ct);
+        }
+        if (IsReceipt)
+        {
+            await SavePaymentsAsync(db, e, c.Payments, ct);
+            // legacy SaveBalance: a cash receipt reduces the customer's credit balance
+            var delta = (e.PayType == "CASH" ? -(e.GrandTotal ?? 0) : 0m) - oldCashEffect;
+            if (delta != 0)
+                await db.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO CreditBalance (CustomerID, OrderID, OrderDate, OrderAmount, Remark, CreateBy, CreateTime) VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6})",
+                    new object[] { e.CustomerId ?? 0, e.OrderId, e.OrderDate ?? now.Date, delta, isNew ? "" : "Edit Order", uid, now }, ct);
         }
         await tr.CommitAsync(ct);
         c.OrderId = e.OrderId;
         await _notes.SaveAsync(RefTable, e.OrderId, c.Notes, ct);
         return e.OrderId;
+    }
+
+    private static async Task SavePaymentsAsync(UBDbContext db, OrderHeader e, List<ChequeLine> pays, CancellationToken ct)
+    {
+        var existing = await db.Cheques.Where(x => x.RefOrderId == e.OrderId && x.IsDelete == 0).ToListAsync(ct);
+        var keep = pays.Where(x => x.Id > 0).Select(x => x.Id).ToHashSet();
+        foreach (var old in existing.Where(x => !keep.Contains(x.Id))) old.IsDelete = 1;
+        var nextId = (await db.Cheques.MaxAsync(x => (long?)x.Id, ct) ?? 0) + 1;
+        var today = DateTime.Today;
+        foreach (var l in pays.Where(x => x.IsDelete == 0 && !string.IsNullOrWhiteSpace(x.BankDocType)))
+        {
+            var row = l.Id > 0 ? existing.FirstOrDefault(x => x.Id == l.Id) : null;
+            if (row is null) { row = new ChequeLine { Id = nextId++, RefOrderId = e.OrderId, IsDelete = 0, ChequeStatus = "N" }; db.Cheques.Add(row); }
+            row.BankDocType = l.BankDocType?.Trim() ?? ""; row.CashType = l.CashType ?? "D";
+            row.ChequeNo = l.ChequeNo?.Trim() ?? ""; row.ChequeDate = l.ChequeDate ?? e.OrderDate ?? today;
+            row.ChequePay = l.ChequePay; row.ChequeBalance = l.ChequePay;
+            row.ChequeDateReceive = l.ChequeDateReceive ?? row.ChequeDate; row.ChequeDateDue = l.ChequeDateDue ?? row.ChequeDate;
+            row.ChequeDatePass = l.ChequeDatePass ?? row.ChequeDate; row.ChequeDateStop = l.ChequeDateStop ?? row.ChequeDate;
+            row.ChequeOwnerTh = l.ChequeOwnerTh ?? ""; row.ChequeOwnerEn = l.ChequeOwnerEn ?? "";
+            row.BankId = l.BankId; row.BankBranch = l.BankBranch ?? ""; row.BankAccountId = l.BankAccountId;
+            row.ChequeType = l.ChequeType <= 0 ? 1 : l.ChequeType; row.ChequeStep = string.IsNullOrEmpty(l.ChequeStep) ? "W" : l.ChequeStep;
+            row.Remark = l.Remark?.Trim() ?? "";
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<CustomerLookupOption>> GetBankOptionsAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Set<Bank>().AsNoTracking().Where(x => x.IsDelete == 0).OrderBy(x => x.BankCode)
+            .Select(x => new CustomerLookupOption { Id = x.BankId, Text = (x.BankCode ?? "") + " " + (x.NameThai ?? "") }).ToListAsync(ct);
     }
 
     public override async Task DeleteAsync(long orderId, CancellationToken ct = default)
@@ -173,13 +225,37 @@ public sealed class BillService : QuotationService, IBillService
         var e = await db.OrderHeaders.FirstOrDefaultAsync(x => x.OrderId == orderId && x.TableId == TableId && (x.IsDelete ?? 0) == 0, ct);
         if (e is null) return;
         // a bill already paid by a receipt cannot be removed
-        if (await db.OrderHeaders.AnyAsync(x => x.RefBillId == orderId && (x.RefReceiptId ?? 0) != 0 && (x.IsDelete ?? 0) == 0, ct))
+        if (!IsReceipt && (e.RefReceiptId ?? 0) != 0)
             throw new InvalidOperationException("ใบวางบิลนี้ถูกรับชำระแล้ว ไม่สามารถลบได้");
         e.IsDelete = 1; e.ModifiedBy = await CurrentUserIdAsync(); e.ModifiedTime = DateTime.Now;
         await db.SaveChangesAsync(ct);
+        if (IsReceipt)
+        {
+            // legacy UpdateOrderByReceipt(0, ...): documents go back to Billed (if on a bill) or Open
+            await db.Database.ExecuteSqlRawAsync("UPDATE Orders SET RefReceiptID = 0, PayTotal = 0, OrderStatus = CASE WHEN RefBillID > 0 THEN 'Billed' ELSE 'Open' END WHERE RefReceiptID = {0} AND IsCancel = 0", new object[] { orderId }, ct);
+            await db.Database.ExecuteSqlRawAsync("UPDATE Cheque SET IsDelete = 1 WHERE RefOrderID = {0}", new object[] { orderId }, ct);
+            if (e.PayType == "CASH" && (e.IsCancel ?? 0) == 0)
+                await db.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO CreditBalance (CustomerID, OrderID, OrderDate, OrderAmount, Remark, CreateBy, CreateTime) VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6})",
+                    new object[] { e.CustomerId ?? 0, orderId, e.OrderDate ?? DateTime.Today, e.GrandTotal ?? 0, "Cancel Order", e.ModifiedBy ?? 0, DateTime.Now }, ct);
+        }
+        else
         // legacy UpdateOrderByBill(0, ...): release the billed documents
         await db.Database.ExecuteSqlRawAsync("UPDATE Orders SET RefBillID = 0, OrderStatus = 'Open' WHERE RefBillID = {0} AND IsCancel = 0", new object[] { orderId }, ct);
         await db.Database.ExecuteSqlRawAsync("UPDATE OrdersDetail SET IsDelete = 1 WHERE BillID = {0}", new object[] { orderId }, ct);
         await tr.CommitAsync(ct);
     }
+}
+
+/// <summary>Receipt / ใบเสร็จรับเงิน (legacy MasterType.Receipt = 56).</summary>
+public sealed class ReceiptService : BillService, IReceiptService
+{
+    protected override long TableId => 56;
+    protected override string RefTable => "Receipt";
+    protected override string Route => "/receipt";
+    protected override string Label => "ใบเสร็จรับเงิน";
+    protected override bool IsReceipt => true;
+
+    public ReceiptService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }

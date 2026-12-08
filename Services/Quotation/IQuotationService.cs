@@ -40,7 +40,10 @@ public interface IBillService : IQuotationService
 {
     Task<IReadOnlyList<BillLine>> FindBillableAsync(long customerId, DateTime from, DateTime to, long tableId, CancellationToken ct = default);
     Task<long> SaveBillAsync(OrderHeader bill, CancellationToken ct = default);
+    Task<IReadOnlyList<CustomerLookupOption>> GetBankOptionsAsync(CancellationToken ct = default);
 }
+
+public interface IReceiptService : IBillService { }
 
 public interface IInvoiceService : IQuotationService { }
 

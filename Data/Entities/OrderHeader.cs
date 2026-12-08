@@ -76,6 +76,7 @@ public sealed class OrderHeader
     /// <summary>Source documents (legacy OrdersRef) – set when converting, e.g. Quotation → Sales order.</summary>
     [NotMapped] public List<long> RefOrderIds { get; set; } = new();
     [NotMapped] public string? RefOrderCodes { get; set; }
+    [NotMapped] public List<ChequeLine> Payments { get; set; } = new();   // Receipt only
     [NotMapped] public List<BillLine> BillLines { get; set; } = new();   // Bill / Receipt only
     [NotMapped] public List<OrderLine> Lines { get; set; } = new();
     [NotMapped] public List<Note> Notes { get; set; } = new();

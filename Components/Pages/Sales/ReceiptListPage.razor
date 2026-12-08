@@ -1,0 +1,6 @@
+@page "/receipt"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IReceiptService Service
+
+<OrderList Kind="OrderDocKind.Receipt" Service="Service" />

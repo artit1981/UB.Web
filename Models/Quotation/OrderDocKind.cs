@@ -16,6 +16,7 @@ public sealed class OrderDocKind
     public static readonly OrderDocKind SalesOrder = new() { Label = "ใบสั่งขาย", English = "Sales Order", BaseRoute = "/sales-order", RefTable = "SellOrders", IsQuotation = false, TableId = 34 };
     public static readonly OrderDocKind Reserve = new() { Label = "ใบสั่งจอง", English = "Reserve", BaseRoute = "/reserve", RefTable = "Reserve", IsQuotation = false, TableId = 53 };
     public static readonly OrderDocKind Bill = new() { Label = "ใบวางบิล", English = "Bill", BaseRoute = "/bill", RefTable = "Bill", IsQuotation = false, CanPrint = false, TableId = 44 };
+    public static readonly OrderDocKind Receipt = new() { Label = "ใบเสร็จรับเงิน", English = "Receipt", BaseRoute = "/receipt", RefTable = "Receipt", IsQuotation = false, CanPrint = false, TableId = 56 };
     public static readonly OrderDocKind Invoice = new() { Label = "ใบกำกับภาษี (ขาย)", English = "Invoice", BaseRoute = "/invoice", RefTable = "Invoice", IsQuotation = false, UsesLocation = true, TableId = 39 };
     public static readonly OrderDocKind Shiping = new() { Label = "ใบส่งของ", English = "Shipping", BaseRoute = "/shipping", RefTable = "Shiping", IsQuotation = false, UsesLocation = true, TableId = 41 };
 }

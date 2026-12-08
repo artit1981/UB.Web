@@ -28,6 +28,10 @@ public static class MenuRouteRegistry
             ["SellOrders"] = "/sales-order",
             ["ใบสั่งขาย"] = "/sales-order",
 
+            ["Receipt"] = "/receipt",
+            ["ReceiptBar"] = "/receipt",
+            ["ReceiptControl"] = "/receipt",
+            ["ใบเสร็จรับเงิน /ชำระเงิน"] = "/receipt",
             ["Bill"] = "/bill",
             ["BillBar"] = "/bill",
             ["BillControl"] = "/bill",
