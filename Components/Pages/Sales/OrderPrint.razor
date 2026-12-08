@@ -47,13 +47,41 @@ else
             <div class="qp-box qp-meta">
                 <div><span>เลขที่</span><b>@o.OrderCode</b></div>
                 <div><span>วันที่</span><b>@o.OrderDate?.ToString("dd/MM/yyyy")</b></div>
-                <div><span>ยืนราคาถึง</span><b>@o.ExpireDate?.ToString("dd/MM/yyyy")</b></div>
+                <div><span>@(Kind.TableId == 44 ? "วันนัดชำระ" : Kind.TableId == 56 ? "วันที่รับชำระ" : "ยืนราคาถึง")</span><b>@o.ExpireDate?.ToString("dd/MM/yyyy")</b></div>
                 <div><span>เงื่อนไขชำระเงิน</span><b>@_m.CreditRuleName</b></div>
                 <div><span>พนักงานขาย</span><b>@_m.SaleName</b></div>
                 @if (!string.IsNullOrWhiteSpace(o.PO)) { <div><span>PO ลูกค้า</span><b>@o.PO</b></div> }
             </div>
         </div>
 
+        @if (Kind.TableId is 44 or 56)
+        {
+            <table class="qp-table">
+                <thead><tr><th style="width:6%">ลำดับ</th><th style="width:16%">ประเภท</th><th>เลขที่เอกสาร</th><th style="width:14%">วันที่</th><th class="r" style="width:16%">ยอดเอกสาร</th><th class="r" style="width:16%">@(Kind.TableId == 56 ? "ยอดรับชำระ" : "ยอดวางบิล")</th></tr></thead>
+                <tbody>
+                @{ var bn = 0; }
+                @foreach (var b in o.BillLines)
+                {
+                    bn++;
+                    <tr><td class="c">@bn</td><td>@b.BillType</td><td>@b.OrderCode</td><td class="c">@b.OrderDate?.ToString("dd/MM/yyyy")</td><td class="r">@b.GrandTotal.ToString("N2")</td><td class="r">@b.BillTotal.ToString("N2")</td></tr>
+                }
+                </tbody>
+            </table>
+            @if (o.Payments.Count > 0)
+            {
+                <table class="qp-table" style="margin-top:8px">
+                    <thead><tr><th>รายการรับ</th><th style="width:18%">เลขที่เช็ค / อ้างอิง</th><th style="width:14%">วันที่</th><th class="r" style="width:16%">จำนวนเงิน</th></tr></thead>
+                    <tbody>
+                    @foreach (var pay in o.Payments)
+                    {
+                        <tr><td>@pay.BankDocType</td><td>@pay.ChequeNo</td><td class="c">@pay.ChequeDate?.ToString("dd/MM/yyyy")</td><td class="r">@pay.ChequePay.ToString("N2")</td></tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        }
+        else
+        {
         <table class="qp-table">
             <thead>
                 <tr><th style="width:6%">ลำดับ</th><th style="width:14%">รหัสสินค้า</th><th>รายการ</th><th style="width:8%">หน่วย</th><th class="r" style="width:8%">จำนวน</th><th class="r" style="width:13%">ราคา/หน่วย</th><th class="r" style="width:10%">ส่วนลด</th><th class="r" style="width:14%">จำนวนเงิน</th></tr>
@@ -70,6 +98,7 @@ else
             }
             </tbody>
         </table>
+        }
 
         <div class="qp-bottom">
             <div class="qp-words">

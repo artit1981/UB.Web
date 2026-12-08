@@ -267,6 +267,7 @@
 
     private RenderFragment ToolbarActions => @<text>
         @if (_canSave) { <MasterButton Variant="Primary" OnClick="SaveAsync" Disabled="@_saving">@(_saving ? "กำลังบันทึก..." : "บันทึก")</MasterButton> }
+        @if (_id > 0) { <MasterButton OnClick="Print" Disabled="@_saving">🖨 พิมพ์</MasterButton> }
         <MasterButton OnClick="Cancel" Disabled="@_saving">ยกเลิก</MasterButton>
     </text>;
 
@@ -390,5 +391,6 @@
         finally { _saving = false; }
     }
 
+    private void Print() => Navigation.NavigateTo($"{Kind.BaseRoute}/print/{_id}");
     private void Cancel() => Navigation.NavigateTo(Kind.BaseRoute);
 }
