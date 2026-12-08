@@ -20,6 +20,7 @@ public interface IQuotationService
     Task DeleteAsync(long orderId, CancellationToken ct = default);
 
     Task<IReadOnlyList<QuotationProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default);
+    Task<IReadOnlyList<CustomerLookupOption>> GetLocationOptionsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetUnitOptionsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<VatTypeEntity>> GetVatTypesAsync(CancellationToken ct = default);
     Task<IReadOnlyList<CurrencyEntity>> GetCurrenciesAsync(CancellationToken ct = default);
@@ -33,3 +34,7 @@ public interface IQuotationService
 public interface ISalesOrderService : IQuotationService { }
 
 public interface IReserveService : IQuotationService { }
+
+public interface IInvoiceService : IQuotationService { }
+
+public interface IShipingService : IQuotationService { }

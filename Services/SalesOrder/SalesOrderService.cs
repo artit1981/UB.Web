@@ -37,3 +37,31 @@ public sealed class ReserveService : QuotationService, IReserveService
     public ReserveService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }
+
+/// <summary>Invoice (legacy MasterType.Invoice = 39): takes stock from the location chosen on each line (legacy mode 2).</summary>
+public sealed class InvoiceService : QuotationService, IInvoiceService
+{
+    protected override long TableId => 39;
+    protected override string RefTable => "Invoice";
+    protected override string Route => "/invoice";
+    protected override string Label => "ใบกำกับภาษี (ขาย)";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 2;
+
+    public InvoiceService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+/// <summary>Delivery note (legacy MasterType.Shiping = 41): same stock behaviour as the invoice.</summary>
+public sealed class ShipingService : QuotationService, IShipingService
+{
+    protected override long TableId => 41;
+    protected override string RefTable => "Shiping";
+    protected override string Route => "/shipping";
+    protected override string Label => "ใบส่งของ";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 2;
+
+    public ShipingService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}

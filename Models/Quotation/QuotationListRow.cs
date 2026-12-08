@@ -20,4 +20,5 @@ public sealed class QuotationProductOption
     public string Name { get; set; } = "";
     public long UnitId { get; set; }
     public decimal Price { get; set; }
+    public long LocationId { get; set; }
 }

@@ -1,0 +1,10 @@
+@page "/invoice/print/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IInvoiceService Service
+
+<OrderPrint Kind="OrderDocKind.Invoice" Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}

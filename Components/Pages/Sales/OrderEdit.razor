@@ -179,7 +179,7 @@
             }
             <div class="qt-grid-wrap">
                 <table class="qt-table">
-                    <thead><tr><th style="width:36px">#</th><th style="width:110px">รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="width:110px">หน่วยนับ</th><th class="num" style="width:90px">จำนวน</th><th class="num" style="width:120px">ราคา</th><th class="num" style="width:110px">ส่วนลด/หน่วย</th><th class="num" style="width:130px">จำนวนเงิน</th><th style="width:200px">หมายเหตุ</th><th style="width:50px"></th></tr></thead>
+                    <thead><tr><th style="width:36px">#</th><th style="width:110px">รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="width:110px">หน่วยนับ</th>@if (Kind.UsesLocation) { <th style="width:170px">คลังสินค้า</th> }<th class="num" style="width:90px">จำนวน</th><th class="num" style="width:120px">ราคา</th><th class="num" style="width:110px">ส่วนลด/หน่วย</th><th class="num" style="width:130px">จำนวนเงิน</th><th style="width:200px">หมายเหตุ</th><th style="width:50px"></th></tr></thead>
                     <tbody>
                     @{ var n = 0; }
                     @foreach (var l in _o.Lines.Where(x => (x.IsDelete ?? 0) == 0))
@@ -195,6 +195,15 @@
                                     @foreach (var u in _units) { <option value="@u.Id">@u.Text</option> }
                                 </select>
                             </td>
+                            @if (Kind.UsesLocation)
+                            {
+                                <td>
+                                    <select class="ub-input" value="@(line.LocationDtlId ?? 0)" @onchange="e => { line.LocationDtlId = (long)Dec(e.Value); }" disabled="@_saving">
+                                        <option value="0">-</option>
+                                        @foreach (var loc in _locations) { <option value="@loc.Id">@loc.Text</option> }
+                                    </select>
+                                </td>
+                            }
                             <td><input class="ub-input num" type="number" step="1" min="1" value="@line.Units" @onchange="e => { line.Units = (long)Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
                             <td><input class="ub-input num" type="number" step="0.01" value="@line.Price" @onchange="e => { line.Price = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
                             <td><input class="ub-input num" type="number" step="0.01" value="@line.Discount" @onchange="e => { line.Discount = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
@@ -287,7 +296,7 @@
     private string _custSearch = "", _proSearch = "";
     private List<QuotationProductOption>? _proResults;
 
-    private List<CustomerLookupOption> _customers = [], _sales = [], _creditRule = [], _units = [], _shipMethod = [], _shipBy = [], _shipRule = [], _quoRemark = [];
+    private List<CustomerLookupOption> _customers = [], _sales = [], _creditRule = [], _units = [], _shipMethod = [], _shipBy = [], _shipRule = [], _quoRemark = [], _locations = [];
     private List<VatType> _vat = [];
     private List<Currency> _currency = [];
 
@@ -322,6 +331,7 @@
             _creditRule = (await CustomerService.GetGenericOptionsAsync("CreditRule")).ToList();
             _sales = (await Service.GetSaleOptionsAsync()).ToList();
             _units = (await Service.GetUnitOptionsAsync()).ToList();
+            if (Kind.UsesLocation) _locations = (await Service.GetLocationOptionsAsync()).ToList();
             _vat = (await Service.GetVatTypesAsync()).ToList();
             _currency = (await Service.GetCurrenciesAsync()).ToList();
             _shipMethod = await MasterOptionsAsync("ShipingMethod");
@@ -435,7 +445,7 @@
     private void AddProduct(QuotationProductOption p)
     {
         if (_o is null) return;
-        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, Units = 1, Price = p.Price, Discount = 0, RateUnit = 1, IsDelete = 0 });
+        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, LocationDtlId = Kind.UsesLocation ? p.LocationId : 0, Units = 1, Price = p.Price, Discount = 0, RateUnit = 1, IsDelete = 0 });
         _proResults = null; _proSearch = "";
         Recalc();
     }

@@ -28,6 +28,16 @@ public static class MenuRouteRegistry
             ["SellOrders"] = "/sales-order",
             ["ใบสั่งขาย"] = "/sales-order",
 
+            // Invoice (39) and Shipping (41)
+            ["Invoice"] = "/invoice",
+            ["InvoiceBar"] = "/invoice",
+            ["InvoiceControl"] = "/invoice",
+            ["ใบกำกับภาษี(ขาย)"] = "/invoice",
+            ["Shiping"] = "/shipping",
+            ["ShipingBar"] = "/shipping",
+            ["ShipingControl"] = "/shipping",
+            ["ใบส่งของ"] = "/shipping",
+
             // Reserve (legacy MasterType.Reserve = 53)
             ["Reserve"] = "/reserve",
             ["ReserveBar"] = "/reserve",
