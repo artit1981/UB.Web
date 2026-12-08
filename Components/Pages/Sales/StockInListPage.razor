@@ -1,0 +1,6 @@
+@page "/stock-in"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IStockInService Service
+
+<OrderList Kind="OrderDocKind.StockIn" Service="Service" />

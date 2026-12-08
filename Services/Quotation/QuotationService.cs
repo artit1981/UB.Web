@@ -29,6 +29,8 @@ public class QuotationService : IQuotationService
     protected bool UsesLocation => StockMode >= 2;
     /// <summary>Converting a document closes its source (not for credit / debit notes, which only adjust it).</summary>
     protected virtual bool ClosesSource => true;
+    /// <summary>False for stock-in: no customer / VAT, only product, quantity and location.</summary>
+    protected virtual bool HasParty => true;
     protected virtual string NewMakePoStatus => "";       // Reserve starts as "Waiting" (legacy)
 
     protected readonly IDbContextFactory<UBDbContext> _dbFactory;
@@ -236,9 +238,9 @@ public class QuotationService : IQuotationService
 
         var code = c.OrderCode?.Trim() ?? "";
         if (code == "") throw new InvalidOperationException("กรุณาระบุเลขที่เอกสาร");
-        if (c.CustomerId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุลูกค้า");
+        if (HasParty && c.CustomerId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุลูกค้า");
         if (StockMode == 3 && c.StockType is not ("N" or "O" or "I")) c.StockType = "N";
-        if (c.VatTypeId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุรูปแบบภาษี");
+        if (HasParty && c.VatTypeId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุรูปแบบภาษี");
         var lines = c.Lines.Where(l => (l.IsDelete ?? 0) == 0 && (l.ProductId.GetValueOrDefault() > 0 || !string.IsNullOrWhiteSpace(l.ProductName))).ToList();
         if (lines.Count == 0) throw new InvalidOperationException("กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ");
         for (var i = 0; i < lines.Count; i++)
@@ -259,6 +261,7 @@ public class QuotationService : IQuotationService
 
             var vat = await db.VatTypes.AsNoTracking().FirstOrDefaultAsync(x => x.VatTypeId == c.VatTypeId, ct);
             c.Lines = lines;
+            if (!HasParty) foreach (var l in lines) { l.Price = 0; l.Discount = 0; }   // stock-in carries quantities only
             Calculate(c, vat);
 
             var now = DateTime.Now;
@@ -298,7 +301,7 @@ public class QuotationService : IQuotationService
             }
             var oldStockType = e.StockType ?? "";
             if (StockMode == 3) { e.StockType = c.StockType; e.InvoiceSuplierId = c.InvoiceSuplierId?.Trim() ?? ""; }
-            e.CustomerId = c.CustomerId; e.EmpId = c.EmpId.GetValueOrDefault() > 0 ? c.EmpId : uid;
+            e.CustomerId = HasParty ? c.CustomerId : 0; e.EmpId = c.EmpId.GetValueOrDefault() > 0 ? c.EmpId : uid;
             e.SaleOwnerId = c.SaleOwnerId.GetValueOrDefault();
             e.CreditRuleId = c.CreditRuleId.GetValueOrDefault(); e.VatTypeId = c.VatTypeId;
             e.CurrencyId = c.CurrencyId.GetValueOrDefault(); e.ExchangeRate = c.ExchangeRate is > 0 ? c.ExchangeRate : 1;
@@ -368,15 +371,27 @@ public class QuotationService : IQuotationService
     /// <summary>Hook after a successful save (e.g. link a converted document to its source).</summary>
     protected virtual async Task OnSavedAsync(OrderHeader order, bool isNew, CancellationToken ct)
     {
-        if (!isNew || order.RefOrderIds.Count == 0) return;
-        var closes = ClosesSource;
+        if (order.RefOrderIds.Count == 0) return;
+        // an edited stock-in changes the received quantities, so its source PO status is refreshed again
+        if (!isNew && StockMode != 4) return;
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         foreach (var refId in order.RefOrderIds.Distinct())
         {
-            await db.Database.ExecuteSqlRawAsync("INSERT INTO OrdersRef (OrderID, RefOrderID, IsDelete) VALUES ({0}, {1}, 0)", new object[] { order.OrderId, refId }, ct);
-            // legacy UpdateRefOrderStatus: the source document is closed once it has been converted
-            if (closes) await db.Database.ExecuteSqlRawAsync("UPDATE Orders SET OrderStatus = 'Close' WHERE OrderID = {0}", new object[] { refId }, ct);
+            if (isNew) await db.Database.ExecuteSqlRawAsync("INSERT INTO OrdersRef (OrderID, RefOrderID, IsDelete) VALUES ({0}, {1}, 0)", new object[] { order.OrderId, refId }, ct);
+            await SetSourceStatusAsync(db, refId, ct);
         }
+    }
+
+    /// <summary>
+    /// legacy UpdateRefOrderStatus: after a document is linked to / unlinked from its source, the source status is recalculated.
+    /// Default: the source is closed once converted (re-opened when the converting document is deleted).
+    /// </summary>
+    protected virtual async Task SetSourceStatusAsync(UBDbContext db, long sourceId, CancellationToken ct)
+    {
+        if (!ClosesSource) return;
+        var linked = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS Value FROM OrdersRef r INNER JOIN Orders o ON o.OrderID = r.OrderID WHERE r.RefOrderID = {0} AND r.IsDelete = 0 AND o.IsDelete = 0", sourceId).ToListAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("UPDATE Orders SET OrderStatus = {0} WHERE OrderID = {1} AND IsCancel = 0", new object[] { linked.FirstOrDefault() > 0 ? "Close" : "Open", sourceId }, ct);
     }
 
     private async Task LoadRefsAsync(OrderHeader o, CancellationToken ct)
@@ -389,10 +404,10 @@ public class QuotationService : IQuotationService
         o.RefOrderCodes = string.Join(", ", refs.Select(x => x.OrderCode));
     }
 
-    private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 54 => "AddCredit", 55 => "ReduceCredit", _ => "" };
+    private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 48 => "PurchaseOrder", 54 => "AddCredit", 55 => "ReduceCredit", _ => "" };
 
     /// <summary>Legacy MakeOrder: prefill a new document from a source document (header + lines).</summary>
-    public async Task<OrderHeader?> BuildFromSourceAsync(long sourceId, long sourceTableId, CancellationToken ct = default)
+    public virtual async Task<OrderHeader?> BuildFromSourceAsync(long sourceId, long sourceTableId, CancellationToken ct = default)
     {
         var p = await RequireAsync();
         if (!p.CanAdd) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์เพิ่ม{Label}");
@@ -402,7 +417,7 @@ public class QuotationService : IQuotationService
         var q = await db.OrderHeaders.AsNoTracking().FirstOrDefaultAsync(x => x.OrderId == sourceId && x.TableId == sourceTableId && (x.IsDelete ?? 0) == 0, ct);
         if (q is null) return null;
         if ((q.IsCancel ?? 0) == 1) throw new InvalidOperationException("เอกสารต้นทางถูกยกเลิกแล้ว");
-        if (q.OrderStatus == "Close") throw new InvalidOperationException("เอกสารต้นทางถูกแปลงเป็นเอกสารอื่นแล้ว");
+        if (q.OrderStatus == "Close" || (q.OrderStatus == "Receive" && StockMode == 4)) throw new InvalidOperationException("เอกสารต้นทางถูกแปลงเป็นเอกสารอื่นแล้ว");
 
         var o = new OrderHeader
         {
@@ -451,9 +466,9 @@ public class QuotationService : IQuotationService
             await ApplyStockAsync(db, e, live, e.StockType ?? "", new List<StockLine>(), "", uid, ct);
         }
         // legacy: deleting a converted document re-opens its source documents
-        if (ClosesSource) await db.Database.ExecuteSqlRawAsync(
-            "UPDATE Orders SET OrderStatus = 'Open' WHERE IsCancel = 0 AND OrderID IN (SELECT RefOrderID FROM OrdersRef WHERE OrderID = {0} AND IsDelete = 0)", new object[] { orderId }, ct);
+        var sources = await db.Database.SqlQueryRaw<long>("SELECT RefOrderID AS Value FROM OrdersRef WHERE OrderID = {0} AND IsDelete = 0", orderId).ToListAsync(ct);
         await db.Database.ExecuteSqlRawAsync("DELETE FROM OrdersRef WHERE OrderID = {0}", new object[] { orderId }, ct);
+        foreach (var src in sources) await SetSourceStatusAsync(db, src, ct);
         await tr.CommitAsync(ct);
     }
 
@@ -474,7 +489,7 @@ public class QuotationService : IQuotationService
         var sumLoc = await db.RunningFormats.AsNoTracking().Where(x => x.MenuId == 34).Select(x => x.LocationDTLID).FirstOrDefaultAsync(ct) ?? 0;
         if (StockMode == 1 && sumLoc <= 0) throw new InvalidOperationException("กรุณาระบุคลังรวม (หน้า running format)");
 
-        int Sign(string type) => StockMode == 3 ? (type == "O" ? 1 : type == "I" ? -1 : 0) : 1;
+        int Sign(string type) => StockMode == 4 ? -1 : StockMode == 3 ? (type == "O" ? 1 : type == "I" ? -1 : 0) : 1;
 
         var net = new Dictionary<(long Product, long Unit, long Loc, int Sum), long>();
         void Put(long product, long unit, long loc, int sum, long qty)
@@ -486,7 +501,7 @@ public class QuotationService : IQuotationService
             {
                 if (StockMode == 1) { Put(l.ProductId, unit, sumLoc, 1, s * qty); return; }
                 Put(l.ProductId, unit, l.LocationId, l.LocationId == sumLoc ? 1 : 0, s * qty);
-                if (StockMode == 3 && l.LocationId != sumLoc) Put(l.ProductId, unit, sumLoc, 1, s * qty);
+                if (StockMode >= 3 && l.LocationId != sumLoc) Put(l.ProductId, unit, sumLoc, 1, s * qty);
             }
             One(l.UnitId, l.AdjustUnit);
             if (l.UnitMainId > 0 && l.UnitMainId != l.UnitId) One(l.UnitMainId, l.Units);
@@ -495,7 +510,7 @@ public class QuotationService : IQuotationService
         foreach (var l in newLines) Add(l, -Sign(newType));
         var changes = net.Where(x => x.Value != 0).ToList();
         if (changes.Count == 0) return;
-        if (changes.Any(x => x.Key.Loc <= 0)) throw new InvalidOperationException(StockMode == 3 ? "กรุณาระบุคลังรวม (หน้า running format)" : "กรุณาระบุคลังสินค้าทุกรายการ");
+        if (changes.Any(x => x.Key.Loc <= 0)) throw new InvalidOperationException(StockMode >= 3 ? "กรุณาระบุคลังรวม (หน้า running format)" : "กรุณาระบุคลังสินค้าทุกรายการ");
 
         // stock check – legacy only checks sales orders and credit notes that take stock out (ReduceCredit + "O")
         var check = StockMode == 1 || (StockMode == 3 && TableId == 55 && newType == "O");

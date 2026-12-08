@@ -29,6 +29,8 @@
                             @if (_id == 0) { <button type="button" class="qt-icon-btn" title="สร้างเลขที่" @onclick="GenCode">⟳</button> }
                         </div>
                     </div>
+                    @if (!Kind.NoPricing)
+                    {
                     <div class="qt-row">
                         <label class="req">@Kind.Party</label>
                         <div class="qt-stack">
@@ -40,6 +42,7 @@
                         </div>
                     </div>
                     <div class="qt-row"><label>หน่วยงาน</label><input class="ub-input" maxlength="100" @bind="_o.Institute" disabled="@_saving" /></div>
+                    }
                     @if (!Kind.IsPurchase)
                     {
                         <div class="qt-row">
@@ -107,6 +110,8 @@
                         </select>
                     </div>
                     }
+                    @if (!Kind.NoPricing)
+                    {
                     <div class="qt-row">
                         <label>ดึงไป Mass</label>
                         <div class="qt-inline qt-radio">
@@ -114,6 +119,7 @@
                             <label><input type="radio" name="mass" checked="@((_o.IsMass ?? 0) != 1)" @onchange="() => _o.IsMass = 0" /> ไม่ใช่</label>
                         </div>
                     </div>
+                    }
                 </div>
 
                 <div class="qt-col">
@@ -125,6 +131,8 @@
                         <label>@(Kind.IsPurchase ? "วันของเข้า" : "วันที่ครบกำหนด")</label>
                         <DateInput Value="_o.ExpireDate" ValueChanged="d => _o.ExpireDate = d" Disabled="@(_saving || Kind.IsQuotation)" />
                     </div>
+                    @if (!Kind.NoPricing)
+                    {
                     <div class="qt-row">
                         <label>วันที่ส่งของ</label>
                         <DateInput Value="_o.ShipingDate" ValueChanged="d => _o.ShipingDate = d" Disabled="@_saving" />
@@ -136,6 +144,7 @@
                             <label><input type="radio" name="paytype" checked='@(_o.PayType != "CASH")' @onchange='() => _o.PayType = "CREDIT"' /> เงินเชื่อ</label>
                         </div>
                     </div>
+                    }
                     @if (Kind.IsQuotation)
                     {
                     <div class="qt-row">
@@ -147,6 +156,8 @@
                     {
                     <div class="qt-row"><label>เอกสารอ้างอิง</label><input class="ub-input qt-ro" disabled value="@(_o.RefOrderCodes ?? "")" /></div>
                     }
+                    @if (!Kind.NoPricing)
+                    {
                     <div class="qt-row">
                         <label>การส่งมอบ</label>
                         <select class="ub-input" @bind="_o.ShipingById" disabled="@_saving">
@@ -155,7 +166,10 @@
                         </select>
                     </div>
                     <div class="qt-row"><label>@(Kind.IsPurchase ? "PO เจ้าหนี้" : "PO ลูกค้า")</label><input class="ub-input" maxlength="50" @bind="_o.PO" disabled="@_saving" /></div>
+                    }
                     @if (Kind.IsQuotation) { <div class="qt-row"><label>ผู้ส่ง / ผู้เสนอ</label><input class="ub-input" maxlength="50" @bind="_o.SendBy" disabled="@_saving" /></div> }
+                    @if (!Kind.NoPricing)
+                    {
                     <div class="qt-row">
                         <label>เจ้าของงานขาย</label>
                         <select class="ub-input" @bind="_o.SaleOwnerId" disabled="@_saving">
@@ -163,6 +177,7 @@
                             @foreach (var x in _sales) { <option value="@x.Id">@x.Text</option> }
                         </select>
                     </div>
+                    }
                     <div class="qt-row"><label>ผู้จัดทำ</label><input class="ub-input qt-ro" disabled value='@(_o.CreateByUserName ?? "")' /></div>
                     <div class="qt-row"><label>สถานะ</label><input class="ub-input qt-ro" disabled value='@(_o.OrderStatus ?? "Open")' /></div>
                 </div>
@@ -194,7 +209,7 @@
             }
             <div class="qt-grid-wrap">
                 <table class="qt-table">
-                    <thead><tr><th style="width:36px">#</th><th style="width:110px">รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="width:110px">หน่วยนับ</th>@if (Kind.UsesLocation) { <th style="width:170px">คลังสินค้า</th> }<th class="num" style="width:90px">จำนวน</th><th class="num" style="width:120px">ราคา</th><th class="num" style="width:110px">ส่วนลด/หน่วย</th><th class="num" style="width:130px">จำนวนเงิน</th><th style="width:200px">หมายเหตุ</th><th style="width:50px"></th></tr></thead>
+                    <thead><tr><th style="width:36px">#</th><th style="width:110px">รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="width:110px">หน่วยนับ</th>@if (Kind.UsesLocation) { <th style="width:170px">คลังสินค้า</th> }<th class="num" style="width:90px">จำนวน</th>@if (!Kind.NoPricing) { <th class="num" style="width:120px">ราคา</th><th class="num" style="width:110px">ส่วนลด/หน่วย</th><th class="num" style="width:130px">จำนวนเงิน</th> }<th style="width:200px">หมายเหตุ</th><th style="width:50px"></th></tr></thead>
                     <tbody>
                     @{ var n = 0; }
                     @foreach (var l in _o.Lines.Where(x => (x.IsDelete ?? 0) == 0))
@@ -220,20 +235,25 @@
                                 </td>
                             }
                             <td><input class="ub-input num" type="number" step="1" min="1" value="@line.Units" @onchange="e => { line.Units = (long)Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
+                            @if (!Kind.NoPricing)
+                            {
                             <td><input class="ub-input num" type="number" step="0.01" value="@line.Price" @onchange="e => { line.Price = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
                             <td><input class="ub-input num" type="number" step="0.01" value="@line.Discount" @onchange="e => { line.Discount = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
                             <td class="num total">@((line.Total ?? 0).ToString("N2"))</td>
+                            }
                             <td><input class="ub-input" maxlength="500" @bind="line.Remark" disabled="@_saving" /></td>
                             <td class="act"><button type="button" class="qt-del" title="ลบรายการ" @onclick="() => RemoveLine(line)" disabled="@_saving">✕</button></td>
                         </tr>
                     }
-                    @if (n == 0) { <tr><td colspan="10" class="empty">ยังไม่มีรายการสินค้า — ค้นหาแล้วกด "เพิ่มสินค้า"</td></tr> }
+                    @if (n == 0) { <tr><td colspan="@(Kind.NoPricing ? 7 : 10)" class="empty">ยังไม่มีรายการสินค้า — ค้นหาแล้วกด "เพิ่มสินค้า"</td></tr> }
                     </tbody>
                 </table>
             </div>
             <div class="qt-count">@n รายการ</div>
         </div>
 
+        @if (!Kind.NoPricing)
+        {
         <div class="ub-form-scope qt-card qt-summary">
             <div class="qt-sum-col">
                 <div class="qt-row"><label>ส่วนลด %</label>
@@ -270,6 +290,8 @@
                 <div class="qt-row qt-grand"><label>ยอดรวมทั้งสิ้น</label><div class="qt-amt">@Fmt(_o.GrandTotal)</div></div>
             </div>
         </div>
+
+        }
 
         <div class="ub-form-scope qt-card">
             <div class="qt-row qt-remark"><label>หมายเหตุ</label>
@@ -460,7 +482,7 @@
     private void AddProduct(QuotationProductOption p)
     {
         if (_o is null) return;
-        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, LocationDtlId = Kind.UsesLocation ? p.LocationId : 0, Units = 1, Price = p.Price, Discount = 0, RateUnit = 1, IsDelete = 0 });
+        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, LocationDtlId = Kind.UsesLocation ? p.LocationId : 0, Units = 1, Price = Kind.NoPricing ? 0 : p.Price, Discount = 0, RateUnit = 1, IsDelete = 0 });
         _proResults = null; _proSearch = "";
         Recalc();
     }

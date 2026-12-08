@@ -1,0 +1,10 @@
+@page "/stock-in/print/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IStockInService Service
+
+<OrderPrint Kind="OrderDocKind.StockIn" Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}

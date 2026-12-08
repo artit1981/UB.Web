@@ -28,6 +28,10 @@ public static class MenuRouteRegistry
             ["SellOrders"] = "/sales-order",
             ["ใบสั่งขาย"] = "/sales-order",
 
+            ["StockIn"] = "/stock-in",
+            ["StockInBar"] = "/stock-in",
+            ["StockInControl"] = "/stock-in",
+            ["นำสินค้าเข้าระบบ"] = "/stock-in",
             ["OrderIn"] = "/purchase-order",
             ["OrderInBar"] = "/purchase-order",
             ["PurchaseOrder"] = "/purchase-order",

@@ -9,6 +9,7 @@ public sealed class OrderDocKind
     public string RefTable { get; init; } = "";     // Note / FileAttach RefTable
     public bool IsQuotation { get; init; }
     public bool CanPrint { get; init; } = true;
+    public bool NoPricing { get; init; }             // stock-in: no party, price or VAT
     public bool IsPurchase { get; init; }            // buy side: the party is an Agency (เจ้าหนี้) instead of a customer
     public string Party => IsPurchase ? "เจ้าหนี้" : "ลูกค้า";
     public bool HasStockType { get; init; }          // credit / debit note: N = no stock, O = stock out, I = stock back
@@ -23,6 +24,7 @@ public sealed class OrderDocKind
     public static readonly OrderDocKind AddCredit = new() { Label = "บันทึกเพิ่มหนี้", English = "Debit note", BaseRoute = "/add-credit", RefTable = "AddCredit", IsQuotation = false, UsesLocation = true, HasStockType = true, TableId = 54 };
     public static readonly OrderDocKind ReduceCredit = new() { Label = "บันทึกลดหนี้", English = "Credit note", BaseRoute = "/reduce-credit", RefTable = "ReduceCredit", IsQuotation = false, UsesLocation = true, HasStockType = true, TableId = 55 };
     public static readonly OrderDocKind PurchaseOrder = new() { Label = "ใบสั่งซื้อ", English = "Purchase order", BaseRoute = "/purchase-order", RefTable = "PurchaseOrder", IsQuotation = false, IsPurchase = true, TableId = 48 };
+    public static readonly OrderDocKind StockIn = new() { Label = "นำสินค้าเข้าระบบ", English = "Stock in", BaseRoute = "/stock-in", RefTable = "StockIn", IsQuotation = false, IsPurchase = true, NoPricing = true, UsesLocation = true, TableId = 40 };
     public static readonly OrderDocKind Invoice = new() { Label = "ใบกำกับภาษี (ขาย)", English = "Invoice", BaseRoute = "/invoice", RefTable = "Invoice", IsQuotation = false, UsesLocation = true, TableId = 39 };
     public static readonly OrderDocKind Shiping = new() { Label = "ใบส่งของ", English = "Shipping", BaseRoute = "/shipping", RefTable = "Shiping", IsQuotation = false, UsesLocation = true, TableId = 41 };
 }
