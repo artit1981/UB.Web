@@ -49,6 +49,8 @@ public interface IAddCreditService : IQuotationService { }
 
 public interface IReduceCreditService : IQuotationService { }
 
+public interface IPurchaseOrderService : IQuotationService { }
+
 public interface IInvoiceService : IQuotationService { }
 
 public interface IShipingService : IQuotationService { }

@@ -30,23 +30,26 @@
                         </div>
                     </div>
                     <div class="qt-row">
-                        <label class="req">ลูกค้า</label>
+                        <label class="req">@Kind.Party</label>
                         <div class="qt-stack">
-                            <input class="ub-input" placeholder="พิมพ์เพื่อค้นหาลูกค้า" @bind="_custSearch" @bind:event="oninput" disabled="@_saving" />
+                            <input class="ub-input" placeholder='@("พิมพ์เพื่อค้นหา" + Kind.Party)' @bind="_custSearch" @bind:event="oninput" disabled="@_saving" />
                             <select class="ub-input" value="@(_o.CustomerId ?? 0)" @onchange="OnCustomer" disabled="@_saving">
-                                <option value="0">-- เลือกลูกค้า --</option>
+                                <option value="0">-- เลือก@(Kind.Party) --</option>
                                 @foreach (var c in FilteredCustomers) { <option value="@c.Id">@c.Text</option> }
                             </select>
                         </div>
                     </div>
                     <div class="qt-row"><label>หน่วยงาน</label><input class="ub-input" maxlength="100" @bind="_o.Institute" disabled="@_saving" /></div>
-                    <div class="qt-row">
-                        <label>เงื่อนไขการชำระเงิน</label>
-                        <select class="ub-input" @bind="_o.CreditRuleId" disabled="@_saving">
-                            <option value="">-- เลือก --</option>
-                            @foreach (var x in _creditRule) { <option value="@x.Id">@x.Text</option> }
-                        </select>
-                    </div>
+                    @if (!Kind.IsPurchase)
+                    {
+                        <div class="qt-row">
+                            <label>เงื่อนไขการชำระเงิน</label>
+                            <select class="ub-input" @bind="_o.CreditRuleId" disabled="@_saving">
+                                <option value="">-- เลือก --</option>
+                                @foreach (var x in _creditRule) { <option value="@x.Id">@x.Text</option> }
+                            </select>
+                        </div>
+                    }
                     <div class="qt-row">
                         <label>พนักงาน</label>
                         <select class="ub-input" @bind="_o.EmpId" disabled="@_saving">
@@ -119,7 +122,7 @@
                         <DateInput Value="_o.OrderDate" ValueChanged="OnOrderDate" Disabled="@_saving" />
                     </div>
                     <div class="qt-row">
-                        <label>วันที่ครบกำหนด</label>
+                        <label>@(Kind.IsPurchase ? "วันของเข้า" : "วันที่ครบกำหนด")</label>
                         <DateInput Value="_o.ExpireDate" ValueChanged="d => _o.ExpireDate = d" Disabled="@(_saving || Kind.IsQuotation)" />
                     </div>
                     <div class="qt-row">
@@ -151,7 +154,7 @@
                             @foreach (var x in _shipBy) { <option value="@x.Id">@x.Text</option> }
                         </select>
                     </div>
-                    <div class="qt-row"><label>PO ลูกค้า</label><input class="ub-input" maxlength="50" @bind="_o.PO" disabled="@_saving" /></div>
+                    <div class="qt-row"><label>@(Kind.IsPurchase ? "PO เจ้าหนี้" : "PO ลูกค้า")</label><input class="ub-input" maxlength="50" @bind="_o.PO" disabled="@_saving" /></div>
                     @if (Kind.IsQuotation) { <div class="qt-row"><label>ผู้ส่ง / ผู้เสนอ</label><input class="ub-input" maxlength="50" @bind="_o.SendBy" disabled="@_saving" /></div> }
                     <div class="qt-row">
                         <label>เจ้าของงานขาย</label>
@@ -339,7 +342,7 @@
         if (!_canSave) { _error = $"คุณไม่มีสิทธิ์แก้ไข{Kind.Label}"; return; }
         try
         {
-            _customers = (await CustomerService.GetCustomerOptionsAsync()).ToList();
+            _customers = (Kind.IsPurchase ? await CustomerService.GetAgencyOptionsAsync() : await CustomerService.GetCustomerOptionsAsync()).ToList();
             _creditRule = (await CustomerService.GetGenericOptionsAsync("CreditRule")).ToList();
             _sales = (await Service.GetSaleOptionsAsync()).ToList();
             _units = (await Service.GetUnitOptionsAsync()).ToList();

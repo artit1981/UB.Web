@@ -9,7 +9,7 @@
         @if (_canAdd) { <MasterButton Variant="Primary" OnClick="Add">+ เพิ่ม@(Kind.Label)</MasterButton> }
     </Actions>
     <SearchContent>
-        <input class="ub-input" placeholder="เลขที่ / PO / ลูกค้า" @bind="_search" @bind:event="oninput" @onkeydown="KeyDown" />
+        <input class="ub-input" placeholder='@("เลขที่ / PO / " + Kind.Party)' @bind="_search" @bind:event="oninput" @onkeydown="KeyDown" />
         <select class="ub-input" @bind="_status">
             <option value="">ทุกสถานะ</option>
             <option value="Open">Open</option>
@@ -31,7 +31,7 @@
         {
             <div class="ub-master-table-wrap">
                 <table class="ub-master-table">
-                    <thead><tr><th>เลขที่</th><th>วันที่</th><th>หมดอายุ</th><th>ลูกค้า</th><th style="text-align:right">ยอดรวม</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead>
+                    <thead><tr><th>เลขที่</th><th>วันที่</th><th>หมดอายุ</th><th>@Kind.Party</th><th style="text-align:right">ยอดรวม</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead>
                     <tbody>
                     @foreach (var x in _items)
                     {

@@ -95,3 +95,16 @@ public sealed class ReduceCreditService : QuotationService, IReduceCreditService
     public ReduceCreditService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }
+
+/// <summary>Purchase order (legacy MasterType.PurchaseOrder = 48): same Orders / ProductList tables, the party is an Agency.</summary>
+public sealed class PurchaseOrderService : QuotationService, IPurchaseOrderService
+{
+    protected override long TableId => 48;
+    protected override string RefTable => "PurchaseOrder";
+    protected override string Route => "/purchase-order";
+    protected override string Label => "ใบสั่งซื้อ";
+    protected override bool UsesQuotationDays => false;
+
+    public PurchaseOrderService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
