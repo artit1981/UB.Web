@@ -266,7 +266,7 @@ public class QuotationService : IQuotationService
                 {
                     OrderId = (await db.OrderHeaders.MaxAsync(x => (long?)x.OrderId, ct) ?? 0) + 1,
                     TableId = TableId, CreateBy = uid, CreateTime = now, IsDelete = 0,
-                    OrderStatus = "Open", OrderStatus2 = "", MakePOStatus = NewMakePoStatus, RefBillId = 0, AgencyId = 0,
+                    OrderStatus = "Open", OrderStatus2 = "", MakePOStatus = NewMakePoStatus, RefBillId = 0, RefReceiptId = 0, AgencyId = 0,
                     TaxCanYes = "N", TaxCondition = "", TaxNumber = "", TaxRemark = "", TaxSection = "", TaxType = "",
                     TaxMonthYear = c.OrderDate ?? now.Date, InvoiceSuplierId = "", Institute = "", StockType = "",
                     ClaimRemark = "", ClaimResult = "", IsSumStock = 0, IsMakePO = 0, PayTotal = 0, TaxTotal = 0, PledgeTotal = 0, IsMass = 0
@@ -426,7 +426,7 @@ public class QuotationService : IQuotationService
         return o;
     }
 
-    public async Task DeleteAsync(long orderId, CancellationToken ct = default)
+    public virtual async Task DeleteAsync(long orderId, CancellationToken ct = default)
     {
         var p = await RequireAsync();
         if (!p.CanDelete) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์ลบ{Label}");

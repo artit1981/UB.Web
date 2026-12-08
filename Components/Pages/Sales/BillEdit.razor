@@ -1,0 +1,314 @@
+@using UB.Web.Data.Entities
+@using UB.Web.Models.Customer
+@using UB.Web.Models.Quotation
+@using UB.Web.Components.Shared
+@using UB.Web.Components.Shared.Master
+@inject UB.Web.Services.Customer.ICustomerService CustomerService
+@inject UB.Web.Services.Master.IBasicMasterService BasicMasterService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_id == 0 ? "เพิ่มใบวางบิล" : "แก้ไขใบวางบิล")</PageTitle>
+
+<MasterPage Title="@(_id == 0 ? "เพิ่มใบวางบิล" : "แก้ไขใบวางบิล")" Subtitle="@(_id > 0 ? $"Bill · ID: {_id}" : "Bill")"
+            Actions="@ToolbarActions" Error="@_error" Tabs="@Tabs" ActiveTab="@_tab" ActiveTabChanged="@(v => _tab = v)">
+    @if (_o is null)
+    {
+        <MasterCard Title="ใบวางบิล"><div class="ub-master-empty">@(_canSave ? "กำลังโหลดข้อมูล..." : _error)</div></MasterCard>
+    }
+    else if (_tab == "ข้อมูลทั่วไป")
+    {
+        <div class="ub-form-scope qt-card">
+            <div class="qt-head">
+                <div class="qt-col">
+                    <div class="qt-row">
+                        <label class="req">เลขที่เอกสาร</label>
+                        <div class="qt-inline">
+                            <input class="ub-input" maxlength="100" @bind="_o.OrderCode" disabled="@_saving" />
+                            @if (_id == 0) { <button type="button" class="qt-icon-btn" title="สร้างเลขที่" @onclick="GenCode">⟳</button> }
+                        </div>
+                    </div>
+                    <div class="qt-row">
+                        <label class="req">ลูกค้า</label>
+                        <div class="qt-stack">
+                            @if (_id == 0) { <input class="ub-input" placeholder="พิมพ์เพื่อค้นหาลูกค้า" @bind="_custSearch" @bind:event="oninput" disabled="@_saving" /> }
+                            <select class="ub-input" value="@(_o.CustomerId ?? 0)" @onchange="OnCustomer" disabled="@(_saving || _id > 0)">
+                                <option value="0">-- เลือกลูกค้า --</option>
+                                @foreach (var c in FilteredCustomers) { <option value="@c.Id">@c.Text</option> }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="qt-row">
+                        <label>พนักงาน</label>
+                        <select class="ub-input" @bind="_o.EmpId" disabled="@_saving">
+                            <option value="">-- เลือก --</option>
+                            @foreach (var x in _sales) { <option value="@x.Id">@x.Text</option> }
+                        </select>
+                    </div>
+                    <div class="qt-row">
+                        <label>วิธีการวางบิล</label>
+                        <select class="ub-input" @bind="_o.BillMedthodId" disabled="@_saving">
+                            <option value="">-- เลือก --</option>
+                            @foreach (var x in _methods) { <option value="@x.Id">@x.Text</option> }
+                        </select>
+                    </div>
+                    <div class="qt-row">
+                        <label>ยกเลิก</label>
+                        <div class="qt-inline">
+                            <input type="checkbox" checked="@((_o.IsCancel ?? 0) == 1)" @onchange="e => _o.IsCancel = (bool)e.Value! ? 1 : 0" disabled="@(_saving || _id == 0)" />
+                            <input class="ub-input" maxlength="100" placeholder="เหตุผลการยกเลิก" @bind="_o.CancelRemark" disabled="@(_saving || (_o.IsCancel ?? 0) == 0)" />
+                        </div>
+                    </div>
+                </div>
+                <div class="qt-col">
+                    <div class="qt-row"><label>วันที่เอกสาร</label><DateInput Value="_o.OrderDate" ValueChanged="d => _o.OrderDate = d ?? DateTime.Today" Disabled="@(_saving || _id > 0)" /></div>
+                    <div class="qt-row"><label>วันนัดชำระ</label><DateInput Value="_o.ExpireDate" ValueChanged="d => _o.ExpireDate = d" Disabled="@_saving" /></div>
+                    <div class="qt-row">
+                        <label>สกุลเงิน</label>
+                        <select class="ub-input" value="@(_o.CurrencyId ?? 0)" @onchange="OnCurrency" disabled="@(_saving || _id > 0)">
+                            <option value="0">-- เลือก --</option>
+                            @foreach (var x in _currency) { <option value="@x.CurrencyId">@x.NameThai</option> }
+                        </select>
+                    </div>
+                    <div class="qt-row"><label>อัตราแลกเปลี่ยน</label>
+                        <input class="ub-input num" type="number" step="0.0001" value="@_o.ExchangeRate" @onchange="e => { _o.ExchangeRate = Dec(e.Value); Recalc(); }" disabled="@(_saving || _id > 0)" /></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ub-form-scope qt-card">
+            @if (_id == 0)
+            {
+                <div class="qt-tools">
+                    <select class="ub-input" @bind="_findTable" style="max-width:180px">
+                        <option value="39">ใบกำกับภาษี</option>
+                        <option value="41">ใบส่งของ</option>
+                        <option value="54">ใบเพิ่มหนี้</option>
+                        <option value="55">ใบลดหนี้</option>
+                    </select>
+                    <DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" Disabled="@_saving" />
+                    <DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" Disabled="@_saving" />
+                    <MasterButton OnClick="FindAsync" Disabled="@(_saving || (_o.CustomerId ?? 0) == 0)">ค้นหาเอกสาร</MasterButton>
+                </div>
+                @if (_found is not null)
+                {
+                    <div class="qt-picker">
+                        <table class="qt-table">
+                            <thead><tr><th></th><th>เลขที่</th><th>วันที่</th><th class="num">ยอดรวม</th></tr></thead>
+                            <tbody>
+                            @if (_found.Count == 0) { <tr><td colspan="4" class="empty">ไม่พบเอกสารที่รอวางบิล</td></tr> }
+                            @foreach (var f in _found)
+                            {
+                                var row = f;
+                                <tr><td><MasterButton Small="true" OnClick="() => AddLine(row)">เพิ่ม</MasterButton></td><td>@row.OrderCode</td><td>@row.OrderDate?.ToString("dd/MM/yyyy")</td><td class="num">@row.BillTotal.ToString("N2")</td></tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+            <div class="qt-grid-wrap">
+                <table class="qt-table">
+                    <thead><tr><th style="width:36px">#</th><th style="width:130px">ประเภท</th><th>เลขที่เอกสาร</th><th style="width:110px">วันที่</th><th>พนักงาน</th><th class="num" style="width:130px">ยอดเอกสาร</th><th class="num" style="width:130px">ยอดวางบิล</th><th style="width:50px"></th></tr></thead>
+                    <tbody>
+                    @{ var n = 0; }
+                    @foreach (var l in _o.BillLines)
+                    {
+                        var line = l; n++;
+                        <tr>
+                            <td class="c">@n</td>
+                            <td>@line.BillType</td>
+                            <td>@line.OrderCode</td>
+                            <td>@line.OrderDate?.ToString("dd/MM/yyyy")</td>
+                            <td>@line.EmpName</td>
+                            <td class="num">@line.GrandTotal.ToString("N2")</td>
+                            <td class="num">@line.BillTotal.ToString("N2")</td>
+                            <td class="act">@if (_id == 0) { <button type="button" class="qt-del" title="ลบรายการ" @onclick="() => RemoveLine(line)" disabled="@_saving">✕</button> }</td>
+                        </tr>
+                    }
+                    @if (n == 0) { <tr><td colspan="8" class="empty">ยังไม่มีรายการ — เลือกลูกค้า แล้วค้นหาเอกสารที่ต้องการวางบิล</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+            <div class="qt-count">@n รายการ</div>
+        </div>
+
+        <div class="ub-form-scope qt-card qt-summary">
+            <div class="qt-sum-col">
+                <div class="qt-row"><label>ส่วนลด</label>
+                    <input class="ub-input num" type="number" step="0.01" min="0" value="@_o.DiscountAmount" @onchange="e => { _o.DiscountAmount = Dec(e.Value); Recalc(); }" disabled="@_saving" /></div>
+                <div class="qt-row"><label>หักภาษี</label>
+                    <input class="ub-input num" type="number" step="0.01" min="0" value="@_o.TaxTotal" @onchange="e => { _o.TaxTotal = Dec(e.Value); Recalc(); }" disabled="@_saving" /></div>
+            </div>
+            <div class="qt-sum-col qt-totals">
+                <div class="qt-row"><label>ยอดรวม</label><div class="qt-amt">@Fmt(_o.Total)</div></div>
+                <div class="qt-row qt-grand"><label>ยอดรวมทั้งสิ้น</label><div class="qt-amt">@Fmt(_o.GrandTotal)</div></div>
+            </div>
+        </div>
+
+        <div class="ub-form-scope qt-card">
+            <div class="qt-row qt-remark"><label>หมายเหตุ</label>
+                <textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.Remark" disabled="@_saving"></textarea></div>
+        </div>
+    }
+    else if (_tab == "Note")
+    {
+        <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="Bill" />
+    }
+    else if (_tab == "ผู้บันทึก")
+    {
+        <MasterCard Title="ผู้บันทึก">
+            <AuditPanel CreateById="@_o.CreateBy" CreateByUserName="@_o.CreateByUserName" CreateTime="@_o.CreateTime"
+                        ModifiedById="@_o.ModifiedBy" ModifiedByUserName="@_o.ModifiedByUserName" ModifiedTime="@_o.ModifiedTime" />
+        </MasterCard>
+    }
+    else if (_tab == "FileAttach")
+    {
+        @if (_id == 0) { <MasterCard Title="ไฟล์แนบ"><div class="ub-master-empty">กรุณาบันทึกเอกสารก่อนแนบไฟล์</div></MasterCard> }
+        else { <FileAttachmentEditor RefId="@_o.OrderId" RefTable="Bill" /> }
+    }
+</MasterPage>
+
+@code {
+    [Parameter, EditorRequired] public UB.Web.Services.Quotation.IBillService Service { get; set; } = default!;
+    [Parameter] public long OrderId { get; set; }
+
+    private long _id;
+    private OrderHeader? _o;
+    private string _tab = "ข้อมูลทั่วไป";
+    private readonly string[] Tabs = ["ข้อมูลทั่วไป", "Note", "FileAttach", "ผู้บันทึก"];
+    private bool _saving, _canSave;
+    private string? _error;
+    private string _custSearch = "";
+    private long _findTable = 39;
+    private DateTime _from = new(DateTime.Today.Year, DateTime.Today.Month, 1), _to = DateTime.Today;
+    private List<BillLine>? _found;
+    private List<CustomerLookupOption> _customers = [], _sales = [], _methods = [];
+    private List<Currency> _currency = [];
+
+    private RenderFragment ToolbarActions => @<text>
+        @if (_canSave) { <MasterButton Variant="Primary" OnClick="SaveAsync" Disabled="@_saving">@(_saving ? "กำลังบันทึก..." : "บันทึก")</MasterButton> }
+        <MasterButton OnClick="Cancel" Disabled="@_saving">ยกเลิก</MasterButton>
+    </text>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _id = OrderId;
+        var p = await PermissionService.GetAsync("/bill");
+        _canSave = _id == 0 ? p?.CanAdd == true : p?.CanEdit == true;
+        if (!_canSave) { _error = "คุณไม่มีสิทธิ์แก้ไขใบวางบิล"; return; }
+        try
+        {
+            _customers = (await CustomerService.GetCustomerOptionsAsync()).ToList();
+            _sales = (await Service.GetSaleOptionsAsync()).ToList();
+            _currency = (await Service.GetCurrenciesAsync()).ToList();
+            try
+            {
+                var items = await BasicMasterService.GetListAsync("BillMethod", true);
+                _methods = items.Select(x => new CustomerLookupOption { Id = x.Id, Text = string.IsNullOrWhiteSpace(x.CodeThai) ? x.CodeEng : x.CodeThai }).ToList();
+            }
+            catch { _methods = []; }
+            if (_id == 0)
+            {
+                _o = new OrderHeader { OrderDate = DateTime.Today, ExpireDate = DateTime.Today, ExchangeRate = 1, IsInActive = 0, IsCancel = 0, DiscountAmount = 0, TaxTotal = 0, Total = 0, GrandTotal = 0, PayType = "CREDIT" };
+                _o.OrderCode = await Service.GetNextCodeAsync();
+            }
+            else
+            {
+                _o = await Service.GetByIdAsync(_id);
+                if (_o is null) { _error = "ไม่พบใบวางบิล"; _canSave = false; }
+            }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private static decimal Dec(object? v) => decimal.TryParse(v?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
+    private static string Fmt(decimal? v) => (v ?? 0).ToString("N2");
+
+    private IEnumerable<CustomerLookupOption> FilteredCustomers
+    {
+        get
+        {
+            var k = _custSearch.Trim();
+            return k == "" ? _customers : _customers.Where(c => c.Text.Contains(k, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private async Task GenCode() { if (_o is not null) _o.OrderCode = await Service.GetNextCodeAsync(); }
+
+    // legacy frmBill.Calculation: total = Σ bill amounts, grand = (total − discount − withholding) × rate
+    private void Recalc()
+    {
+        if (_o is null) return;
+        if (_id == 0) _o.Total = _o.BillLines.Sum(x => x.BillTotal);
+        var total = _o.Total ?? 0;
+        var disc = Math.Min(_o.DiscountAmount ?? 0, Math.Max(total, 0));
+        _o.DiscountAmount = disc;
+        _o.DiscountPercen = total == 0 ? 0 : Math.Round(disc * 100 / total, 2);
+        _o.GrandTotal = Math.Round((total - disc - (_o.TaxTotal ?? 0)) * (_o.ExchangeRate is > 0 ? _o.ExchangeRate.Value : 1), 2);
+    }
+
+    private async Task OnCustomer(ChangeEventArgs e)
+    {
+        if (_o is null) return;
+        var id = (long)Dec(e.Value);
+        if (id != _o.CustomerId) { _o.BillLines.Clear(); _found = null; Recalc(); }
+        _o.CustomerId = id;
+        if (id > 0 && _id == 0)
+        {
+            var c = await Service.GetCustomerDefaultsAsync(id);
+            if (c is not null)
+            {
+                if (c.CurrencyId > 0) { _o.CurrencyId = c.CurrencyId; _o.ExchangeRate = _currency.FirstOrDefault(x => x.CurrencyId == c.CurrencyId)?.ExchangeRate ?? 1; }
+                if (c.EmpId > 0) _o.EmpId = c.EmpId;
+                Recalc();
+            }
+        }
+    }
+
+    private void OnCurrency(ChangeEventArgs e)
+    {
+        if (_o is null) return;
+        _o.CurrencyId = (long)Dec(e.Value);
+        _o.ExchangeRate = _currency.FirstOrDefault(x => x.CurrencyId == _o.CurrencyId)?.ExchangeRate ?? 1;
+        Recalc();
+    }
+
+    private async Task FindAsync()
+    {
+        if (_o?.CustomerId is not > 0) return;
+        _error = null;
+        try
+        {
+            var already = _o.BillLines.Select(x => x.OrderId).ToHashSet();
+            _found = (await Service.FindBillableAsync(_o.CustomerId.Value, _from, _to, _findTable)).Where(x => !already.Contains(x.OrderId)).ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void AddLine(BillLine l)
+    {
+        if (_o is null) return;
+        _o.BillLines.Add(l);
+        _found?.Remove(l);
+        Recalc();
+    }
+
+    private void RemoveLine(BillLine l) { _o?.BillLines.Remove(l); Recalc(); }
+
+    private async Task SaveAsync()
+    {
+        if (_o is null) return;
+        _saving = true; _error = null;
+        try
+        {
+            Recalc();
+            _id = await Service.SaveBillAsync(_o);
+            Navigation.NavigateTo("/bill");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/bill");
+}

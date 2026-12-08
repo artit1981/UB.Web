@@ -45,7 +45,7 @@
                             <td>@x.ModifiedTime?.ToString("dd/MM/yyyy HH:mm")</td>
                             <td><div class="ub-master-row-actions">
                                 @if (x.OrderStatus == "Open" && !x.IsCancel) { foreach (var t in _convertOk) { var target = t; <MasterButton Text="@ConvertText(target)" Small="true" OnClick="() => ConvertRow(target, x.OrderId)" /> } }
-                                <MasterButton Text="พิมพ์" Small="true" OnClick="() => PrintRow(x.OrderId)" />
+                                @if (Kind.CanPrint) { <MasterButton Text="พิมพ์" Small="true" OnClick="() => PrintRow(x.OrderId)" /> }
                                 @if (_canEdit) { <MasterButton Text="แก้ไข" Small="true" OnClick="() => Edit(x.OrderId)" /> }
                                 @if (_canDelete) { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => Delete(x)" /> }
                             </div></td>

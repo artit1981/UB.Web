@@ -1,0 +1,6 @@
+@page "/bill"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IBillService Service
+
+<OrderList Kind="OrderDocKind.Bill" Service="Service" />

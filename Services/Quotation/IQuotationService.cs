@@ -35,6 +35,13 @@ public interface ISalesOrderService : IQuotationService { }
 
 public interface IReserveService : IQuotationService { }
 
+/// <summary>Bill (legacy MasterType.Bill = 44): lists invoices / delivery notes instead of products.</summary>
+public interface IBillService : IQuotationService
+{
+    Task<IReadOnlyList<BillLine>> FindBillableAsync(long customerId, DateTime from, DateTime to, long tableId, CancellationToken ct = default);
+    Task<long> SaveBillAsync(OrderHeader bill, CancellationToken ct = default);
+}
+
 public interface IInvoiceService : IQuotationService { }
 
 public interface IShipingService : IQuotationService { }

@@ -40,6 +40,7 @@ public DbSet<VatType> VatTypes => Set<VatType>();
     public DbSet<EmployeeLookupOption> EmployeeLookupOptions => Set<EmployeeLookupOption>();
     public DbSet<OrderHeader> OrderHeaders => Set<OrderHeader>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<BillLine> BillLines => Set<BillLine>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();
 

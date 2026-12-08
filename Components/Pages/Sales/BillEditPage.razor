@@ -1,0 +1,10 @@
+@page "/bill/edit"
+@page "/bill/edit/{OrderId:long}"
+@rendermode InteractiveServer
+@inject UB.Web.Services.Quotation.IBillService Service
+
+<BillEdit Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}

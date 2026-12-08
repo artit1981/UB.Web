@@ -46,6 +46,7 @@ public sealed class OrderHeaderConfiguration : IEntityTypeConfiguration<OrderHea
         b.Property(x => x.CampaignId).HasColumnName("CampaignID");
         b.Property(x => x.IsMass).HasColumnName("IsMass");
         b.Property(x => x.RefBillId).HasColumnName("RefBillID");
+        b.Property(x => x.RefReceiptId).HasColumnName("RefReceiptID");
         b.Property(x => x.AgencyId).HasColumnName("AgencyID");
         b.Property(x => x.TaxCanYes).HasColumnName("TaxCanYes");
         b.Property(x => x.TaxCondition).HasColumnName("TaxCondition");

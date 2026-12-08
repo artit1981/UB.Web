@@ -48,6 +48,7 @@ public sealed class OrderHeader
 
     // columns the legacy INSERT always fills (kept so NOT NULL columns get a value)
     public long? RefBillId { get; set; }
+    public long? RefReceiptId { get; set; }
     public long? AgencyId { get; set; }
     public string? TaxCanYes { get; set; }
     public string? TaxCondition { get; set; }
@@ -75,6 +76,7 @@ public sealed class OrderHeader
     /// <summary>Source documents (legacy OrdersRef) – set when converting, e.g. Quotation → Sales order.</summary>
     [NotMapped] public List<long> RefOrderIds { get; set; } = new();
     [NotMapped] public string? RefOrderCodes { get; set; }
+    [NotMapped] public List<BillLine> BillLines { get; set; } = new();   // Bill / Receipt only
     [NotMapped] public List<OrderLine> Lines { get; set; } = new();
     [NotMapped] public List<Note> Notes { get; set; } = new();
     [NotMapped] public string? CreateByUserName { get; set; }
