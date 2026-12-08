@@ -31,6 +31,10 @@ public class QuotationService : IQuotationService
     protected virtual bool ClosesSource => true;
     /// <summary>False for stock-in: no customer / VAT, only product, quantity and location.</summary>
     protected virtual bool HasParty => true;
+    /// <summary>Buy-side invoice / delivery note: keeps the supplier's document number in InvoiceSuplierId.</summary>
+    protected virtual bool HasSupplierRef => false;
+    /// <summary>Buy-side invoice: a cash document is paid at once (PayTotal = GrandTotal, status Close).</summary>
+    protected virtual bool CloseWhenCash => false;
     protected virtual string NewMakePoStatus => "";       // Reserve starts as "Waiting" (legacy)
 
     protected readonly IDbContextFactory<UBDbContext> _dbFactory;
@@ -300,7 +304,8 @@ public class QuotationService : IQuotationService
                 e.ExpireDate = c.ExpireDate ?? e.OrderDate;
             }
             var oldStockType = e.StockType ?? "";
-            if (StockMode == 3) { e.StockType = c.StockType; e.InvoiceSuplierId = c.InvoiceSuplierId?.Trim() ?? ""; }
+            if (StockMode == 3) e.StockType = c.StockType;
+            if (StockMode == 3 || HasSupplierRef) e.InvoiceSuplierId = c.InvoiceSuplierId?.Trim() ?? "";
             e.CustomerId = HasParty ? c.CustomerId : 0; e.EmpId = c.EmpId.GetValueOrDefault() > 0 ? c.EmpId : uid;
             e.SaleOwnerId = c.SaleOwnerId.GetValueOrDefault();
             e.CreditRuleId = c.CreditRuleId.GetValueOrDefault(); e.VatTypeId = c.VatTypeId;
@@ -321,6 +326,14 @@ public class QuotationService : IQuotationService
             else if (!nowCancel && wasCancel)
                 e.OrderStatus = string.IsNullOrEmpty(e.OrderStatus2) || e.OrderStatus2 == "Cancel" ? "Open" : e.OrderStatus2;
             e.IsCancel = nowCancel ? 1 : 0;
+
+            if (CloseWhenCash && !nowCancel)
+            {
+                var cash = string.Equals(e.PayType, "CASH", StringComparison.OrdinalIgnoreCase);
+                e.PayTotal = cash ? e.GrandTotal : 0;
+                if (cash && isNew) e.OrderStatus = "Close";
+                else if (!cash && e.OrderStatus == "Close") e.OrderStatus = "Open";
+            }
 
             await db.SaveChangesAsync(ct);
 
@@ -404,7 +417,7 @@ public class QuotationService : IQuotationService
         o.RefOrderCodes = string.Join(", ", refs.Select(x => x.OrderCode));
     }
 
-    private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 48 => "PurchaseOrder", 54 => "AddCredit", 55 => "ReduceCredit", _ => "" };
+    private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 48 => "PurchaseOrder", 58 => "InvoiceBuy", 74 => "ShipingBuy", 54 => "AddCredit", 55 => "ReduceCredit", _ => "" };
 
     /// <summary>Legacy MakeOrder: prefill a new document from a source document (header + lines).</summary>
     public virtual async Task<OrderHeader?> BuildFromSourceAsync(long sourceId, long sourceTableId, CancellationToken ct = default)

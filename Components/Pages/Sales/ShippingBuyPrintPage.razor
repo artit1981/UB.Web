@@ -1,0 +1,10 @@
+@page "/shipping-buy/print/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IShipingBuyService Service
+
+<OrderPrint Kind="OrderDocKind.ShipingBuy" Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}

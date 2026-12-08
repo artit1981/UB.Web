@@ -1,0 +1,67 @@
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.EntityFrameworkCore;
+using UB.Web.Data.Context;
+using UB.Web.Data.Entities;
+using UB.Web.Services.Common;
+using UB.Web.Services.Note;
+using UB.Web.Services.Quotation;
+
+namespace UB.Web.Services.Stock;
+
+/// <summary>
+/// Buy-side documents created from a purchase order: buy invoice (ใบกำกับภาษีซื้อ, 58) and buy delivery note (ใบส่งของซื้อ, 74).
+/// They do not move stock (stock-in does); they only follow the PO's quantities and status.
+/// </summary>
+public abstract class BuyDocService : QuotationService
+{
+    protected override bool UsesQuotationDays => false;
+    protected override bool HasSupplierRef => true;
+
+    protected BuyDocService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+
+    protected override async Task SetSourceStatusAsync(UBDbContext db, long poId, CancellationToken ct)
+        => await PurchaseFlow.UpdatePoStatusAsync(db, poId, ct);
+
+    /// <summary>Prefill from a purchase order with the quantities not yet covered by earlier documents of this type.</summary>
+    public override async Task<OrderHeader?> BuildFromSourceAsync(long sourceId, long sourceTableId, CancellationToken ct = default)
+    {
+        var o = await base.BuildFromSourceAsync(sourceId, sourceTableId, ct);
+        if (o is null) return null;
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var done = await PurchaseFlow.QtyAsync(db, sourceId, RefTable, ct);
+        foreach (var l in o.Lines.ToList())
+        {
+            var had = done.GetValueOrDefault(l.ProductId ?? 0);
+            var consumed = Math.Min(had, l.Units ?? 0);
+            done[l.ProductId ?? 0] = had - consumed;
+            var rest = (l.Units ?? 0) - consumed;
+            if (rest <= 0) { o.Lines.Remove(l); continue; }
+            if (rest != l.Units) { var f = (decimal)rest / (l.Units ?? 1); l.Total = Math.Round((l.Total ?? 0) * f, 2); l.Units = rest; }
+        }
+        return o;
+    }
+}
+
+public sealed class InvoiceBuyService : BuyDocService, IInvoiceBuyService
+{
+    protected override long TableId => 58;
+    protected override string RefTable => "InvoiceBuy";
+    protected override string Route => "/invoice-buy";
+    protected override string Label => "ใบกำกับภาษี(ซื้อ)";
+    protected override bool CloseWhenCash => true;
+
+    public InvoiceBuyService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+public sealed class ShipingBuyService : BuyDocService, IShipingBuyService
+{
+    protected override long TableId => 74;
+    protected override string RefTable => "ShipingBuy";
+    protected override string Route => "/shipping-buy";
+    protected override string Label => "ใบส่งของ(ซื้อ)";
+
+    public ShipingBuyService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}

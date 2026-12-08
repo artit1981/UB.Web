@@ -1,0 +1,13 @@
+@page "/shipping-buy/edit"
+@page "/shipping-buy/edit/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IShipingBuyService Service
+
+<OrderEdit Kind="OrderDocKind.ShipingBuy" Service="Service" OrderId="OrderId" FromId="From" FromTableId="Src" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public long? From { get; set; }
+    [SupplyParameterFromQuery(Name = "src")] public long? Src { get; set; }
+}

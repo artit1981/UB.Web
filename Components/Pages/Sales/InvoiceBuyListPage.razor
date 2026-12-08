@@ -1,0 +1,6 @@
+@page "/invoice-buy"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IInvoiceBuyService Service
+
+<OrderList Kind="OrderDocKind.InvoiceBuy" Service="Service" ConvertTargets="[]" />

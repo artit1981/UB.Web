@@ -77,6 +77,9 @@
                                 <label><input type="radio" name="stocktype" checked='@(_o.StockType == "I")' @onchange='() => _o.StockType = "I"' /> คืนสต็อก</label>
                             </div>
                         </div>
+                    }
+                    @if (Kind.HasStockType || Kind.HasSupplierRef)
+                    {
                         <div class="qt-row"><label>เอกสารอ้างอิง</label><input class="ub-input" maxlength="100" @bind="_o.InvoiceSuplierId" disabled="@_saving" /></div>
                     }
                     @if (Kind.IsQuotation)
