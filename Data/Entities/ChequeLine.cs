@@ -17,7 +17,7 @@ public sealed class ChequeLine
     public string? ChequeOwnerEn { get; set; }
     public long BankId { get; set; }
     public string? BankBranch { get; set; }
-    public int ChequeType { get; set; } = 1;
+    public long ChequeType { get; set; } = 1;
     public string? ChequeStep { get; set; }
     public string? ChequeStatus { get; set; }
     public DateTime? ChequeDatePass { get; set; }

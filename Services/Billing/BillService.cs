@@ -62,7 +62,7 @@ public class BillService : QuotationService, IBillService
         var sign = CreditNoteTables.Contains(tableId) ? -1m : 1m;
         return rows.Select(x => new BillLine
         {
-            TableId = tableId, OrderId = x.o.OrderId, OrderCode = x.o.OrderCode, OrderDate = x.o.OrderDate,
+            TableId = (int)tableId, OrderId = x.o.OrderId, OrderCode = x.o.OrderCode, OrderDate = x.o.OrderDate,
             EmpName = x.Emp.Trim(), CusName = "", GrandTotal = (x.o.GrandTotal ?? 0) * sign, BillTotal = ((x.o.GrandTotal ?? 0) - (IsReceipt ? x.Paid : 0)) * sign,
             BillType = TypeName(tableId), Remark = ""
         }).ToList();

@@ -5,7 +5,7 @@ public sealed class BillLine
 {
     public long Id { get; set; }              // OrdersDetailID
     public long BillId { get; set; }
-    public long TableId { get; set; }         // TableID of the listed document
+    public int TableId { get; set; }          // TableID of the listed document (int in the legacy table)
     public long OrderId { get; set; }
     public string? OrderCode { get; set; }
     public DateTime? OrderDate { get; set; }
