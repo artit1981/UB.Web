@@ -212,7 +212,7 @@ public class BillService : QuotationService, IBillService
     public async Task<IReadOnlyList<CustomerLookupOption>> GetBankOptionsAsync(CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        return await db.Set<Bank>().AsNoTracking().Where(x => x.IsDelete == 0).OrderBy(x => x.BankCode)
+        return await db.Banks.AsNoTracking().Where(x => x.IsDelete == 0).OrderBy(x => x.BankCode)
             .Select(x => new CustomerLookupOption { Id = x.BankId, Text = (x.BankCode ?? "") + " " + (x.NameThai ?? "") }).ToListAsync(ct);
     }
 
