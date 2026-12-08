@@ -17,12 +17,13 @@ public sealed class CustomerService : ICustomerService
 {
     private const string AccountsType = "Accounts";
     private const string ContactsType = "Contacts";
+    private const string AgencyType = "Agency";          // เจ้าหนี้ (suppliers) – same Customer table, MasterType 47
 
     // Legacy MasterType / RunningFormat MenuID: Contacts = 26, Accounts = 27
-    private static string Norm(string? type) => string.Equals(type, ContactsType, StringComparison.OrdinalIgnoreCase) ? ContactsType : AccountsType;
-    private static string RouteOf(string type) => type == ContactsType ? "/contact" : "/customer";
-    private static long MenuIdOf(string type) => type == ContactsType ? 26 : 27;
-    private static string TypeLabel(string type) => type == ContactsType ? "ผู้ติดต่อ" : "ลูกค้า";
+    private static string Norm(string? type) => string.Equals(type, ContactsType, StringComparison.OrdinalIgnoreCase) ? ContactsType : string.Equals(type, AgencyType, StringComparison.OrdinalIgnoreCase) ? AgencyType : AccountsType;
+    private static string RouteOf(string type) => type == ContactsType ? "/contact" : type == AgencyType ? "/agency" : "/customer";
+    private static long MenuIdOf(string type) => type == ContactsType ? 26 : type == AgencyType ? 47 : 27;
+    private static string TypeLabel(string type) => type == ContactsType ? "ผู้ติดต่อ" : type == AgencyType ? "เจ้าหนี้" : "ลูกค้า";
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
     private readonly AuthenticationStateProvider _auth;
     private readonly ICurrentMenuPermissionService _permission;
@@ -77,6 +78,7 @@ public sealed class CustomerService : ICustomerService
         var format = await db.RunningFormats.AsNoTracking().FirstOrDefaultAsync(x => x.MenuId == menuId, cancellationToken)
             ?? await db.RunningFormats.AsNoTracking().FirstOrDefaultAsync(x => type == ContactsType
                 ? (x.MenuDisplay ?? "").Contains("Contact") || (x.MenuDisplay ?? "").Contains("ผู้ติดต่อ")
+                : type == AgencyType ? (x.MenuDisplay ?? "").Contains("Agency") || (x.MenuDisplay ?? "").Contains("เจ้าหนี้")
                 : (x.MenuDisplay ?? "").Contains("Account") || (x.MenuDisplay ?? "").Contains("ลูกค้า"), cancellationToken);
         if (format is null) return await NextNumericCodeAsync(db, type, cancellationToken);
         var width = Math.Clamp(format.RunningCount.GetValueOrDefault(), 1, 10);
@@ -92,6 +94,15 @@ public sealed class CustomerService : ICustomerService
     {
         var codes = await db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && x.CustomerType == type && x.CustomerCode != null).Select(x => x.CustomerCode!).ToListAsync(ct);
         long last = 0; foreach (var code in codes) if (long.TryParse(code, out var n)) last = Math.Max(last, n); return (last + 1).ToString("000000", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Suppliers (CustomerType = Agency) for purchase documents.</summary>
+    public async Task<IReadOnlyList<CustomerLookupOption>> GetAgencyOptionsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0 && x.CustomerType == AgencyType)
+            .OrderBy(x => x.CustomerCode)
+            .Select(x => new CustomerLookupOption { Id = x.CustomerId, Text = (x.CustomerCode ?? "") + " - " + (x.CompanyName ?? "") }).ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<CustomerLookupOption>> GetCustomerOptionsAsync(bool contactsOnly = false, CancellationToken cancellationToken = default)

@@ -71,6 +71,11 @@ public static class MenuRouteRegistry
             ["QuotationRemarkControl"] = "/master/quotation-remark",
             ["หมายเหตุใบเสนอราคา"] = "/master/quotation-remark",
 
+            ["Agency"] = "/agency",
+            ["AgencyControl"] = "/agency",
+            ["AgencyBar"] = "/agency",
+            ["เจ้าหนี้"] = "/agency",
+
             // Contacts
             ["Contact"] = "/contact",
             ["Contacts"] = "/contact",
