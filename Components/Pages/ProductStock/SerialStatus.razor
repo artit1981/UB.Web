@@ -1,0 +1,105 @@
+@page "/serial-status"
+@rendermode InteractiveServer
+@using UB.Web.Services.ProductStock
+@inject ISerialNumberService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+
+<PageTitle>แก้ไขสถานะ S/N</PageTitle>
+
+<MasterPage Title="แก้ไขสถานะ S/N" Subtitle="เปลี่ยนสถานะ Serial Number ระหว่าง New / Close" Error="@_error">
+    <ChildContent>
+        @if (!string.IsNullOrWhiteSpace(_message)) { <div class="ub-alert">@_message</div> }
+        <MasterCard Title="เลือกสินค้า">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ค้นหาสินค้า"><input class="ub-input" placeholder="รหัส / ชื่อ / Barcode แล้วกด Enter" @bind="_search" @bind:event="oninput" @onkeydown="SearchKey" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" OnClick="SearchProductsAsync" /></MasterField>
+            </div>
+            @if (_products is not null)
+            {
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+                    @foreach (var p in _products) { var pr = p; <MasterButton Text='@(pr.Code + " " + pr.Name)' Small="true" OnClick="() => PickAsync(pr)" /> }
+                    @if (_products.Count == 0) { <span>ไม่พบสินค้า</span> }
+                </div>
+            }
+        </MasterCard>
+        @if (_product is not null)
+        {
+            <MasterCard Title='@("S/N ของ " + _product.Code + " " + _product.Name)'>
+                @if (_rows.Count == 0) { <div class="ub-master-empty">ไม่มี S/N สถานะ New / Close</div> }
+                else
+                {
+                    <div style="display:flex;gap:16px;align-items:center;margin-bottom:10px">
+                        <span>แก้สถานะเป็น</span>
+                        <label><input type="radio" name="snstatus" checked='@(_status == "New")' @onchange='() => _status = "New"' /> New</label>
+                        <label><input type="radio" name="snstatus" checked='@(_status == "Close")' @onchange='() => _status = "Close"' /> Close</label>
+                        @if (_canEdit) { <MasterButton Text='@(_saving ? "กำลังบันทึก..." : "ยืนยัน (" + _selected.Count + ")")' Variant="Primary" Disabled="@(_saving || _selected.Count == 0)" OnClick="SaveAsync" /> }
+                    </div>
+                    <div class="ub-master-table-wrap">
+                        <table class="ub-master-table">
+                            <thead><tr><th style="width:60px">เลือก</th><th>Serial Number</th><th>สถานะ</th></tr></thead>
+                            <tbody>
+                                @foreach (var r in _rows)
+                                {
+                                    var row = r;
+                                    <tr>
+                                        <td><input type="checkbox" checked="@_selected.Contains(row.SerialNumberId)" @onchange="e => Select(row.SerialNumberId, (bool)e.Value!)" disabled="@(!_canEdit || _saving)" /></td>
+                                        <td>@row.SerialNumberNo</td><td>@row.Status</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<SnProductOption>? _products;
+    private SnProductOption? _product;
+    private List<SnStatusRow> _rows = [];
+    private readonly HashSet<long> _selected = [];
+    private string _search = "", _status = "New";
+    private bool _saving, _canEdit;
+    private string? _error, _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await MenuPermissionService.GetAsync("/serial-status");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canEdit = p.CanEdit;
+    }
+
+    private async Task SearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await SearchProductsAsync(); }
+
+    private async Task SearchProductsAsync()
+    {
+        _error = null;
+        try { _products = (await Service.SearchProductsAsync(_search)).ToList(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task PickAsync(SnProductOption p)
+    {
+        _product = p; _products = null; _message = null;
+        await LoadRowsAsync();
+    }
+
+    private async Task LoadRowsAsync()
+    {
+        _selected.Clear();
+        try { _rows = (await Service.GetSerialsAsync(_product!.ProductId)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+    }
+
+    private void Select(long id, bool on) { if (on) _selected.Add(id); else _selected.Remove(id); }
+
+    private async Task SaveAsync()
+    {
+        _saving = true; _error = null; _message = null;
+        try { await Service.SetStatusAsync(_selected, _status); _message = "แก้ไขสถานะสำเร็จ"; await LoadRowsAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+}

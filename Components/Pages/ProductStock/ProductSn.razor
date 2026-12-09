@@ -1,0 +1,117 @@
+@page "/product-sn"
+@rendermode InteractiveServer
+@using UB.Web.Models.ProductStock
+@using UB.Web.Services.ProductStock
+@inject ISerialNumberService Service
+@inject IProductStockService LookupService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+
+<PageTitle>สินค้า S/N</PageTitle>
+
+<MasterPage Title="สินค้า S/N" Subtitle="กำหนดสินค้าที่ใช้ Serial Number" Error="@_error">
+    <Actions>
+        @if (_canEdit) { <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "บันทึก")" Variant="Primary" Disabled="@(_saving || _changes.Count == 0)" OnClick="SaveAsync" /> }
+    </Actions>
+    <ChildContent>
+        @if (!string.IsNullOrWhiteSpace(_message)) { <div class="ub-alert">@_message</div> }
+        <MasterCard Title="เงื่อนไขการค้นหา">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ค้นหา"><input class="ub-input" placeholder="ค้นหารหัส / ชื่อ / Barcode" @bind="_search" @bind:event="oninput" @onkeydown="SearchKey" /></MasterField>
+                <MasterField Label="หมวดสินค้า">
+                    <select class="ub-input" @bind="_categoryId" @bind:after="CategoryChanged">
+                        <option value="0">ทั้งหมด</option>
+                        @foreach (var i in _categories) { <option value="@i.Id">@i.Code - @i.Name</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="ชนิดสินค้า">
+                    <select class="ub-input" @bind="_typeId"><option value="0">ทั้งหมด</option>@foreach (var i in _types) { <option value="@i.Id">@i.Code - @i.Name</option> }</select>
+                </MasterField>
+                <MasterField Label="กลุ่มสินค้า">
+                    <select class="ub-input" @bind="_groupId"><option value="0">ทั้งหมด</option>@foreach (var i in _groups) { <option value="@i.Id">@i.Code - @i.Name</option> }</select>
+                </MasterField>
+                <MasterField Label="ยี่ห้อสินค้า">
+                    <select class="ub-input" @bind="_brandId"><option value="0">ทั้งหมด</option>@foreach (var i in _brands) { <option value="@i.Id">@i.Code - @i.Name</option> }</select>
+                </MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        <MasterCard Title="รายการสินค้า">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบสินค้า</div> }
+            else
+            {
+                <div class="ub-master-table-wrap">
+                    <table class="ub-master-table">
+                        <thead><tr><th>รหัสสินค้า</th><th>ชื่อสินค้า</th><th>รายละเอียด</th><th style="width:90px">ใช้ S/N</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in PagedRows)
+                            {
+                                var row = r;
+                                <tr>
+                                    <td>@row.ProductCode</td><td>@row.ProductName</td><td>@row.Remark</td>
+                                    <td><input type="checkbox" checked="@IsOn(row)" @onchange="e => Toggle(row, (bool)e.Value!)" disabled="@(!_canEdit || _saving)" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:12px">
+                    <MasterButton Text="ก่อนหน้า" Disabled="@(_page <= 1)" OnClick="() => _page--" />
+                    <span>หน้า @_page / @TotalPages (@_rows.Count.ToString("N0") รายการ)</span>
+                    <MasterButton Text="ถัดไป" Disabled="@(_page >= TotalPages)" OnClick="() => _page++" />
+                </div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private const int PageSize = 50;
+    private List<ProductStockLookupItem> _categories = [], _types = [], _groups = [], _brands = [];
+    private List<SnProductRow> _rows = [];
+    private readonly Dictionary<long, bool> _changes = new();
+    private long _categoryId, _typeId, _groupId, _brandId;
+    private string _search = "";
+    private bool _loading, _saving, _canEdit;
+    private string? _error, _message;
+    private int _page = 1;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_rows.Count / (double)PageSize));
+    private IEnumerable<SnProductRow> PagedRows => _rows.Skip((_page - 1) * PageSize).Take(PageSize);
+    private bool IsOn(SnProductRow r) => _changes.TryGetValue(r.ProductId, out var v) ? v : r.IsSn;
+    private void Toggle(SnProductRow r, bool on) { if (on == r.IsSn) _changes.Remove(r.ProductId); else _changes[r.ProductId] = on; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await MenuPermissionService.GetAsync("/product-sn");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canEdit = p.CanEdit;
+        try { _categories = (await LookupService.GetCategoriesAsync()).ToList(); await LoadLookupsAsync(); } catch { /* filters are optional */ }
+        await LoadAsync();
+    }
+
+    private async Task LoadLookupsAsync()
+    {
+        _types = (await LookupService.GetTypesAsync(_categoryId)).ToList();
+        _groups = (await LookupService.GetGroupsAsync(_categoryId)).ToList();
+        _brands = (await LookupService.GetBrandsAsync(_categoryId)).ToList();
+    }
+    private async Task CategoryChanged() { _typeId = _groupId = _brandId = 0; try { await LoadLookupsAsync(); } catch { } }
+    private async Task SearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await LoadAsync(); }
+
+    private async Task LoadAsync()
+    {
+        _loading = true; _error = null;
+        try { _rows = (await Service.GetProductsAsync(_categoryId, _typeId, _groupId, _brandId, _search)).ToList(); _changes.Clear(); _page = 1; }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true; _error = null; _message = null;
+        try { await Service.SaveIsSnAsync(_changes); _message = "บันทึกรายการสำเร็จ"; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+}

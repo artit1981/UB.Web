@@ -1,0 +1,71 @@
+@page "/serial-history"
+@rendermode InteractiveServer
+@using UB.Web.Services.ProductStock
+@inject ISerialNumberService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+
+<PageTitle>ตรวจสอบสินค้า S/N</PageTitle>
+
+<MasterPage Title="ตรวจสอบสินค้า S/N" Subtitle="ประวัติการนำเข้าและขายตาม Serial Number" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไขการค้นหา">
+            <div class="ub-master-form-grid">
+                <MasterField Label="วันที่นำเข้า จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" Disabled="@_loading" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" Disabled="@_loading" /></MasterField>
+                <MasterField Label="ค้นหา"><input class="ub-input" placeholder="รหัส / ชื่อสินค้า / S/N" @bind="_search" @bind:event="oninput" @onkeydown="SearchKey" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        <MasterCard Title="@("ผลการค้นหา " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+            else
+            {
+                <div class="ub-master-table-wrap">
+                    <table class="ub-master-table">
+                        <thead><tr><th>รหัสสินค้า</th><th>ชื่อสินค้า</th><th>Serial Number</th><th>เลขที่นำเข้า</th><th>วันที่นำเข้า</th><th>ใบกำกับภาษีซื้อ</th><th>เลขที่ขาย</th><th>วันที่ขาย</th><th>สถานะ</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in PagedRows)
+                            {
+                                <tr><td>@r.ProductCode</td><td>@r.ProductName</td><td>@r.SerialNumberNo</td><td>@r.InCode</td><td>@r.InDate?.ToString("dd/MM/yyyy")</td><td>@r.InvCode</td><td>@r.OutCode</td><td>@r.OutDate?.ToString("dd/MM/yyyy")</td><td>@r.Status</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:12px">
+                    <MasterButton Text="ก่อนหน้า" Disabled="@(_page <= 1)" OnClick="() => _page--" />
+                    <span>หน้า @_page / @TotalPages</span>
+                    <MasterButton Text="ถัดไป" Disabled="@(_page >= TotalPages)" OnClick="() => _page++" />
+                </div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private const int PageSize = 100;
+    private List<SnHistoryRow> _rows = [];
+    private DateTime _from = DateTime.Today.AddMonths(-1), _to = DateTime.Today;
+    private string _search = "";
+    private bool _loading;
+    private string? _error;
+    private int _page = 1;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_rows.Count / (double)PageSize));
+    private IEnumerable<SnHistoryRow> PagedRows => _rows.Skip((_page - 1) * PageSize).Take(PageSize);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await MenuPermissionService.GetAsync("/serial-history") is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+    }
+
+    private async Task SearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await LoadAsync(); }
+
+    private async Task LoadAsync()
+    {
+        _loading = true; _error = null;
+        try { _rows = (await Service.GetHistoryAsync(_from, _to, _search)).ToList(); _page = 1; }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        finally { _loading = false; }
+    }
+}
