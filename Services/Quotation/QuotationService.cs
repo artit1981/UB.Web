@@ -95,6 +95,13 @@ public class QuotationService : IQuotationService
             var code = await db.Products.AsNoTracking().Where(p => p.ProductId == id).Select(p => p.ProductCode).FirstOrDefaultAsync(ct);
             foreach (var l in o.Lines.Where(l => l.ProductId == id)) l.ProductCode = code;
         }
+        var snProducts = await SerialNumberStore.SerialProductIdsAsync(db, ids, ct);
+        var snRows = snProducts.Count == 0 ? new List<SerialNumberStore.SnRow>() : await SerialNumberStore.ForOrderAsync(db, orderId, ct);
+        foreach (var l in o.Lines.Where(l => snProducts.Contains(l.ProductId ?? 0)))
+        {
+            l.IsSn = true;
+            l.SerialText = string.Join("\n", snRows.Where(s => s.ProductListId == l.ProductListId).Select(s => s.No));
+        }
         o.Notes = (await _notes.GetByReferenceAsync(RefTable, orderId, ct)).ToList();
         await LoadRefsAsync(o, ct);
         if (o.CreateBy.GetValueOrDefault() > 0)
@@ -371,6 +378,8 @@ public class QuotationService : IQuotationService
             await db.SaveChangesAsync(ct);
             if (StockMode > 0)
                 await ApplyStockAsync(db, e, oldSnap, oldStockType, savedRows.Select(ToStock).ToList(), e.StockType ?? "", uid, ct);
+            if (SnDirection(e.StockType ?? "") != 0 || SnDirection(oldStockType) != 0)
+                await ApplySerialsAsync(db, e, savedRows, lines, oldStockType, e.StockType ?? "", ct);
             await tr.CommitAsync(ct);
             c.OrderId = e.OrderId;
         }
@@ -478,11 +487,71 @@ public class QuotationService : IQuotationService
                 .Select(x => new StockLine(x.ProductId ?? 0, x.UnitId ?? 0, x.UnitMainId ?? 0, x.Units ?? 0, x.AdjustUnit ?? 0, x.LocationDtlId ?? 0)).ToListAsync(ct);
             await ApplyStockAsync(db, e, live, e.StockType ?? "", new List<StockLine>(), "", uid, ct);
         }
+        if ((e.IsCancel ?? 0) == 0 && SnDirection(e.StockType ?? "") != 0)
+            await ApplySerialsAsync(db, e, [], [], e.StockType ?? "", "", ct);
         // legacy: deleting a converted document re-opens its source documents
         var sources = await db.Database.SqlQueryRaw<long>("SELECT RefOrderID AS Value FROM OrdersRef WHERE OrderID = {0} AND IsDelete = 0", orderId).ToListAsync(ct);
         await db.Database.ExecuteSqlRawAsync("DELETE FROM OrdersRef WHERE OrderID = {0}", new object[] { orderId }, ct);
         foreach (var src in sources) await SetSourceStatusAsync(db, src, ct);
         await tr.CommitAsync(ct);
+    }
+
+    // ---- serial numbers (legacy OrderSDAO.SaveProductList / SnDAO) ----
+    /// <summary>+1 = the document receives serials (stock in, credit / debit note "I"), −1 = it issues them (sales order, note "O"), 0 = none.</summary>
+    protected int SnDirection(string stockType)
+        => StockMode == 4 ? 1 : TableId == 34 ? -1 : StockMode == 3 ? (stockType == "I" ? 1 : stockType == "O" ? -1 : 0) : 0;
+
+    /// <summary>
+    /// Brings the SerialNumber rows of the document in line with the serials typed on its lines. Receiving: rows are New (must not
+    /// already exist); issuing: the stock record must be New and becomes Close, the order keeps a 'None' row. Removing a serial
+    /// re-opens it (issuing) or is refused when it was already sold (receiving). Runs in the caller's transaction.
+    /// </summary>
+    private async Task ApplySerialsAsync(UBDbContext db, OrderHeader order, List<OrderLine> savedRows, List<OrderLine> inputLines, string oldType, string newType, CancellationToken ct)
+    {
+        var oldDir = SnDirection(oldType); var dir = SnDirection(newType);
+        var snProducts = await SerialNumberStore.SerialProductIdsAsync(db, savedRows.Select(r => r.ProductId ?? 0), ct);
+        var existing = await SerialNumberStore.ForOrderAsync(db, order.OrderId, ct);
+
+        // wanted: (product list id) -> (product id, serials); only for the new direction
+        var wanted = new List<(long ListId, long ProductId, string No)>();
+        if (dir != 0)
+            for (var i = 0; i < savedRows.Count && i < inputLines.Count; i++)
+            {
+                var row = savedRows[i];
+                if (!snProducts.Contains(row.ProductId ?? 0)) continue;
+                var list = SerialNumberStore.Parse(inputLines[i].SerialText);
+                var dup = list.GroupBy(x => x).FirstOrDefault(g => g.Count() > 1);
+                if (dup is not null) throw new InvalidOperationException($"Serial Number ซ้ำ : {dup.Key}");
+                if (list.Count != (row.AdjustUnit ?? 0))
+                    throw new InvalidOperationException($"รายการ S/N ไม่เท่ากับจำนวนสินค้า : {row.ProductName} (S/N {list.Count} จำนวน {row.AdjustUnit ?? 0})");
+                foreach (var no in list) wanted.Add((row.ProductListId, row.ProductId ?? 0, no));
+            }
+
+        // removed serials
+        foreach (var old in existing.Where(x => !wanted.Any(w => w.ListId == x.ProductListId && w.No == x.No) || dir != oldDir))
+        {
+            if (oldDir == -1) await SerialNumberStore.SetStatusAsync(db, old.ProductId, old.No, "New", ct);
+            else if (oldDir == 1 && await SerialNumberStore.IsClosedAsync(db, old.ProductId, old.No, ct))
+                throw new InvalidOperationException($"Serial Number {old.No} ถูกขายไปแล้ว ไม่สามารถแก้ไขหรือลบรายการได้");
+            await SerialNumberStore.DeleteRowAsync(db, old.Id, ct);
+        }
+        var kept = dir != oldDir ? new List<SerialNumberStore.SnRow>() : existing.Where(x => wanted.Any(w => w.ListId == x.ProductListId && w.No == x.No)).ToList();
+
+        // new serials
+        foreach (var w in wanted.Where(w => !kept.Any(k => k.ProductListId == w.ListId && k.No == w.No)))
+        {
+            if (dir == 1)
+            {
+                if (await SerialNumberStore.ExistsAsync(db, w.ProductId, w.No, false, ct)) throw new InvalidOperationException($"Serial Number ซ้ำ : {w.No}");
+                await SerialNumberStore.InsertAsync(db, w.No, order.OrderId, w.ProductId, w.ListId, "New", ct);
+            }
+            else
+            {
+                if (!await SerialNumberStore.ExistsAsync(db, w.ProductId, w.No, true, ct)) throw new InvalidOperationException($"ไม่พบ Serial Number : {w.No}");
+                await SerialNumberStore.InsertAsync(db, w.No, order.OrderId, w.ProductId, w.ListId, "None", ct);
+                await SerialNumberStore.SetStatusAsync(db, w.ProductId, w.No, "Close", ct);
+            }
+        }
     }
 
     // ---- stock (legacy OrderSDAO.UpdateStock, mode 1 = sum-stock location) ----
@@ -586,7 +655,7 @@ public class QuotationService : IQuotationService
         }
         return await q.OrderBy(x => x.ProductCode).Take(20)
             .Select(x => new QuotationProductOption { ProductId = x.ProductId, Code = x.ProductCode ?? "", Name = x.ProductName ?? "", UnitId = x.UnitMainId ?? 0, Price = x.PriceStandard ?? 0,
-                LocationId = db.Set<ProductLocationS>().Where(l => l.RefId == x.ProductId && l.IsMain == "Y" && l.IsDelete == 0).Select(l => l.LocationDetailId).FirstOrDefault() })
+                IsSn = x.IsSN == 1, LocationId = db.Set<ProductLocationS>().Where(l => l.RefId == x.ProductId && l.IsMain == "Y" && l.IsDelete == 0).Select(l => l.LocationDetailId).FirstOrDefault() })
             .ToListAsync(ct);
     }
 

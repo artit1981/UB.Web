@@ -44,4 +44,8 @@ public sealed class OrderLine
     public string? ClaimResult { get; set; }
 
     [NotMapped] public string? ProductCode { get; set; }
+    /// <summary>Product uses serial numbers (Product.IsSN = 1).</summary>
+    [NotMapped] public bool IsSn { get; set; }
+    /// <summary>Serial numbers of this line, one per line of text (table SerialNumber).</summary>
+    [NotMapped] public string? SerialText { get; set; }
 }

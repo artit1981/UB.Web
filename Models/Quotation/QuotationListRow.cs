@@ -21,4 +21,5 @@ public sealed class QuotationProductOption
     public long UnitId { get; set; }
     public decimal Price { get; set; }
     public long LocationId { get; set; }
+    public bool IsSn { get; set; }
 }

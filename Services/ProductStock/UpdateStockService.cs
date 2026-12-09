@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
 using UB.Web.Services.Common;
+using UB.Web.Services.Quotation;
 
 namespace UB.Web.Services.ProductStock;
 
@@ -31,12 +32,12 @@ public interface IUpdateStockService
     Task<IReadOnlyList<UpdateStockRow>> GetRowsAsync(long categoryId, long typeId, long groupId, long brandId, string? search = null, CancellationToken ct = default);
     Task<IReadOnlyList<UpdateStockLogRow>> GetLogAsync(long productId, long unitId, long locationId, CancellationToken ct = default);
     /// <summary>Add (+) or remove (−) <paramref name="units"/> of the row's unit at its location; optionally also on the sum-stock location.</summary>
-    Task AdjustAsync(long productId, long unitId, long locationId, long units, bool alsoSumStock, CancellationToken ct = default);
+    Task AdjustAsync(long productId, long unitId, long locationId, long units, bool alsoSumStock, string? serialText = null, CancellationToken ct = default);
 }
 
 /// <summary>
 /// Update stock / ปรับสต๊อก (legacy frmUpdateStock + frmUpdateStockDTL): manual +/- adjustment of Product_Stock for one
-/// product / unit / location, logged in Product_Stock_Log with OrderCode 'UpdateStock'. Serial-number products are not supported yet.
+/// product / unit / location, logged in Product_Stock_Log with OrderCode 'UpdateStock'. Serial-number products take one S/N per piece.
 /// </summary>
 public sealed class UpdateStockService : IUpdateStockService
 {
@@ -75,7 +76,7 @@ public sealed class UpdateStockService : IUpdateStockService
             productId, unitId, locationId).ToListAsync(ct);
     }
 
-    public async Task AdjustAsync(long productId, long unitId, long locationId, long units, bool alsoSumStock, CancellationToken ct = default)
+    public async Task AdjustAsync(long productId, long unitId, long locationId, long units, bool alsoSumStock, string? serialText = null, CancellationToken ct = default)
     {
         var p = await _permission.GetAsync(Route);
         if (p is null || !p.CanEdit) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์ปรับสต๊อก");
@@ -83,7 +84,6 @@ public sealed class UpdateStockService : IUpdateStockService
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var product = await db.Products.AsNoTracking().Where(x => x.ProductId == productId)
             .Select(x => new { x.UnitMainId, x.IsSN, x.CostType }).FirstOrDefaultAsync(ct) ?? throw new InvalidOperationException("ข้อมูลสินค้าผิดพลาด");
-        if ((product.IsSN ?? 0) == 1) throw new InvalidOperationException("สินค้าที่ใช้ Serial Number ยังไม่รองรับการปรับสต๊อกในระบบใหม่");
 
         var sumLoc = await db.RunningFormats.AsNoTracking().Where(x => x.MenuId == 34).Select(x => x.LocationDTLID).FirstOrDefaultAsync(ct) ?? 0;
         if (alsoSumStock && sumLoc <= 0) throw new InvalidOperationException("กรุณาระบุคลังรวม (หน้า running format)");
@@ -110,7 +110,30 @@ public sealed class UpdateStockService : IUpdateStockService
         Add(unitId, units);
         if (mainUnit != unitId) Add(mainUnit, (long)Math.Round(units * rate));
 
+        // serial-number products: one S/N per main-unit piece (legacy frmUpdateStockDTL.Verify)
+        var serials = (product.IsSN ?? 0) == 1 ? SerialNumberStore.Parse(serialText) : [];
+        if ((product.IsSN ?? 0) == 1)
+        {
+            var mainQty = mainUnit != unitId ? (long)Math.Round(units * rate) : units;
+            if (serials.Count != Math.Abs(mainQty)) throw new InvalidOperationException("Serial number ไม่ถูกต้อง: จำนวน S/N ต้องเท่ากับจำนวนที่ปรับ");
+            var dup = serials.GroupBy(x => x).FirstOrDefault(g => g.Count() > 1);
+            if (dup is not null) throw new InvalidOperationException($"Serial number ซ้ำ : {dup.Key}");
+        }
+
         await using var tr = await db.Database.BeginTransactionAsync(ct);
+        foreach (var sn in serials)
+        {
+            if (units > 0)
+            {
+                if (await SerialNumberStore.ExistsAsync(db, productId, sn, false, ct)) throw new InvalidOperationException($"Serial number ซ้ำ : {sn}");
+                await SerialNumberStore.InsertAsync(db, sn, 0, productId, 0, "New", ct);
+            }
+            else
+            {
+                if (!await SerialNumberStore.ExistsAsync(db, productId, sn, true, ct)) throw new InvalidOperationException($"ไม่พบ Serial number : {sn}");
+                await SerialNumberStore.SetStatusAsync(db, productId, sn, "None", ct);
+            }
+        }
         foreach (var (unit, loc, sum, qty) in changes)
         {
             var updated = await db.Database.ExecuteSqlRawAsync(

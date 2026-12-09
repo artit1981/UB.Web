@@ -247,6 +247,17 @@
                             <td><input class="ub-input" maxlength="500" @bind="line.Remark" disabled="@_saving" /></td>
                             <td class="act"><button type="button" class="qt-del" title="ลบรายการ" @onclick="() => RemoveLine(line)" disabled="@_saving">✕</button></td>
                         </tr>
+                        @if (Kind.HasSn && line.IsSn && SnUsed)
+                        {
+                            <tr class="qt-sn-row">
+                                <td></td>
+                                <td colspan="@(Kind.NoPricing ? 6 : 9)">
+                                    <label>Serial Number (1 รายการต่อบรรทัด) — @SnCount(line) / @(line.Units * (line.RateUnit is > 0 ? line.RateUnit : 1m))</label>
+                                    <textarea class="ub-input" rows="3" @bind="line.SerialText" @bind:event="oninput" disabled="@_saving"></textarea>
+                                </td>
+                                <td></td>
+                            </tr>
+                        }
                     }
                     @if (n == 0) { <tr><td colspan="@(Kind.NoPricing ? 7 : 10)" class="empty">ยังไม่มีรายการสินค้า — ค้นหาแล้วกด "เพิ่มสินค้า"</td></tr> }
                     </tbody>
@@ -480,12 +491,16 @@
         Recalc();
     }
 
+    // credit / debit notes only carry serials when stock moves (O / I); sales order and stock in always do
+    private bool SnUsed => !Kind.HasStockType || _o?.StockType is "O" or "I";
+    private static int SnCount(OrderLine l) => UB.Web.Services.Quotation.SerialNumberStore.Parse(l.SerialText).Count;
+
     private async Task SearchProducts() { _proResults = (await Service.SearchProductsAsync(_proSearch)).ToList(); }
     private async Task ProKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Enter") await SearchProducts(); }
     private void AddProduct(QuotationProductOption p)
     {
         if (_o is null) return;
-        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, LocationDtlId = Kind.UsesLocation ? p.LocationId : 0, Units = 1, Price = Kind.NoPricing ? 0 : p.Price, Discount = 0, RateUnit = 1, IsDelete = 0 });
+        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, IsSn = p.IsSn, LocationDtlId = Kind.UsesLocation ? p.LocationId : 0, Units = 1, Price = Kind.NoPricing ? 0 : p.Price, Discount = 0, RateUnit = 1, IsDelete = 0 });
         _proResults = null; _proSearch = "";
         Recalc();
     }

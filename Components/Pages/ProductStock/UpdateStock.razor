@@ -53,6 +53,12 @@
                 <MasterField Label="หน่วย"><input class="ub-input" value="@_edit.Unit" disabled /></MasterField>
                 <MasterField Label="คงเหลือ"><input class="ub-input" value="@_edit.Units.ToString("N0")" disabled /></MasterField>
                 <MasterField Label="ปรับเพิ่ม(+) / ลด(−)"><input class="ub-input" type="number" step="1" @bind="_delta" disabled="@_saving" /></MasterField>
+                @if (_edit.IsSn)
+                {
+                    <MasterField Label="Serial Number (1 รายการต่อบรรทัด)">
+                        <textarea class="ub-input" rows="4" @bind="_serials" @bind:event="oninput" disabled="@_saving"></textarea>
+                    </MasterField>
+                }
                 <MasterField Label="ปรับคลังรวมด้วย"><input type="checkbox" @bind="_alsoSum" disabled="@_saving" /></MasterField>
                 <MasterField>
                     <MasterButton Text="@(_saving ? "กำลังบันทึก..." : "ยืนยันปรับสต๊อก")" Variant="Primary" Disabled="@_saving" OnClick="SaveAsync" />
@@ -118,7 +124,7 @@
     private List<UpdateStockLogRow>? _log;
     private UpdateStockRow? _edit;
     private long _categoryId, _typeId, _groupId, _brandId, _delta;
-    private string _search = "";
+    private string _search = "", _serials = "";
     private bool _loading, _saving, _canEdit, _alsoSum = true;
     private string? _error, _message;
     private int _page = 1;
@@ -166,7 +172,7 @@
         await LoadAsync();
     }
 
-    private void OpenEdit(UpdateStockRow r) { _edit = r; _delta = 0; _message = null; _error = null; }
+    private void OpenEdit(UpdateStockRow r) { _edit = r; _delta = 0; _serials = ""; _message = null; _error = null; }
     private void CloseEdit() => _edit = null;
 
     private async Task ShowLogAsync(UpdateStockRow r)
@@ -181,7 +187,7 @@
         _saving = true; _error = null; _message = null;
         try
         {
-            await Service.AdjustAsync(_edit.ProductId, _edit.UnitId, _edit.LocationId, _delta, _alsoSum);
+            await Service.AdjustAsync(_edit.ProductId, _edit.UnitId, _edit.LocationId, _delta, _alsoSum, _serials);
             _message = "บันทึกรายการสำเร็จ";
             _edit = null;
             await LoadAsync();
