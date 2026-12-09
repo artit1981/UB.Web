@@ -30,6 +30,9 @@
 
     <MasterCard Title="เงื่อนไขการค้นหา">
         <div class="ub-master-form-grid stock-filter-grid">
+            <MasterField Label="ค้นหา">
+                <input class="ub-input" placeholder="ค้นหารหัส / ชื่อ / Barcode" @bind="_search" @bind:event="oninput" @onkeydown="SearchKey" disabled="@_loading" />
+            </MasterField>
             <MasterField Label="หมวดสินค้า">
                 <div class="stock-select-row">
                     <select class="ub-input" @bind="_categoryId" @bind:after="CategoryChanged" disabled="@_loading">
@@ -219,6 +222,7 @@
     private long _typeId;
     private long _groupId;
     private long _brandId;
+    private string _search = "";
     private bool _loading;
     private string? _error;
     private int _pageSize = 50;
@@ -278,7 +282,7 @@
         try
         {
             var result = await ProductStockService.GetStockAsync(
-                _categoryId, _typeId, _groupId, _brandId);
+                _categoryId, _typeId, _groupId, _brandId, _search);
             _columns = result.Columns.ToList();
             _items = result.Items.ToList();
             _currentPage = 1;
@@ -295,8 +299,11 @@
         }
     }
 
+    private async Task SearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await LoadAsync(); }
+
     private async Task ClearFiltersAsync()
     {
+        _search = "";
         _categoryId = 0;
         _typeId = 0;
         _groupId = 0;

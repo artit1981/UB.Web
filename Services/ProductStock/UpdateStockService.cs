@@ -28,7 +28,7 @@ public sealed class UpdateStockLogRow
 
 public interface IUpdateStockService
 {
-    Task<IReadOnlyList<UpdateStockRow>> GetRowsAsync(long categoryId, long typeId, long groupId, long brandId, CancellationToken ct = default);
+    Task<IReadOnlyList<UpdateStockRow>> GetRowsAsync(long categoryId, long typeId, long groupId, long brandId, string? search = null, CancellationToken ct = default);
     Task<IReadOnlyList<UpdateStockLogRow>> GetLogAsync(long productId, long unitId, long locationId, CancellationToken ct = default);
     /// <summary>Add (+) or remove (−) <paramref name="units"/> of the row's unit at its location; optionally also on the sum-stock location.</summary>
     Task AdjustAsync(long productId, long unitId, long locationId, long units, bool alsoSumStock, CancellationToken ct = default);
@@ -49,7 +49,7 @@ public sealed class UpdateStockService : IUpdateStockService
         Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider auth)
     { _dbFactory = dbFactory; _permission = permission; _auth = auth; }
 
-    public async Task<IReadOnlyList<UpdateStockRow>> GetRowsAsync(long categoryId, long typeId, long groupId, long brandId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<UpdateStockRow>> GetRowsAsync(long categoryId, long typeId, long groupId, long brandId, string? search = null, CancellationToken ct = default)
     {
         if (await _permission.GetAsync(Route) is null) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้าปรับสต๊อก");
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -60,7 +60,8 @@ public sealed class UpdateStockService : IUpdateStockService
             "FROM Product_Stock a LEFT JOIN Product b ON a.ProductID = b.ProductID " +
             "LEFT JOIN Product_LocationDTL c ON a.LocationDTLID = c.LocationDTLID LEFT JOIN Product_Unit d ON a.UnitID = d.UnitID " +
             "WHERE ({0} = 0 OR b.ProductCategoryID = {0}) AND ({1} = 0 OR b.ProductTypeID = {1}) AND ({2} = 0 OR b.ProductGroupID = {2}) AND ({3} = 0 OR b.ProductBrandID = {3}) " +
-            "ORDER BY b.ProductCode, b.ProductName, c.NameThai, d.CodeThai", categoryId, typeId, groupId, brandId).ToListAsync(ct);
+            "AND ({4} = '' OR b.ProductCode LIKE '%' + {4} + '%' OR b.ProductName LIKE '%' + {4} + '%' OR b.BarCode LIKE '%' + {4} + '%') " +
+            "ORDER BY b.ProductCode, b.ProductName, c.NameThai, d.CodeThai", categoryId, typeId, groupId, brandId, (search ?? "").Trim()).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<UpdateStockLogRow>> GetLogAsync(long productId, long unitId, long locationId, CancellationToken ct = default)

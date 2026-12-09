@@ -83,6 +83,7 @@ ORDER BY pb.IDCode, pb.NameThai, pb.ProductBrandID", categoryId, cancellationTok
         long typeId,
         long groupId,
         long brandId,
+        string? search = null,
         CancellationToken cancellationToken = default)
     {
         await EnsurePermissionAsync();
@@ -127,6 +128,7 @@ ORDER BY pb.IDCode, pb.NameThai, pb.ProductBrandID", categoryId, cancellationTok
         }
 
         var result = new List<ProductStockItem>();
+        var matches = await FindProductIdsAsync(search, cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
             var item = new ProductStockItem
@@ -139,6 +141,7 @@ ORDER BY pb.IDCode, pb.NameThai, pb.ProductBrandID", categoryId, cancellationTok
                 Remark = GetString(reader, ordRemark)
             };
 
+            if (matches is not null && !matches.Contains(item.ProductId)) continue;
             for (var i = 0; i < columns.Count; i++)
                 item.Values[columns[i]] = GetDisplayValue(reader, i);
 
@@ -150,6 +153,18 @@ ORDER BY pb.IDCode, pb.NameThai, pb.ProductBrandID", categoryId, cancellationTok
             Columns = columns,
             Items = result
         };
+    }
+
+    /// <summary>Products whose code / name / barcode contains the text (null = no text filter).</summary>
+    private async Task<HashSet<long>?> FindProductIdsAsync(string? search, CancellationToken ct)
+    {
+        var k = search?.Trim();
+        if (string.IsNullOrEmpty(k)) return null;
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var ids = await db.Products.AsNoTracking()
+            .Where(x => (x.ProductCode ?? "").Contains(k) || (x.ProductName ?? "").Contains(k) || (x.BarCode ?? "").Contains(k))
+            .Select(x => x.ProductId).ToListAsync(ct);
+        return ids.ToHashSet();
     }
 
     private async Task<IReadOnlyList<ProductStockLookupItem>> GetLookupAsync(

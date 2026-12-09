@@ -11,6 +11,9 @@
 <MasterPage Title="ปรับสต๊อก" Subtitle="Update Stock">
     <MasterCard Title="เงื่อนไขการค้นหา">
         <div class="ub-master-form-grid">
+            <MasterField Label="ค้นหา">
+                <input class="ub-input" placeholder="ค้นหารหัส / ชื่อ / Barcode" @bind="_search" @bind:event="oninput" @onkeydown="SearchKey" disabled="@_loading" />
+            </MasterField>
             <MasterField Label="หมวดสินค้า">
                 <select class="ub-input" @bind="_categoryId" @bind:after="CategoryChanged" disabled="@_loading">
                     <option value="0">ทั้งหมด</option>
@@ -35,7 +38,7 @@
                     @foreach (var i in _brands) { <option value="@i.Id">@i.Code - @i.Name</option> }
                 </select>
             </MasterField>
-            <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /> <MasterButton Text="ล้าง" Disabled="@_loading" OnClick="ClearAsync" /></MasterField>
         </div>
     </MasterCard>
 
@@ -115,6 +118,7 @@
     private List<UpdateStockLogRow>? _log;
     private UpdateStockRow? _edit;
     private long _categoryId, _typeId, _groupId, _brandId, _delta;
+    private string _search = "";
     private bool _loading, _saving, _canEdit, _alsoSum = true;
     private string? _error, _message;
     private int _page = 1;
@@ -148,9 +152,18 @@
     private async Task LoadAsync()
     {
         _loading = true; _error = null;
-        try { _rows = (await Service.GetRowsAsync(_categoryId, _typeId, _groupId, _brandId)).ToList(); _page = 1; }
+        try { _rows = (await Service.GetRowsAsync(_categoryId, _typeId, _groupId, _brandId, _search)).ToList(); _page = 1; }
         catch (Exception ex) { _rows = []; _error = ex.Message; }
         finally { _loading = false; }
+    }
+
+    private async Task SearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await LoadAsync(); }
+
+    private async Task ClearAsync()
+    {
+        _search = ""; _categoryId = _typeId = _groupId = _brandId = 0;
+        try { await LoadLookupsAsync(); } catch { }
+        await LoadAsync();
     }
 
     private void OpenEdit(UpdateStockRow r) { _edit = r; _delta = 0; _message = null; _error = null; }
