@@ -53,7 +53,7 @@
                 <MasterField Label="หน่วย"><input class="ub-input" value="@_edit.Unit" disabled /></MasterField>
                 <MasterField Label="คงเหลือ"><input class="ub-input" value="@_edit.Units.ToString("N0")" disabled /></MasterField>
                 <MasterField Label="ปรับเพิ่ม(+) / ลด(−)"><input class="ub-input" type="number" step="1" @bind="_delta" disabled="@_saving" /></MasterField>
-                @if (_edit.IsSn)
+                @if (_edit.IsSn == 1)
                 {
                     <MasterField Label="Serial Number (1 รายการต่อบรรทัด)">
                         <textarea class="ub-input" rows="4" @bind="_serials" @bind:event="oninput" disabled="@_saving"></textarea>
