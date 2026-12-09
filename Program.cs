@@ -231,6 +231,8 @@ builder.Services.AddScoped<UB.Web.Services.Quotation.IReduceCreditService, UB.We
 builder.Services.AddScoped<UB.Web.Services.Quotation.IPurchaseOrderService, UB.Web.Services.SalesOrder.PurchaseOrderService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IStockInService, UB.Web.Services.Stock.StockInService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReceiptBuyService, UB.Web.Services.Billing.ReceiptBuyService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IAddCreditBuyService, UB.Web.Services.Stock.AddCreditBuyService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IReduceCreditBuyService, UB.Web.Services.Stock.ReduceCreditBuyService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceBuyService, UB.Web.Services.Stock.InvoiceBuyService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IShipingBuyService, UB.Web.Services.Stock.ShipingBuyService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IBillService, UB.Web.Services.Billing.BillService>();

@@ -55,6 +55,36 @@ public sealed class InvoiceBuyService : BuyDocService, IInvoiceBuyService
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }
 
+/// <summary>Buy-side debit note / ตั้งลูกหนี้ (legacy AddCreditBuy = 61): stock mode 3 like the sales credit/debit notes, party is the supplier.</summary>
+public sealed class AddCreditBuyService : QuotationService, IAddCreditBuyService
+{
+    protected override long TableId => 61;
+    protected override string RefTable => "AddCreditBuy";
+    protected override string Route => "/add-credit-buy";
+    protected override string Label => "ตั้งลูกหนี้(ซื้อ)";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 3;
+    protected override bool ClosesSource => false;
+
+    public AddCreditBuyService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+/// <summary>Buy-side credit note / บันทึกลดหนี้(ซื้อ) (legacy ReduceCreditBuy = 62): stock type "O" (goods returned to the supplier) checks stock.</summary>
+public sealed class ReduceCreditBuyService : QuotationService, IReduceCreditBuyService
+{
+    protected override long TableId => 62;
+    protected override string RefTable => "ReduceCreditBuy";
+    protected override string Route => "/reduce-credit-buy";
+    protected override string Label => "บันทึกลดหนี้(ซื้อ)";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 3;
+    protected override bool ClosesSource => false;
+
+    public ReduceCreditBuyService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
 public sealed class ShipingBuyService : BuyDocService, IShipingBuyService
 {
     protected override long TableId => 74;

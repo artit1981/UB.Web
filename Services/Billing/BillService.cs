@@ -30,7 +30,7 @@ public class BillService : QuotationService, IBillService
     private static readonly long[] CreditNoteTables = { 55, 62 };
     private static string TypeName(long tableId) => tableId switch
     {
-        39 => "ใบกำกับภาษี", 58 => "ใบกำกับภาษี(ซื้อ)", 74 => "ใบส่งของ(ซื้อ)", 44 => "ใบวางบิล", 41 => "ใบส่งของ", 54 => "ใบเพิ่มหนี้", 55 => "ใบลดหนี้", _ => "เอกสาร"
+        39 => "ใบกำกับภาษี", 58 => "ใบกำกับภาษี(ซื้อ)", 74 => "ใบส่งของ(ซื้อ)", 61 => "ตั้งลูกหนี้(ซื้อ)", 62 => "บันทึกลดหนี้(ซื้อ)", 44 => "ใบวางบิล", 41 => "ใบส่งของ", 54 => "ใบเพิ่มหนี้", 55 => "ใบลดหนี้", _ => "เอกสาร"
     };
 
     public BillService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,

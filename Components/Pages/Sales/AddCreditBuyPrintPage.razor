@@ -1,0 +1,10 @@
+@page "/add-credit-buy/print/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IAddCreditBuyService Service
+
+<OrderPrint Kind="OrderDocKind.AddCreditBuy" Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}

@@ -526,7 +526,7 @@ public class QuotationService : IQuotationService
         if (changes.Any(x => x.Key.Loc <= 0)) throw new InvalidOperationException(StockMode >= 3 ? "กรุณาระบุคลังรวม (หน้า running format)" : "กรุณาระบุคลังสินค้าทุกรายการ");
 
         // stock check – legacy only checks sales orders and credit notes that take stock out (ReduceCredit + "O")
-        var check = StockMode == 1 || (StockMode == 3 && TableId == 55 && newType == "O");
+        var check = StockMode == 1 || (StockMode == 3 && (TableId == 55 || TableId == 62) && newType == "O");
         if (check)
         {
             var shortage = new List<string>();
