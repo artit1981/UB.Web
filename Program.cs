@@ -271,6 +271,7 @@ builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<IActivityService, ActivityService>();
 builder.Services.AddScoped<UB.Web.Services.Customer.ICustomerService, UB.Web.Services.Customer.CustomerService>();
 
+builder.Services.AddScoped<UB.Web.Services.ProductStock.IUpdateStockService, UB.Web.Services.ProductStock.UpdateStockService>();
 builder.Services.AddScoped<
     UB.Web.Services.ProductStock.IProductStockService,
     UB.Web.Services.ProductStock.ProductStockService>();

@@ -172,6 +172,8 @@ public static class MenuRouteRegistry
             ["สินค้า"] = "/product",
 
             // Product stock inquiry
+            ["UpdateStock"] = "/update-stock",
+            ["UpdateStockBar"] = "/update-stock",
             ["ProductStock"] = "/product-stock",
             ["ProductStockControl"] = "/product-stock",
             ["CheckStock"] = "/product-stock",
