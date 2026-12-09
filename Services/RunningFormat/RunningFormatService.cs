@@ -100,14 +100,11 @@ public sealed class RunningFormatService : IRunningFormatService
     {
         await RequirePermissionAsync();
 
-        if (!locationId.HasValue || locationId.Value <= 0)
-            return [];
-
+        // Legacy lists every stock location (Product_LocationDTL) to choose the sum-stock location from.
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         return await db.LocationDetails
             .AsNoTracking()
-            .Where(x => x.RefId == locationId.Value)
             .OrderBy(x => x.IdCode)
             .ThenBy(x => x.NameThai)
             .ToListAsync(cancellationToken);
