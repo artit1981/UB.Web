@@ -1,0 +1,11 @@
+@page "/receipt-buy/edit"
+@page "/receipt-buy/edit/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IReceiptBuyService Service
+
+<BillEdit Kind="OrderDocKind.ReceiptBuy" Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}

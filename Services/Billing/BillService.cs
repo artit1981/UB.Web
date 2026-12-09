@@ -22,13 +22,15 @@ public class BillService : QuotationService, IBillService
     protected override string Label => "ใบวางบิล";
     /// <summary>Receipt = a bill-like document that also carries payment lines (table Cheque) and settles the documents.</summary>
     protected virtual bool IsReceipt => false;
+    /// <summary>Only the sales receipt moves the customer credit balance (legacy SaveBalance); the buy-side receipt does not.</summary>
+    protected virtual bool UsesCreditBalance => IsReceipt;
     protected override bool UsesQuotationDays => false;
 
     // documents that can be put on a bill (legacy frmFindOrder order types); credit notes are billed as negative amounts
     private static readonly long[] CreditNoteTables = { 55, 62 };
     private static string TypeName(long tableId) => tableId switch
     {
-        39 => "ใบกำกับภาษี", 44 => "ใบวางบิล", 41 => "ใบส่งของ", 54 => "ใบเพิ่มหนี้", 55 => "ใบลดหนี้", _ => "เอกสาร"
+        39 => "ใบกำกับภาษี", 58 => "ใบกำกับภาษี(ซื้อ)", 74 => "ใบส่งของ(ซื้อ)", 44 => "ใบวางบิล", 41 => "ใบส่งของ", 54 => "ใบเพิ่มหนี้", 55 => "ใบลดหนี้", _ => "เอกสาร"
     };
 
     public BillService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
@@ -129,7 +131,7 @@ public class BillService : QuotationService, IBillService
                 ?? throw new InvalidOperationException($"ไม่พบ{Label}ที่ต้องการแก้ไข");
             e.ModifiedBy = uid; e.ModifiedTime = now;
         }
-        var oldCashEffect = isNew ? 0m : (IsReceipt && e.PayType == "CASH" ? -(e.GrandTotal ?? 0) : 0m);
+        var oldCashEffect = isNew ? 0m : (UsesCreditBalance && e.PayType == "CASH" ? -(e.GrandTotal ?? 0) : 0m);
         e.OrderCode = code;
         e.OrderDate = c.OrderDate ?? now.Date;
         e.ShipingDate = e.OrderDate;
@@ -234,7 +236,7 @@ public class BillService : QuotationService, IBillService
             // legacy UpdateOrderByReceipt(0, ...): documents go back to Billed (if on a bill) or Open
             await db.Database.ExecuteSqlRawAsync("UPDATE Orders SET RefReceiptID = 0, PayTotal = 0, OrderStatus = CASE WHEN RefBillID > 0 THEN 'Billed' ELSE 'Open' END WHERE RefReceiptID = {0} AND IsCancel = 0", new object[] { orderId }, ct);
             await db.Database.ExecuteSqlRawAsync("UPDATE Cheque SET IsDelete = 1 WHERE RefOrderID = {0}", new object[] { orderId }, ct);
-            if (e.PayType == "CASH" && (e.IsCancel ?? 0) == 0)
+            if (UsesCreditBalance && e.PayType == "CASH" && (e.IsCancel ?? 0) == 0)
                 await db.Database.ExecuteSqlRawAsync(
                     "INSERT INTO CreditBalance (CustomerID, OrderID, OrderDate, OrderAmount, Remark, CreateBy, CreateTime) VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6})",
                     new object[] { e.CustomerId ?? 0, orderId, e.OrderDate ?? DateTime.Today, e.GrandTotal ?? 0, "Cancel Order", e.ModifiedBy ?? 0, DateTime.Now }, ct);
@@ -257,5 +259,19 @@ public sealed class ReceiptService : BillService, IReceiptService
     protected override bool IsReceipt => true;
 
     public ReceiptService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+/// <summary>Buy-side receipt / ใบเสร็จรับเงิน-ชำระเงิน(ซื้อ) (legacy MasterType.ReceiptBuy = 70): pays supplier invoices, no credit balance.</summary>
+public sealed class ReceiptBuyService : BillService, IReceiptBuyService
+{
+    protected override long TableId => 70;
+    protected override string RefTable => "ReceiptBuy";
+    protected override string Route => "/receipt-buy";
+    protected override string Label => "ใบเสร็จรับเงิน/ชำระเงิน(ซื้อ)";
+    protected override bool IsReceipt => true;
+    protected override bool UsesCreditBalance => false;
+
+    public ReceiptBuyService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }

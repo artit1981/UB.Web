@@ -44,6 +44,7 @@ public interface IBillService : IQuotationService
 }
 
 public interface IReceiptService : IBillService { }
+public interface IReceiptBuyService : IBillService { }
 
 public interface IAddCreditService : IQuotationService { }
 

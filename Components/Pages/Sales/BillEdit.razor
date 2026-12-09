@@ -29,11 +29,11 @@
                         </div>
                     </div>
                     <div class="qt-row">
-                        <label class="req">ลูกค้า</label>
+                        <label class="req">@PartyLabel</label>
                         <div class="qt-stack">
-                            @if (_id == 0) { <input class="ub-input" placeholder="พิมพ์เพื่อค้นหาลูกค้า" @bind="_custSearch" @bind:event="oninput" disabled="@_saving" /> }
+                            @if (_id == 0) { <input class="ub-input" placeholder='@("พิมพ์เพื่อค้นหา" + PartyLabel)' @bind="_custSearch" @bind:event="oninput" disabled="@_saving" /> }
                             <select class="ub-input" value="@(_o.CustomerId ?? 0)" @onchange="OnCustomer" disabled="@(_saving || _id > 0)">
-                                <option value="0">-- เลือกลูกค้า --</option>
+                                <option value="0">-- เลือก@(PartyLabel) --</option>
                                 @foreach (var c in FilteredCustomers) { <option value="@c.Id">@c.Text</option> }
                             </select>
                         </div>
@@ -94,11 +94,19 @@
             {
                 <div class="qt-tools">
                     <select class="ub-input" @bind="_findTable" style="max-width:180px">
-                        @if (IsReceipt) { <option value="44">ใบวางบิล</option> }
-                        <option value="39">ใบกำกับภาษี</option>
-                        <option value="41">ใบส่งของ</option>
-                        <option value="54">ใบเพิ่มหนี้</option>
-                        <option value="55">ใบลดหนี้</option>
+                        @if (IsBuy)
+                        {
+                            <option value="58">ใบกำกับภาษี(ซื้อ)</option>
+                            <option value="74">ใบส่งของ(ซื้อ)</option>
+                        }
+                        else
+                        {
+                            @if (IsReceipt) { <option value="44">ใบวางบิล</option> }
+                            <option value="39">ใบกำกับภาษี</option>
+                            <option value="41">ใบส่งของ</option>
+                            <option value="54">ใบเพิ่มหนี้</option>
+                            <option value="55">ใบลดหนี้</option>
+                        }
                     </select>
                     <DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" Disabled="@_saving" />
                     <DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" Disabled="@_saving" />
@@ -143,7 +151,7 @@
                             <td class="act">@if (_id == 0) { <button type="button" class="qt-del" title="ลบรายการ" @onclick="() => RemoveLine(line)" disabled="@_saving">✕</button> }</td>
                         </tr>
                     }
-                    @if (n == 0) { <tr><td colspan="8" class="empty">ยังไม่มีรายการ — เลือกลูกค้า แล้วค้นหาเอกสารที่ต้องการ@(IsReceipt ? "รับชำระ" : "วางบิล")</td></tr> }
+                    @if (n == 0) { <tr><td colspan="8" class="empty">ยังไม่มีรายการ — เลือก@(PartyLabel) แล้วค้นหาเอกสารที่ต้องการ@(IsReceipt ? "รับชำระ" : "วางบิล")</td></tr> }
                     </tbody>
                 </table>
             </div>
@@ -235,7 +243,9 @@
     private long _id;
     private OrderHeader? _o;
     private string _tab = "ข้อมูลทั่วไป";
-    private bool IsReceipt => Kind.TableId == 56;
+    private bool IsReceipt => Kind.TableId is 56 or 70;
+    private bool IsBuy => Kind.TableId == 70;
+    private string PartyLabel => IsBuy ? "เจ้าหนี้" : "ลูกค้า";
     private string[] Tabs => IsReceipt ? ["ข้อมูลทั่วไป", "รายการรับ", "Note", "FileAttach", "ผู้บันทึก"] : ["ข้อมูลทั่วไป", "Note", "FileAttach", "ผู้บันทึก"];
     private List<CustomerLookupOption> _banks = [];
     // legacy SetLookUpBankDocType (receiving side)
@@ -277,9 +287,10 @@
         var p = await PermissionService.GetAsync(Kind.BaseRoute);
         _canSave = _id == 0 ? p?.CanAdd == true : p?.CanEdit == true;
         if (!_canSave) { _error = $"คุณไม่มีสิทธิ์แก้ไข{Kind.Label}"; return; }
+        if (IsBuy) _findTable = 58;
         try
         {
-            _customers = (await CustomerService.GetCustomerOptionsAsync()).ToList();
+            _customers = (IsBuy ? await CustomerService.GetAgencyOptionsAsync() : await CustomerService.GetCustomerOptionsAsync()).ToList();
             _sales = (await Service.GetSaleOptionsAsync()).ToList();
             _currency = (await Service.GetCurrenciesAsync()).ToList();
             try
