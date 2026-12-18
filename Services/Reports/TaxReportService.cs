@@ -44,9 +44,16 @@ public sealed class TaxCertificateLine
 /// <summary>Withholding-tax certificate (legacy rptTaxAtPay): payer = our company, payee = the customer / supplier of the document.</summary>
 public sealed class TaxCertificate
 {
-    public string CompanyName { get; set; } = "", CompanyAddress { get; set; } = "", CompanyTaxId { get; set; } = "";
-    public string PayeeName { get; set; } = "", PayeeAddress { get; set; } = "", PayeeTaxId { get; set; } = "";
-    public string TaxNumber { get; set; } = "", Condition { get; set; } = "", Section { get; set; } = "", TaxKind { get; set; } = "";
+    public string CompanyName { get; set; } = "";
+    public string CompanyAddress { get; set; } = "";
+    public string CompanyTaxId { get; set; } = "";
+    public string PayeeName { get; set; } = "";
+    public string PayeeAddress { get; set; } = "";
+    public string PayeeTaxId { get; set; } = "";
+    public string TaxNumber { get; set; } = "";
+    public string Condition { get; set; } = "";
+    public string Section { get; set; } = "";
+    public string TaxKind { get; set; } = "";
     public DateTime ReportDate { get; set; }
     public List<TaxCertificateLine> Lines { get; set; } = new();
     public decimal Total => Lines.Sum(x => x.Total);
