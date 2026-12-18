@@ -50,7 +50,8 @@ public interface ISerialNumberService
     /// the last serial of the product. Returns only the new ones, so that existing + new = <paramref name="units"/>.
     /// </summary>
     Task<IReadOnlyList<string>> GenerateAsync(long productId, long supplierId, long units, int alreadyEntered, CancellationToken ct = default);
-    Task<IReadOnlyList<SnProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default);
+    /// <summary>Products by code / name / barcode. For the barcode screen any product is allowed; the status screen only serial products.</summary>
+    Task<IReadOnlyList<SnProductOption>> SearchProductsAsync(string? text, bool serialOnly = true, CancellationToken ct = default);
     Task<IReadOnlyList<SnHistoryRow>> GetHistoryAsync(DateTime from, DateTime to, string? search, CancellationToken ct = default);
     Task<IReadOnlyList<SnStatusRow>> GetSerialsAsync(long productId, CancellationToken ct = default);
     Task SetStatusAsync(IReadOnlyCollection<long> serialIds, string status, CancellationToken ct = default);
@@ -62,7 +63,7 @@ public interface ISerialNumberService
 /// </summary>
 public sealed class SerialNumberService : ISerialNumberService
 {
-    private const string ProductRoute = "/product-sn", HistoryRoute = "/serial-history", StatusRoute = "/serial-status";
+    private const string ProductRoute = "/product-sn", HistoryRoute = "/serial-history", StatusRoute = "/serial-status", BarcodeRoute = "/serial-barcode";
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
     private readonly ICurrentMenuPermissionService _permission;
 
@@ -144,13 +145,13 @@ public sealed class SerialNumberService : ISerialNumberService
         return result;
     }
 
-    public async Task<IReadOnlyList<SnProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default)
+    public async Task<IReadOnlyList<SnProductOption>> SearchProductsAsync(string? text, bool serialOnly = true, CancellationToken ct = default)
     {
-        await RequireAsync(StatusRoute);
+        await RequireAsync(serialOnly ? StatusRoute : BarcodeRoute);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         return await db.Database.SqlQueryRaw<SnProductOption>(
-            "SELECT TOP 20 CAST(ProductID AS bigint) AS ProductId, ISNULL(ProductCode, '') AS Code, ISNULL(ProductName, '') AS Name FROM Product WHERE IsDelete = 0 AND IsInActive = 0 AND IsSN = 1 " +
-            "AND ({0} = '' OR ProductCode LIKE '%' + {0} + '%' OR ProductName LIKE '%' + {0} + '%' OR BarCode LIKE '%' + {0} + '%') ORDER BY ProductCode", (text ?? "").Trim()).ToListAsync(ct);
+            "SELECT TOP 20 CAST(ProductID AS bigint) AS ProductId, ISNULL(ProductCode, '') AS Code, ISNULL(ProductName, '') AS Name FROM Product WHERE IsDelete = 0 AND IsInActive = 0 AND ({1} = 0 OR IsSN = 1) " +
+            "AND ({0} = '' OR ProductCode LIKE '%' + {0} + '%' OR ProductName LIKE '%' + {0} + '%' OR BarCode LIKE '%' + {0} + '%') ORDER BY ProductCode", (text ?? "").Trim(), serialOnly ? 1 : 0).ToListAsync(ct);
     }
 
     /// <summary>legacy frmSNList: stock-in / update-stock serials with the sale (or credit/debit note) that used them.</summary>

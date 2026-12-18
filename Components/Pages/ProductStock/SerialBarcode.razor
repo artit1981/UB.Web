@@ -1,0 +1,117 @@
+@page "/serial-barcode"
+@rendermode InteractiveServer
+@using UB.Web.Services.ProductStock
+@inject ISerialNumberService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
+@inject IJSRuntime JS
+
+<PageTitle>พิมพ์บาร์โค้ด S/N</PageTitle>
+
+<style>
+    .sn-label { display:inline-block; width:62mm; padding:2mm; margin:1mm; border:1px dashed #bbb; text-align:center; vertical-align:top; page-break-inside:avoid; }
+    .sn-label .name { font-size:11px; line-height:1.2; overflow:hidden; white-space:nowrap; }
+    .sn-label .code { font-size:12px; letter-spacing:1px; margin-top:1px; }
+    .sn-label svg { display:block; margin:2px auto 0; max-width:100%; }
+    @@media print {
+        body * { visibility:hidden; }
+        .sn-labels, .sn-labels * { visibility:visible; }
+        .sn-labels { position:absolute; left:0; top:0; width:100%; }
+        .sn-label { border:none; }
+    }
+</style>
+
+<MasterPage Title="พิมพ์บาร์โค้ด S/N" Subtitle="พิมพ์ป้ายบาร์โค้ด (Code 128) ของ Serial Number" Error="@_error">
+    <Actions>
+        <MasterButton Text="🖨 พิมพ์" Variant="Primary" Disabled="@(_serials.Count == 0)" OnClick="PrintAsync" />
+    </Actions>
+    <ChildContent>
+        <MasterCard Title="เลือกสินค้า">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ค้นหาสินค้า"><input class="ub-input" placeholder="รหัส / ชื่อ / Barcode แล้วกด Enter" @bind="_search" @bind:event="oninput" @onkeydown="SearchKey" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" OnClick="SearchProductsAsync" /></MasterField>
+            </div>
+            @if (_products is not null)
+            {
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+                    @foreach (var p in _products) { var pr = p; <MasterButton Text='@(pr.Code + " " + pr.Name)' Small="true" OnClick="() => Pick(pr)" /> }
+                    @if (_products.Count == 0) { <span>ไม่พบสินค้า</span> }
+                </div>
+            }
+        </MasterCard>
+
+        <MasterCard Title="Serial Number">
+            <div class="ub-master-form-grid">
+                <MasterField Label="สินค้า"><input class="ub-input" value='@(_product is null ? "" : _product.Code + " " + _product.Name)' disabled /></MasterField>
+                <MasterField Label="จำนวนที่สร้าง"><input class="ub-input" type="number" min="1" @bind="_units" /></MasterField>
+                <MasterField>
+                    <MasterButton Text="สร้าง S/N อัตโนมัติ" Disabled="@(_product is null)" OnClick="GenerateAsync" />
+                    <MasterButton Text="ล้าง" OnClick="ClearText" />
+                </MasterField>
+            </div>
+            <label>Serial Number (1 รายการต่อบรรทัด) — @_serials.Count รายการ</label>
+            <textarea class="ub-input" rows="6" @bind="_text" @bind:event="oninput"></textarea>
+        </MasterCard>
+
+        @if (_serials.Count > 0)
+        {
+            <MasterCard Title="ตัวอย่างป้าย">
+                <div class="sn-labels">
+                    @foreach (var sn in _serials)
+                    {
+                        var svg = UB.Web.Services.ProductStock.Code128.ToSvg(sn);
+                        <div class="sn-label">
+                            <div class="name">@ShortName</div>
+                            @if (svg is not null) { @((MarkupString)svg) } else { <div style="color:#b3261e;font-size:11px">บาร์โค้ดรองรับเฉพาะอักขระ ASCII</div> }
+                            <div class="code">@sn</div>
+                        </div>
+                    }
+                </div>
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<SnProductOption>? _products;
+    private SnProductOption? _product;
+    private string _search = "", _text = "";
+    private long _units = 10;
+    private string? _error;
+
+    // legacy PrintBarCode: product name cut to 25 characters
+    private string ShortName => (_product?.Name ?? "").Length > 25 ? _product!.Name[..25] : _product?.Name ?? "";
+    private List<string> _serials => UB.Web.Services.Quotation.SerialNumberStore.Parse(_text).Distinct().ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await MenuPermissionService.GetAsync("/serial-barcode") is null) _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้";
+    }
+
+    private async Task SearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await SearchProductsAsync(); }
+
+    private async Task SearchProductsAsync()
+    {
+        _error = null;
+        try { _products = (await Service.SearchProductsAsync(_search, serialOnly: false)).ToList(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void ClearText() => _text = "";
+
+    private void Pick(SnProductOption p) { _product = p; _products = null; }
+
+    private async Task GenerateAsync()
+    {
+        if (_product is null) return;
+        _error = null;
+        try
+        {
+            var existing = UB.Web.Services.Quotation.SerialNumberStore.Parse(_text);
+            var made = await Service.GenerateAsync(_product.ProductId, 0, existing.Count + Math.Max(1, _units), existing.Count);
+            _text = string.Join("\n", existing.Concat(made));
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+}

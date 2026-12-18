@@ -172,6 +172,8 @@ public static class MenuRouteRegistry
             ["สินค้า"] = "/product",
 
             // Product stock inquiry
+            ["ReportSN"] = "/serial-barcode",
+            ["ReportSNBar"] = "/serial-barcode",
             ["UpdateSN"] = "/product-sn",
             ["UpdateSNBar"] = "/product-sn",
             ["OrderSNHis"] = "/serial-history",
