@@ -13,6 +13,9 @@ public sealed class OrderDocKind
     public bool IsPurchase { get; init; }            // buy side: the party is an Agency (เจ้าหนี้) instead of a customer
     public bool PartyBoth { get; init; }             // expense document: the party may be a customer or a supplier
     public string Party => PartyBoth ? "ลูกค้า/เจ้าหนี้" : IsPurchase ? "เจ้าหนี้" : "ลูกค้า";
+    public bool HasClaim { get; init; }              // claim documents: symptom / result on header, "claim shipping" wording, return-date label
+    public string ClaimLineColumn { get; init; } = "";   // "remark" = symptom per line, "result" = claim result per line
+    public bool FromAnyStatus { get; init; }         // may be made from a source in any status (claim, expose: the source status is not changed)
     public bool HasTax { get; init; }                // withholding-tax tab (table TaxOrder): expense document
     public bool HasSn { get; init; }                 // lines of serial-number products carry S/N (sales order, stock in, credit / debit note)
     public bool HasSupplierRef { get; init; }        // buy invoice / delivery note: supplier document number
@@ -31,6 +34,11 @@ public sealed class OrderDocKind
     public static readonly OrderDocKind ReceiptBuy = new() { Label = "ใบเสร็จรับเงิน/ชำระเงิน(ซื้อ)", English = "Purchase receipt", BaseRoute = "/receipt-buy", RefTable = "ReceiptBuy", IsQuotation = false, IsPurchase = true, TableId = 70 };
     public static readonly OrderDocKind AddCreditBuy = new() { Label = "ตั้งลูกหนี้(ซื้อ)", English = "Purchase debit note", BaseRoute = "/add-credit-buy", RefTable = "AddCreditBuy", IsQuotation = false, IsPurchase = true, UsesLocation = true, HasStockType = true, TableId = 61 };
     public static readonly OrderDocKind ReduceCreditBuy = new() { Label = "บันทึกลดหนี้(ซื้อ)", English = "Purchase credit note", BaseRoute = "/reduce-credit-buy", RefTable = "ReduceCreditBuy", IsQuotation = false, IsPurchase = true, UsesLocation = true, HasStockType = true, TableId = 62 };
+    public static readonly OrderDocKind Claim = new() { Label = "รับแจ้งเคลม", English = "Claim", BaseRoute = "/claim", RefTable = "Claim", IsQuotation = false, HasClaim = true, FromAnyStatus = true, ClaimLineColumn = "remark", TableId = 67 };
+    public static readonly OrderDocKind Expose = new() { Label = "ทำรายการเบิก", English = "Expose", BaseRoute = "/expose", RefTable = "Expose", IsQuotation = false, HasClaim = true, FromAnyStatus = true, TableId = 83 };
+    public static readonly OrderDocKind ClaimOut = new() { Label = "แจ้งเคลม Supplier", English = "Claim to supplier", BaseRoute = "/claim-out", RefTable = "ClaimOut", IsQuotation = false, IsPurchase = true, HasClaim = true, ClaimLineColumn = "remark", TableId = 68 };
+    public static readonly OrderDocKind ClaimResult = new() { Label = "ผลการเคลม Supplier", English = "Supplier claim result", BaseRoute = "/claim-result", RefTable = "ClaimResult", IsQuotation = false, IsPurchase = true, HasClaim = true, ClaimLineColumn = "result", TableId = 101 };
+    public static readonly OrderDocKind ClaimReturn = new() { Label = "เคลม(ส่งคืน)", English = "Claim return", BaseRoute = "/claim-return", RefTable = "ClaimReturn", IsQuotation = false, HasClaim = true, ClaimLineColumn = "result", UsesLocation = true, HasStockType = true, TableId = 102 };
     public static readonly OrderDocKind Asset = new() { Label = "บันทึกค่าใช้จ่ายอื่นๆ", English = "Other expenses", BaseRoute = "/asset", RefTable = "Asset", IsQuotation = false, IsPurchase = true, HasSupplierRef = true, PartyBoth = true, HasTax = true, TableId = 59 };
     public static readonly OrderDocKind InvoiceBuy = new() { Label = "ใบกำกับภาษี(ซื้อ)", English = "Purchase invoice", BaseRoute = "/invoice-buy", RefTable = "InvoiceBuy", IsQuotation = false, IsPurchase = true, HasSupplierRef = true, TableId = 58 };
     public static readonly OrderDocKind Borrow = new() { Label = "ยืมสินค้า (ขาย)", English = "Borrow", BaseRoute = "/borrow", RefTable = "Borrow", IsQuotation = false, UsesLocation = true, TableId = 73 };

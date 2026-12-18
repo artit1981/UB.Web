@@ -1,0 +1,6 @@
+@page "/expose"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IExposeService Service
+
+<OrderList Kind="OrderDocKind.Expose" Service="Service" />

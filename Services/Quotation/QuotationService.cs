@@ -35,6 +35,10 @@ public class QuotationService : IQuotationService
     protected virtual bool HasSupplierRef => false;
     /// <summary>The document carries withholding-tax lines (table TaxOrder): Asset, Bill, Receipt, ReceiptBuy.</summary>
     protected virtual bool HasTaxLines => false;
+    /// <summary>Claim documents carry the symptom / claim result on the header and on each line (ClaimRemark / ClaimResult).</summary>
+    protected virtual bool HasClaim => false;
+    /// <summary>Claim / expose may be made from a source that is already closed (e.g. a cash invoice).</summary>
+    protected virtual bool AllowClosedSource => false;
     /// <summary>Buy-side invoice: a cash document is paid at once (PayTotal = GrandTotal, status Close).</summary>
     protected virtual bool CloseWhenCash => false;
     protected virtual string NewMakePoStatus => "";       // Reserve starts as "Waiting" (legacy)
@@ -350,6 +354,7 @@ public class QuotationService : IQuotationService
             e.Total = c.Total; e.DiscountPercen = c.DiscountPercen.GetValueOrDefault(); e.DiscountAmount = c.DiscountAmount.GetValueOrDefault();
             e.VatPercen = c.VatPercen; e.VatAmount = c.VatAmount; e.IsEditVat = c.IsEditVat.GetValueOrDefault(); e.GrandTotal = c.GrandTotal;
             e.IsInActive = c.IsInActive.GetValueOrDefault(); e.IsNotPass = c.IsNotPass.GetValueOrDefault();
+            if (HasClaim) { e.ClaimRemark = c.ClaimRemark?.Trim() ?? ""; e.ClaimResult = c.ClaimResult?.Trim() ?? ""; }
             if (HasTaxLines)
             {
                 e.TaxTotal = c.TaxLines.Where(t => t.TaxTypeId > 0).Sum(t => t.TaxAmount);
@@ -404,6 +409,7 @@ public class QuotationService : IQuotationService
                 row.RateUnit = l.RateUnit is > 0 ? l.RateUnit : 1; row.AdjustUnit = l.AdjustUnit; row.Units = l.Units;
                 row.Price = l.Price.GetValueOrDefault(); row.PriceMain = row.Price; row.RealPrice = row.Price;
                 row.Discount = l.Discount.GetValueOrDefault(); row.Total = l.Total; row.Remark = l.Remark?.Trim() ?? "";
+                if (HasClaim) { row.ClaimRemark = l.ClaimRemark?.Trim() ?? ""; row.ClaimResult = l.ClaimResult?.Trim() ?? ""; }
             }
             await db.SaveChangesAsync(ct);
             if (StockMode > 0)
@@ -457,7 +463,7 @@ public class QuotationService : IQuotationService
         o.RefOrderCodes = string.Join(", ", refs.Select(x => x.OrderCode));
     }
 
-    private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 73 => "Borrow", 111 => "InvoiceOnline", 116 => "InvoiceAbb", 48 => "PurchaseOrder", 58 => "InvoiceBuy", 74 => "ShipingBuy", 54 => "AddCredit", 55 => "ReduceCredit", _ => "" };
+    private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 73 => "Borrow", 111 => "InvoiceOnline", 116 => "InvoiceAbb", 48 => "PurchaseOrder", 58 => "InvoiceBuy", 74 => "ShipingBuy", 54 => "AddCredit", 55 => "ReduceCredit", 67 => "Claim", 68 => "ClaimOut", 101 => "ClaimResult", _ => "" };
 
     /// <summary>Legacy MakeOrder: prefill a new document from a source document (header + lines).</summary>
     public virtual async Task<OrderHeader?> BuildFromSourceAsync(long sourceId, long sourceTableId, CancellationToken ct = default)
@@ -470,7 +476,7 @@ public class QuotationService : IQuotationService
         var q = await db.OrderHeaders.AsNoTracking().FirstOrDefaultAsync(x => x.OrderId == sourceId && x.TableId == sourceTableId && (x.IsDelete ?? 0) == 0, ct);
         if (q is null) return null;
         if ((q.IsCancel ?? 0) == 1) throw new InvalidOperationException("เอกสารต้นทางถูกยกเลิกแล้ว");
-        if (q.OrderStatus == "Close" || (q.OrderStatus == "Receive" && StockMode == 4)) throw new InvalidOperationException("เอกสารต้นทางถูกแปลงเป็นเอกสารอื่นแล้ว");
+        if (!AllowClosedSource && (q.OrderStatus == "Close" || (q.OrderStatus == "Receive" && StockMode == 4))) throw new InvalidOperationException("เอกสารต้นทางถูกแปลงเป็นเอกสารอื่นแล้ว");
 
         var o = new OrderHeader
         {
@@ -480,7 +486,7 @@ public class QuotationService : IQuotationService
             ShipingById = q.ShipingById, ShipingMethodeId = q.ShipingMethodeId, ShipingRuleId = q.ShipingRuleId, BillMedthodId = q.BillMedthodId,
             DiscountPercen = q.DiscountPercen, DiscountAmount = q.DiscountAmount, IsEditVat = q.IsEditVat, VatAmount = q.VatAmount,
             VatPercen = q.VatPercen, Total = q.Total, GrandTotal = q.GrandTotal, Remark = q.Remark, SendBy = q.SendBy,
-            IsMass = q.IsMass, IsInActive = 0, IsCancel = 0, OrderStatus = "Open",
+            IsMass = q.IsMass, IsInActive = 0, IsCancel = 0, OrderStatus = "Open", ClaimRemark = q.ClaimRemark, ClaimResult = q.ClaimResult,
             RefOrderIds = new List<long> { q.OrderId }, RefOrderCodes = q.OrderCode
         };
         var lines = await db.OrderLines.AsNoTracking()
@@ -493,7 +499,7 @@ public class QuotationService : IQuotationService
             {
                 ProductListId = 0, ProductId = l.ProductId, ProductCode = code, ProductName = l.ProductName, ProductNameExt = l.ProductNameExt,
                 UnitId = l.UnitId, UnitMainId = l.UnitMainId, RateUnit = l.RateUnit, AdjustUnit = l.AdjustUnit, Units = l.Units,
-                Price = l.Price, Discount = l.Discount, Total = l.Total, Remark = l.Remark, IsDelete = 0,
+                Price = l.Price, Discount = l.Discount, Total = l.Total, Remark = l.Remark, IsDelete = 0, ClaimRemark = l.ClaimRemark, ClaimResult = l.ClaimResult,
                 LocationDtlId = UsesLocation ? await MainLocationAsync(db, l.ProductId ?? 0, ct) : 0
             });
         }
@@ -531,7 +537,7 @@ public class QuotationService : IQuotationService
     // ---- serial numbers (legacy OrderSDAO.SaveProductList / SnDAO) ----
     /// <summary>+1 = the document receives serials (stock in, credit / debit note "I"), −1 = it issues them (sales order, note "O"), 0 = none.</summary>
     protected int SnDirection(string stockType)
-        => StockMode == 4 ? 1 : TableId == 34 ? -1 : StockMode == 3 ? (stockType == "I" ? 1 : stockType == "O" ? -1 : 0) : 0;
+        => StockMode == 4 ? 1 : TableId == 34 ? -1 : StockMode == 3 && TableId is 54 or 55 ? (stockType == "I" ? 1 : stockType == "O" ? -1 : 0) : 0;   // legacy: S/N only on sales order, stock in, sales credit / debit note
 
     /// <summary>
     /// Brings the SerialNumber rows of the document in line with the serials typed on its lines. Receiving: rows are New (must not

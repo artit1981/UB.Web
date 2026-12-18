@@ -1,0 +1,6 @@
+@page "/claim-result"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IClaimResultService Service
+
+<OrderList Kind="OrderDocKind.ClaimResult" Service="Service" ConvertTargets="new[] { OrderDocKind.ClaimReturn }" />

@@ -59,6 +59,11 @@ public interface IStockInService : IQuotationService { }
 public interface IAddCreditBuyService : IQuotationService { }
 public interface IReduceCreditBuyService : IQuotationService { }
 public interface IAssetService : IQuotationService { }
+public interface IClaimService : IQuotationService { }
+public interface IExposeService : IQuotationService { }
+public interface IClaimOutService : IQuotationService { }
+public interface IClaimResultService : IQuotationService { }
+public interface IClaimReturnService : IQuotationService { }
 public interface IInvoiceBuyService : IQuotationService { }
 public interface IShipingBuyService : IQuotationService { }
 

@@ -44,7 +44,7 @@
                     </div>
                     <div class="qt-row"><label>หน่วยงาน</label><input class="ub-input" maxlength="100" @bind="_o.Institute" disabled="@_saving" /></div>
                     }
-                    @if (!Kind.IsPurchase)
+                    @if (!Kind.IsPurchase && !Kind.HasClaim)
                     {
                         <div class="qt-row">
                             <label>เงื่อนไขการชำระเงิน</label>
@@ -82,6 +82,11 @@
                     @if (Kind.HasStockType || Kind.HasSupplierRef)
                     {
                         <div class="qt-row"><label>เอกสารอ้างอิง</label><input class="ub-input" maxlength="100" @bind="_o.InvoiceSuplierId" disabled="@_saving" /></div>
+                    }
+                    @if (Kind.HasClaim)
+                    {
+                        <div class="qt-row"><label>อาการ/สาเหตุ</label><textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.ClaimRemark" disabled="@_saving"></textarea></div>
+                        <div class="qt-row"><label>ผลการเคลม</label><textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.ClaimResult" disabled="@_saving"></textarea></div>
                     }
                     @if (Kind.IsQuotation)
                     {
@@ -132,7 +137,7 @@
                         <DateInput Value="_o.OrderDate" ValueChanged="OnOrderDate" Disabled="@_saving" />
                     </div>
                     <div class="qt-row">
-                        <label>@(Kind.IsPurchase ? "วันของเข้า" : "วันที่ครบกำหนด")</label>
+                        <label>@(Kind.HasClaim ? "วันได้รับสินค้าคืน" : Kind.IsPurchase ? "วันของเข้า" : "วันที่ครบกำหนด")</label>
                         <DateInput Value="_o.ExpireDate" ValueChanged="d => _o.ExpireDate = d" Disabled="@(_saving || Kind.IsQuotation)" />
                     </div>
                     @if (!Kind.NoPricing)
@@ -163,7 +168,7 @@
                     @if (!Kind.NoPricing)
                     {
                     <div class="qt-row">
-                        <label>การส่งมอบ</label>
+                        <label>@(Kind.HasClaim ? "วิธีการส่งเคลม" : "การส่งมอบ")</label>
                         <select class="ub-input" @bind="_o.ShipingById" disabled="@_saving">
                             <option value="">-</option>
                             @foreach (var x in _shipBy) { <option value="@x.Id">@x.Text</option> }
@@ -213,7 +218,7 @@
             }
             <div class="qt-grid-wrap">
                 <table class="qt-table">
-                    <thead><tr><th style="width:36px">#</th><th style="width:110px">รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="width:110px">หน่วยนับ</th>@if (Kind.UsesLocation) { <th style="width:170px">คลังสินค้า</th> }<th class="num" style="width:90px">จำนวน</th>@if (!Kind.NoPricing) { <th class="num" style="width:120px">ราคา</th><th class="num" style="width:110px">ส่วนลด/หน่วย</th><th class="num" style="width:130px">จำนวนเงิน</th> }<th style="width:200px">หมายเหตุ</th><th style="width:50px"></th></tr></thead>
+                    <thead><tr><th style="width:36px">#</th><th style="width:110px">รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="width:110px">หน่วยนับ</th>@if (Kind.UsesLocation) { <th style="width:170px">คลังสินค้า</th> }<th class="num" style="width:90px">จำนวน</th>@if (!Kind.NoPricing) { <th class="num" style="width:120px">ราคา</th><th class="num" style="width:110px">ส่วนลด/หน่วย</th><th class="num" style="width:130px">จำนวนเงิน</th> }@if (Kind.ClaimLineColumn != "") { <th style="width:200px">@(Kind.ClaimLineColumn == "remark" ? "อาการ/สาเหตุ" : "ผลการเคลม")</th> }<th style="width:200px">หมายเหตุ</th><th style="width:50px"></th></tr></thead>
                     <tbody>
                     @{ var n = 0; }
                     @foreach (var l in _o.Lines.Where(x => (x.IsDelete ?? 0) == 0))
@@ -245,6 +250,8 @@
                             <td><input class="ub-input num" type="number" step="0.01" value="@line.Discount" @onchange="e => { line.Discount = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
                             <td class="num total">@((line.Total ?? 0).ToString("N2"))</td>
                             }
+                            @if (Kind.ClaimLineColumn == "remark") { <td><input class="ub-input" maxlength="500" @bind="line.ClaimRemark" disabled="@_saving" /></td> }
+                            else if (Kind.ClaimLineColumn == "result") { <td><input class="ub-input" maxlength="500" @bind="line.ClaimResult" disabled="@_saving" /></td> }
                             <td><input class="ub-input" maxlength="500" @bind="line.Remark" disabled="@_saving" /></td>
                             <td class="act"><button type="button" class="qt-del" title="ลบรายการ" @onclick="() => RemoveLine(line)" disabled="@_saving">✕</button></td>
                         </tr>
@@ -429,7 +436,8 @@
                 _o = new OrderHeader
                 {
                     OrderDate = DateTime.Today, ExchangeRate = 1, QuotationDays = 0, IsInActive = 0, IsCancel = 0, IsEditVat = 0,
-                    DiscountPercen = 0, DiscountAmount = 0, Total = 0, VatAmount = 0, GrandTotal = 0, PayType = "CREDIT"
+                    DiscountPercen = 0, DiscountAmount = 0, Total = 0, VatAmount = 0, GrandTotal = 0, PayType = "CREDIT",
+                    IsMass = Kind.TableId is 67 or 102 ? 1 : 0       // legacy default "ดึงไป Mass" for claim / claim return
                 };
                 _o.ExpireDate = _o.OrderDate;
                 _o.OrderCode = await Service.GetNextCodeAsync();

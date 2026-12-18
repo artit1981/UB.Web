@@ -235,6 +235,11 @@ builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceOnlineService, UB.W
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceAbbService, UB.Web.Services.SalesOrder.InvoiceAbbService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReceiptBuyService, UB.Web.Services.Billing.ReceiptBuyService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IAssetService, UB.Web.Services.Stock.AssetService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IClaimService, UB.Web.Services.Claims.ClaimService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IExposeService, UB.Web.Services.Claims.ExposeService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IClaimOutService, UB.Web.Services.Claims.ClaimOutService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IClaimResultService, UB.Web.Services.Claims.ClaimResultService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IClaimReturnService, UB.Web.Services.Claims.ClaimReturnService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IAddCreditBuyService, UB.Web.Services.Stock.AddCreditBuyService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReduceCreditBuyService, UB.Web.Services.Stock.ReduceCreditBuyService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceBuyService, UB.Web.Services.Stock.InvoiceBuyService>();

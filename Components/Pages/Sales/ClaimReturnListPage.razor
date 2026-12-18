@@ -1,0 +1,6 @@
+@page "/claim-return"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IClaimReturnService Service
+
+<OrderList Kind="OrderDocKind.ClaimReturn" Service="Service" />

@@ -1,0 +1,10 @@
+@page "/claim-return/print/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IClaimReturnService Service
+
+<OrderPrint Kind="OrderDocKind.ClaimReturn" Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}
