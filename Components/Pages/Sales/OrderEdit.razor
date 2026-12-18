@@ -256,6 +256,24 @@
                                     <label>Serial Number (1 รายการต่อบรรทัด) — @SnCount(line) / @(line.Units * (line.RateUnit is > 0 ? line.RateUnit : 1m))</label>
                                     <textarea class="ub-input" rows="3" @bind="line.SerialText" @bind:event="oninput" disabled="@_saving"></textarea>
                                     @if (SnReceives) { <MasterButton Text="สร้าง S/N อัตโนมัติ" Small="true" Disabled="@_saving" OnClick="() => GenerateSn(line)" /> }
+                                    else
+                                    {
+                                        <MasterButton Text="ดึง S/N อัตโนมัติ" Small="true" Disabled="@_saving" OnClick="() => LoadSn(line)" />
+                                        <MasterButton Text="เลือก S/N" Small="true" Disabled="@_saving" OnClick="() => OpenPicker(line)" />
+                                    }
+                                    @if (_pickLine == line)
+                                    {
+                                        <div style="margin-top:6px;border:1px solid #cbd5e1;border-radius:6px;padding:8px;max-height:180px;overflow:auto;background:#fff">
+                                            @if (_pickList.Count == 0) { <span>ไม่มี S/N ที่พร้อมขาย</span> }
+                                            @foreach (var sn in _pickList)
+                                            {
+                                                var no = sn;
+                                                <label style="display:inline-block;width:200px"><input type="checkbox" checked="@_pickSel.Contains(no)" @onchange="e => PickToggle(no, (bool)e.Value!)" /> @no</label>
+                                            }
+                                        </div>
+                                        <MasterButton Text='@("ใช้ที่เลือก (" + _pickSel.Count + ")")' Small="true" OnClick="ApplyPicker" />
+                                        <MasterButton Text="ปิด" Small="true" OnClick="ClosePicker" />
+                                    }
                                 </td>
                                 <td></td>
                             </tr>
@@ -497,6 +515,49 @@
     private bool SnUsed => !Kind.HasStockType || _o?.StockType is "O" or "I";
     // documents that receive serials (stock in, note "I") can generate them from Running Format S/N
     private bool SnReceives => Kind.TableId == 40 || (Kind.HasStockType && _o?.StockType == "I");
+
+    // documents that issue serials (sales order, note "O") take them from the stock records with status New
+    private OrderLine? _pickLine;
+    private List<string> _pickList = [];
+    private readonly HashSet<string> _pickSel = [];
+
+    private static long NeededSn(OrderLine l) => (long)Math.Round((l.Units ?? 0) * (l.RateUnit is > 0 ? l.RateUnit.Value : 1m), 0, MidpointRounding.AwayFromZero);
+
+    private async Task<List<string>> AvailableSn(OrderLine l)
+    {
+        var used = UB.Web.Services.Quotation.SerialNumberStore.Parse(l.SerialText).ToHashSet();
+        return (await SnService.GetAvailableAsync(l.ProductId ?? 0)).Where(x => !used.Contains(x)).ToList();
+    }
+
+    private async Task LoadSn(OrderLine l)
+    {
+        _error = null;
+        try
+        {
+            var existing = UB.Web.Services.Quotation.SerialNumberStore.Parse(l.SerialText);
+            var need = NeededSn(l) - existing.Count;
+            var more = (await AvailableSn(l)).Take((int)Math.Max(0, need)).ToList();
+            l.SerialText = string.Join("\n", existing.Concat(more));
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task OpenPicker(OrderLine l)
+    {
+        _error = null;
+        try { _pickList = await AvailableSn(l); _pickSel.Clear(); _pickLine = l; }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void PickToggle(string no, bool on) { if (on) _pickSel.Add(no); else _pickSel.Remove(no); }
+    private void ClosePicker() { _pickLine = null; _pickSel.Clear(); }
+    private void ApplyPicker()
+    {
+        if (_pickLine is null) return;
+        var existing = UB.Web.Services.Quotation.SerialNumberStore.Parse(_pickLine.SerialText);
+        _pickLine.SerialText = string.Join("\n", existing.Concat(_pickList.Where(_pickSel.Contains)));
+        ClosePicker();
+    }
 
     private async Task GenerateSn(OrderLine l)
     {

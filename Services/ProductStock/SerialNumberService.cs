@@ -50,6 +50,8 @@ public interface ISerialNumberService
     /// the last serial of the product. Returns only the new ones, so that existing + new = <paramref name="units"/>.
     /// </summary>
     Task<IReadOnlyList<string>> GenerateAsync(long productId, long supplierId, long units, int alreadyEntered, CancellationToken ct = default);
+    /// <summary>Serial numbers of the product that are in stock (Status New), oldest first (legacy LoadSN / frmSNSelect).</summary>
+    Task<IReadOnlyList<string>> GetAvailableAsync(long productId, CancellationToken ct = default);
     /// <summary>Products by code / name / barcode. For the barcode screen any product is allowed; the status screen only serial products.</summary>
     Task<IReadOnlyList<SnProductOption>> SearchProductsAsync(string? text, bool serialOnly = true, CancellationToken ct = default);
     Task<IReadOnlyList<SnHistoryRow>> GetHistoryAsync(DateTime from, DateTime to, string? search, CancellationToken ct = default);
@@ -143,6 +145,13 @@ public sealed class SerialNumberService : ISerialNumberService
             result.Add(code);
         }
         return result;
+    }
+
+    public async Task<IReadOnlyList<string>> GetAvailableAsync(long productId, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Database.SqlQueryRaw<string>(
+            "SELECT SerialNumberNo AS Value FROM SerialNumber WHERE ProductID = {0} AND Status = 'New' AND IsDelete = 0 ORDER BY SerialNumberID", productId).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<SnProductOption>> SearchProductsAsync(string? text, bool serialOnly = true, CancellationToken ct = default)
