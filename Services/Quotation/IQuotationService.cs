@@ -14,6 +14,9 @@ public interface IQuotationService
     Task<OrderHeader?> GetByIdAsync(long orderId, CancellationToken ct = default);
     Task<QuotationPrintModel?> GetPrintAsync(long orderId, CancellationToken ct = default);
     Task<string?> GetNextCodeAsync(CancellationToken ct = default);
+    /// <summary>Income types for the withholding-tax lines (master TaxType).</summary>
+    Task<IReadOnlyList<CustomerLookupOption>> GetTaxTypesAsync(CancellationToken ct = default);
+    Task<string?> GetNextTaxNumberAsync(CancellationToken ct = default);
     /// <summary>Legacy MakeOrder: prefill a new document from a source document (TableID of the source).</summary>
     Task<OrderHeader?> BuildFromSourceAsync(long sourceId, long sourceTableId, CancellationToken ct = default);
     Task<long> SaveAsync(OrderHeader order, CancellationToken ct = default);

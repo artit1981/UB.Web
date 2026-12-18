@@ -332,6 +332,10 @@
                 <textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.Remark" disabled="@_saving"></textarea></div>
         </div>
     }
+    else if (_tab == "การยื่นภาษี")
+    {
+        <TaxLinesEditor Order="@_o" Types="@_taxTypes" Disabled="@_saving" Recalculate="@(() => { Recalc(); StateHasChanged(); })" />
+    }
     else if (_tab == "Note")
     {
         <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="@Kind.RefTable" />
@@ -361,7 +365,8 @@
     private long _id;
     private OrderHeader? _o;
     private string _tab = "ข้อมูลทั่วไป";
-    private readonly string[] Tabs = ["ข้อมูลทั่วไป", "Note", "FileAttach", "ผู้บันทึก"];
+    private string[] Tabs => Kind.HasTax ? ["ข้อมูลทั่วไป", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"] : ["ข้อมูลทั่วไป", "Note", "FileAttach", "ผู้บันทึก"];
+    private IReadOnlyList<CustomerLookupOption> _taxTypes = [];
     private bool _saving, _canSave;
     private string? _error;
     private string _custSearch = "", _proSearch = "";
@@ -405,6 +410,7 @@
             _units = (await Service.GetUnitOptionsAsync()).ToList();
             if (Kind.UsesLocation) _locations = (await Service.GetLocationOptionsAsync()).ToList();
             _vat = (await Service.GetVatTypesAsync()).ToList();
+            if (Kind.HasTax) _taxTypes = await TaxTypesAsync();
             _currency = (await Service.GetCurrenciesAsync()).ToList();
             _shipMethod = await MasterOptionsAsync("ShipingMethod");
             _shipBy = await MasterOptionsAsync("ShipingBy");
@@ -448,6 +454,11 @@
             return items.Select(x => new CustomerLookupOption { Id = x.Id, Text = string.IsNullOrWhiteSpace(x.CodeThai) ? x.CodeEng : x.CodeThai }).ToList();
         }
         catch { return []; }
+    }
+
+    private async Task<IReadOnlyList<CustomerLookupOption>> TaxTypesAsync()
+    {
+        try { return await Service.GetTaxTypesAsync(); } catch { return []; }
     }
 
     private static decimal Dec(object? v) => decimal.TryParse(v?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;

@@ -166,8 +166,7 @@
             <div class="qt-sum-col">
                 <div class="qt-row"><label>ส่วนลด</label>
                     <input class="ub-input num" type="number" step="0.01" min="0" value="@_o.DiscountAmount" @onchange="e => { _o.DiscountAmount = Dec(e.Value); Recalc(); }" disabled="@_saving" /></div>
-                <div class="qt-row"><label>หักภาษี</label>
-                    <input class="ub-input num" type="number" step="0.01" min="0" value="@_o.TaxTotal" @onchange="e => { _o.TaxTotal = Dec(e.Value); Recalc(); }" disabled="@_saving" /></div>
+                <div class="qt-row"><label>หักภาษี</label><div class="qt-amt">@Fmt(_o.TaxTotal)</div></div>
             </div>
             <div class="qt-sum-col qt-totals">
                 <div class="qt-row"><label>ยอดรวม</label><div class="qt-amt">@Fmt(_o.Total)</div></div>
@@ -179,6 +178,10 @@
             <div class="qt-row qt-remark"><label>หมายเหตุ</label>
                 <textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.Remark" disabled="@_saving"></textarea></div>
         </div>
+    }
+    else if (_tab == "การยื่นภาษี")
+    {
+        <TaxLinesEditor Order="@_o" Types="@_taxTypes" Disabled="@_saving" ShowCertificate="true" Recalculate="@(() => { Recalc(); StateHasChanged(); })" />
     }
     else if (_tab == "รายการรับ")
     {
@@ -250,7 +253,8 @@
     private bool IsReceipt => Kind.TableId is 56 or 70;
     private bool IsBuy => Kind.TableId == 70;
     private string PartyLabel => IsBuy ? "เจ้าหนี้" : "ลูกค้า";
-    private string[] Tabs => IsReceipt ? ["ข้อมูลทั่วไป", "รายการรับ", "Note", "FileAttach", "ผู้บันทึก"] : ["ข้อมูลทั่วไป", "Note", "FileAttach", "ผู้บันทึก"];
+    private string[] Tabs => IsReceipt ? ["ข้อมูลทั่วไป", "รายการรับ", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"] : ["ข้อมูลทั่วไป", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"];
+    private IReadOnlyList<CustomerLookupOption> _taxTypes = [];
     private List<CustomerLookupOption> _banks = [];
     // legacy SetLookUpBankDocType (receiving side)
     private static readonly (string Code, string Name, string Cash)[] DocTypes =
@@ -304,15 +308,18 @@
             }
             catch { _methods = []; }
             if (IsReceipt) _banks = (await Service.GetBankOptionsAsync()).ToList();
+            try { _taxTypes = await Service.GetTaxTypesAsync(); } catch { _taxTypes = []; }
             if (_id == 0)
             {
-                _o = new OrderHeader { OrderDate = DateTime.Today, ExpireDate = DateTime.Today, ExchangeRate = 1, IsInActive = 0, IsCancel = 0, DiscountAmount = 0, TaxTotal = 0, Total = 0, GrandTotal = 0, PayType = IsReceipt ? "CASH" : "CREDIT" };
+                _o = new OrderHeader { OrderDate = DateTime.Today, ExpireDate = DateTime.Today, TaxMonthYear = DateTime.Today, TaxCanYes = "N", ExchangeRate = 1, IsInActive = 0, IsCancel = 0, DiscountAmount = 0, TaxTotal = 0, Total = 0, GrandTotal = 0, PayType = IsReceipt ? "CASH" : "CREDIT" };
                 _o.OrderCode = await Service.GetNextCodeAsync();
+                _o.TaxNumber = await Service.GetNextTaxNumberAsync();
             }
             else
             {
                 _o = await Service.GetByIdAsync(_id);
                 if (_o is null) { _error = $"ไม่พบ{Kind.Label}"; _canSave = false; }
+                else if (string.IsNullOrWhiteSpace(_o.TaxNumber)) _o.TaxNumber = await Service.GetNextTaxNumberAsync();   // legacy: old documents get a number when opened
             }
         }
         catch (Exception ex) { _error = ex.Message; }
@@ -341,6 +348,7 @@
         var disc = Math.Min(_o.DiscountAmount ?? 0, Math.Max(total, 0));
         _o.DiscountAmount = disc;
         _o.DiscountPercen = total == 0 ? 0 : Math.Round(disc * 100 / total, 2);
+        _o.TaxTotal = _o.TaxLines.Where(x => x.TaxTypeId > 0).Sum(x => x.TaxAmount);
         _o.GrandTotal = Math.Round((total - disc - (_o.TaxTotal ?? 0)) * (_o.ExchangeRate is > 0 ? _o.ExchangeRate.Value : 1), 2);
     }
 

@@ -33,6 +33,8 @@ public class QuotationService : IQuotationService
     protected virtual bool HasParty => true;
     /// <summary>Buy-side invoice / delivery note: keeps the supplier's document number in InvoiceSuplierId.</summary>
     protected virtual bool HasSupplierRef => false;
+    /// <summary>The document carries withholding-tax lines (table TaxOrder): Asset, Bill, Receipt, ReceiptBuy.</summary>
+    protected virtual bool HasTaxLines => false;
     /// <summary>Buy-side invoice: a cash document is paid at once (PayTotal = GrandTotal, status Close).</summary>
     protected virtual bool CloseWhenCash => false;
     protected virtual string NewMakePoStatus => "";       // Reserve starts as "Waiting" (legacy)
@@ -103,6 +105,7 @@ public class QuotationService : IQuotationService
             l.SerialText = string.Join("\n", snRows.Where(s => s.ProductListId == l.ProductListId).Select(s => s.No));
         }
         o.Notes = (await _notes.GetByReferenceAsync(RefTable, orderId, ct)).ToList();
+        if (HasTaxLines) o.TaxLines = await TaxOrderStore.GetAsync(db, orderId, ct);
         await LoadRefsAsync(o, ct);
         if (o.CreateBy.GetValueOrDefault() > 0)
             o.CreateByUserName = await db.AdminUsers.AsNoTracking().Where(x => x.UserId == o.CreateBy).Select(x => x.UserName).FirstOrDefaultAsync(ct);
@@ -185,9 +188,30 @@ public class QuotationService : IQuotationService
     {
         await RequireAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        var f = await db.RunningFormats.AsNoTracking().FirstOrDefaultAsync(x => x.MenuId == TableId, ct);
         var codes = await db.OrderHeaders.AsNoTracking().Where(x => x.TableId == TableId && (x.IsDelete ?? 0) == 0 && x.OrderCode != null)
             .Select(x => x.OrderCode!).ToListAsync(ct);
+        return await NextCodeAsync(db, TableId, codes, ct);
+    }
+
+    /// <summary>Withholding-tax certificate number (legacy AutoGenCode(MasterType.TaxNumber) = RunningFormat MenuID 79).</summary>
+    public async Task<string?> GetNextTaxNumberAsync(CancellationToken ct = default)
+    {
+        await RequireAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var codes = await db.OrderHeaders.AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && x.TaxNumber != null && x.TaxNumber != "")
+            .Select(x => x.TaxNumber!).ToListAsync(ct);
+        return await NextCodeAsync(db, 79, codes, ct);
+    }
+
+    public async Task<IReadOnlyList<CustomerLookupOption>> GetTaxTypesAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await TaxOrderStore.TypesAsync(db, ct);
+    }
+
+    private static async Task<string?> NextCodeAsync(UBDbContext db, long menuId, List<string> codes, CancellationToken ct)
+    {
+        var f = await db.RunningFormats.AsNoTracking().FirstOrDefaultAsync(x => x.MenuId == menuId, ct);
         if (f is null)
         {
             long m = 0; foreach (var c in codes) if (long.TryParse(c, out var n)) m = Math.Max(m, n);
@@ -216,6 +240,7 @@ public class QuotationService : IQuotationService
             l.AdjustUnit = adj;
             l.Total = Math.Round(adj * l.Price.GetValueOrDefault() - l.Discount.GetValueOrDefault() * adj, 2);
         }
+        if (HasTaxLines) o.TaxTotal = o.TaxLines.Where(t => t.TaxTypeId > 0).Sum(t => t.TaxAmount);   // legacy GetTaxOrderList: TotalTax = Σ tax amount
         var type = vat?.Type ?? "N";
         var rate = type == "N" ? 0 : (vat?.VatRate ?? o.VatPercen ?? 0);
         o.VatPercen = rate;
@@ -325,6 +350,11 @@ public class QuotationService : IQuotationService
             e.Total = c.Total; e.DiscountPercen = c.DiscountPercen.GetValueOrDefault(); e.DiscountAmount = c.DiscountAmount.GetValueOrDefault();
             e.VatPercen = c.VatPercen; e.VatAmount = c.VatAmount; e.IsEditVat = c.IsEditVat.GetValueOrDefault(); e.GrandTotal = c.GrandTotal;
             e.IsInActive = c.IsInActive.GetValueOrDefault(); e.IsNotPass = c.IsNotPass.GetValueOrDefault();
+            if (HasTaxLines)
+            {
+                e.TaxTotal = c.TaxLines.Where(t => t.TaxTypeId > 0).Sum(t => t.TaxAmount);
+                e.TaxMonthYear = c.TaxMonthYear ?? e.OrderDate; e.TaxRemark = c.TaxRemark?.Trim() ?? ""; e.TaxCanYes = c.TaxCanYes == "Y" ? "Y" : "N";
+            }
 
             // legacy cancel handling: remember previous status in OrderStatus2
             var wasCancel = (e.IsCancel ?? 0) == 1; var nowCancel = (c.IsCancel ?? 0) == 1;
@@ -380,6 +410,7 @@ public class QuotationService : IQuotationService
                 await ApplyStockAsync(db, e, oldSnap, oldStockType, savedRows.Select(ToStock).ToList(), e.StockType ?? "", uid, ct);
             if (SnDirection(e.StockType ?? "") != 0 || SnDirection(oldStockType) != 0)
                 await ApplySerialsAsync(db, e, savedRows, lines, oldStockType, e.StockType ?? "", ct);
+            if (HasTaxLines) await TaxOrderStore.SaveAsync(db, e.OrderId, c.TaxLines, ct);
             await tr.CommitAsync(ct);
             c.OrderId = e.OrderId;
         }
@@ -490,6 +521,7 @@ public class QuotationService : IQuotationService
         if ((e.IsCancel ?? 0) == 0 && SnDirection(e.StockType ?? "") != 0)
             await ApplySerialsAsync(db, e, [], [], e.StockType ?? "", "", ct);
         // legacy: deleting a converted document re-opens its source documents
+        if (HasTaxLines) await TaxOrderStore.DeleteAllAsync(db, orderId, ct);
         var sources = await db.Database.SqlQueryRaw<long>("SELECT RefOrderID AS Value FROM OrdersRef WHERE OrderID = {0} AND IsDelete = 0", orderId).ToListAsync(ct);
         await db.Database.ExecuteSqlRawAsync("DELETE FROM OrdersRef WHERE OrderID = {0}", new object[] { orderId }, ct);
         foreach (var src in sources) await SetSourceStatusAsync(db, src, ct);

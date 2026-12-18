@@ -62,6 +62,7 @@ public sealed class InvoiceBuyService : BuyDocService, IInvoiceBuyService
 public sealed class AssetService : QuotationService, IAssetService
 {
     protected override long TableId => 59;
+    protected override bool HasTaxLines => true;
     protected override string RefTable => "Asset";
     protected override string Route => "/asset";
     protected override string Label => "บันทึกค่าใช้จ่ายอื่นๆ";

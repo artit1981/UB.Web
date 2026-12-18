@@ -25,6 +25,7 @@ public class BillService : QuotationService, IBillService
     /// <summary>Only the sales receipt moves the customer credit balance (legacy SaveBalance); the buy-side receipt does not.</summary>
     protected virtual bool UsesCreditBalance => IsReceipt;
     protected override bool UsesQuotationDays => false;
+    protected override bool HasTaxLines => true;     // tab "การยื่นภาษี" (legacy frmBill; only ReceiptCut has it disabled)
 
     // documents that can be put on a bill (legacy frmFindOrder order types); credit notes are billed as negative amounts
     private static readonly long[] CreditNoteTables = { 55, 62 };
@@ -101,6 +102,7 @@ public class BillService : QuotationService, IBillService
             if (IsReceipt && lines.Any(l => l.BillTotal <= 0 && l.GrandTotal > 0)) throw new InvalidOperationException("กรุณาระบุยอดรับชำระมากกว่า 0");
             c.Total = lines.Sum(x => x.BillTotal);
         }
+        c.TaxTotal = c.TaxLines.Where(t => t.TaxTypeId > 0).Sum(t => t.TaxAmount);
         var rate = c.ExchangeRate is > 0 ? c.ExchangeRate.Value : 1m;
         var total = isNew ? c.Total.GetValueOrDefault() : c.Total.GetValueOrDefault();
         var disc = Math.Min(c.DiscountAmount.GetValueOrDefault(), Math.Max(total, 0));
@@ -141,6 +143,8 @@ public class BillService : QuotationService, IBillService
         e.CurrencyId = c.CurrencyId.GetValueOrDefault(); e.ExchangeRate = rate;
         e.PayType = c.PayType ?? ""; e.Remark = c.Remark?.Trim() ?? "";
         e.TaxTotal = c.TaxTotal.GetValueOrDefault();
+        e.TaxCanYes = c.TaxCanYes == "Y" ? "Y" : "N"; e.TaxCondition = c.TaxCondition ?? ""; e.TaxSection = c.TaxSection ?? ""; e.TaxType = c.TaxType ?? "";
+        e.TaxMonthYear = c.TaxMonthYear ?? e.OrderDate; e.TaxNumber = c.TaxNumber?.Trim() ?? ""; e.TaxRemark = c.TaxRemark?.Trim() ?? "";
         e.Total = isNew ? c.Total : e.Total ?? c.Total;
         e.DiscountPercen = c.DiscountPercen; e.DiscountAmount = c.DiscountAmount; e.GrandTotal = c.GrandTotal;
         e.IsInActive = c.IsInActive.GetValueOrDefault();
@@ -171,6 +175,7 @@ public class BillService : QuotationService, IBillService
             }
             await db.SaveChangesAsync(ct);
         }
+        await TaxOrderStore.SaveAsync(db, e.OrderId, c.TaxLines, ct);
         if (IsReceipt)
         {
             await SavePaymentsAsync(db, e, c.Payments, ct);
@@ -231,6 +236,7 @@ public class BillService : QuotationService, IBillService
             throw new InvalidOperationException("ใบวางบิลนี้ถูกรับชำระแล้ว ไม่สามารถลบได้");
         e.IsDelete = 1; e.ModifiedBy = await CurrentUserIdAsync(); e.ModifiedTime = DateTime.Now;
         await db.SaveChangesAsync(ct);
+        await TaxOrderStore.DeleteAllAsync(db, orderId, ct);
         if (IsReceipt)
         {
             // legacy UpdateOrderByReceipt(0, ...): documents go back to Billed (if on a bill) or Open

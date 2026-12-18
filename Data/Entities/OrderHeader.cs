@@ -79,6 +79,7 @@ public sealed class OrderHeader
     [NotMapped] public List<ChequeLine> Payments { get; set; } = new();   // Receipt only
     [NotMapped] public List<BillLine> BillLines { get; set; } = new();   // Bill / Receipt only
     [NotMapped] public List<OrderLine> Lines { get; set; } = new();
+    [NotMapped] public List<UB.Web.Models.Quotation.TaxOrderLine> TaxLines { get; set; } = new();   // withholding-tax lines (table TaxOrder)
     [NotMapped] public List<Note> Notes { get; set; } = new();
     [NotMapped] public string? CreateByUserName { get; set; }
     [NotMapped] public string? ModifiedByUserName { get; set; }

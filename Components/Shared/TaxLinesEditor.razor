@@ -1,0 +1,107 @@
+@using UB.Web.Data.Entities
+@using UB.Web.Models.Customer
+@using UB.Web.Models.Quotation
+@using UB.Web.Components.Shared.Master
+@using UB.Web.Services.Quotation
+@* Withholding-tax tab (legacy "การยื่นภาษี" / TaxGroup): income type, amount, rate and tax per line, plus the filing details of the document. *@
+
+@if (Order is not null)
+{
+    <div class="ub-form-scope qt-card">
+        <div class="qt-head">
+            <div class="qt-col">
+                <div class="qt-row"><label>ยื่นภาษี (เดือน/ปี)</label>
+                    <DateInput Value="Order.TaxMonthYear" ValueChanged="d => Order.TaxMonthYear = d" Disabled="@Disabled" /></div>
+                <div class="qt-row"><label>ขอคืนภาษี</label>
+                    <div class="qt-inline">
+                        <label><input type="radio" name="taxcan" checked="@(Order.TaxCanYes == "Y")" @onchange='() => Order.TaxCanYes = "Y"' disabled="@Disabled" /> ได้</label>
+                        <label><input type="radio" name="taxcan" checked="@(Order.TaxCanYes != "Y")" @onchange='() => Order.TaxCanYes = "N"' disabled="@Disabled" /> ไม่ได้</label>
+                    </div></div>
+                <div class="qt-row qt-remark"><label>หมายเหตุภาษี</label>
+                    <input class="ub-input" maxlength="500" @bind="Order.TaxRemark" disabled="@Disabled" /></div>
+            </div>
+            @if (ShowCertificate)
+            {
+                <div class="qt-col">
+                    <div class="qt-row"><label>เลขที่หนังสือรับรอง</label>
+                        <input class="ub-input" maxlength="100" @bind="Order.TaxNumber" disabled="@Disabled" /></div>
+                    <div class="qt-row"><label>เงื่อนไขการหัก</label>
+                        <select class="ub-input" @bind="Order.TaxCondition" disabled="@Disabled">
+                            <option value="">-</option>
+                            @foreach (var x in Conditions) { <option value="@x">@x</option> }
+                        </select></div>
+                    <div class="qt-row"><label>ตามมาตรา</label>
+                        <select class="ub-input" @bind="Order.TaxSection" disabled="@Disabled">
+                            <option value="">-</option>
+                            @foreach (var x in Sections) { <option value="@x">@x</option> }
+                        </select></div>
+                    <div class="qt-row"><label>ประเภทภาษี</label>
+                        <select class="ub-input" @bind="Order.TaxType" disabled="@Disabled">
+                            <option value="">-</option>
+                            @foreach (var x in TaxKinds) { <option value="@x">@x</option> }
+                        </select></div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="ub-form-scope qt-card">
+        <div class="qt-tools"><MasterButton Variant="Primary" OnClick="Add" Disabled="@Disabled">+ เพิ่มรายการ</MasterButton></div>
+        <div class="qt-grid-wrap">
+            <table class="qt-table">
+                <thead><tr><th style="width:36px">#</th><th style="width:260px">ประเภทเงินได้</th><th class="num" style="width:150px">จำนวนเงิน</th><th class="num" style="width:120px">อัตราภาษี %</th><th class="num" style="width:150px">มูลค่าภาษี</th><th style="width:50px"></th></tr></thead>
+                <tbody>
+                @{ var n = 0; }
+                @foreach (var t in Order.TaxLines)
+                {
+                    var line = t; n++;
+                    <tr>
+                        <td class="c">@n</td>
+                        <td>
+                            <select class="ub-input" value="@line.TaxTypeId" @onchange="e => TypeChanged(line, e.Value)" disabled="@Disabled">
+                                <option value="0">-</option>
+                                @foreach (var o in Types) { <option value="@o.Id">@o.Text</option> }
+                            </select>
+                            @if (line.TaxTypeId == TaxOrderLine.OtherTypeId)
+                            {
+                                <input class="ub-input" maxlength="200" placeholder="ระบุประเภทเงินได้" @bind="line.OtherTax" disabled="@Disabled" />
+                            }
+                        </td>
+                        <td><input class="ub-input num" type="number" step="0.01" value="@line.TaxTotal" @onchange="e => { line.TaxTotal = Dec(e.Value); line.TaxAmount = TaxOrderStore.Amount(line.TaxTotal, line.TaxRate); Changed(); }" disabled="@Disabled" /></td>
+                        <td><input class="ub-input num" type="number" step="0.01" min="0" value="@line.TaxRate" @onchange="e => { line.TaxRate = Dec(e.Value); line.TaxAmount = TaxOrderStore.Amount(line.TaxTotal, line.TaxRate); Changed(); }" disabled="@Disabled" /></td>
+                        <td><input class="ub-input num" type="number" step="0.01" value="@line.TaxAmount" @onchange="e => { line.TaxAmount = Dec(e.Value); Changed(); }" disabled="@Disabled" /></td>
+                        <td class="act"><button type="button" class="qt-del" title="ลบรายการ" @onclick="() => Remove(line)" disabled="@Disabled">✕</button></td>
+                    </tr>
+                }
+                @if (n == 0) { <tr><td colspan="6" class="empty">ยังไม่มีรายการภาษี</td></tr> }
+                </tbody>
+                <tfoot><tr><td colspan="2"></td><td class="num">@Order.TaxLines.Sum(x => x.TaxTotal).ToString("N2")</td><td></td><td class="num">@Order.TaxLines.Sum(x => x.TaxAmount).ToString("N2")</td><td></td></tr></tfoot>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public OrderHeader? Order { get; set; }
+    [Parameter] public IReadOnlyList<CustomerLookupOption> Types { get; set; } = [];
+    [Parameter] public bool Disabled { get; set; }
+    /// <summary>Bill / receipt: also the certificate number, condition, section and tax kind (legacy frmBill).</summary>
+    [Parameter] public bool ShowCertificate { get; set; }
+    /// <summary>Raised after any change so the page can recalculate the grand total.</summary>
+    [Parameter] public EventCallback Recalculate { get; set; }
+
+    private static readonly string[] Conditions = ["หัก ณ ที่จ่าย", "ออกภาษีให้"];
+    private static readonly string[] Sections = ["มาตรา 2 เตรส", "มาตรา 65 จัตวา", "มาตรา 69 ทวิ"];
+    private static readonly string[] TaxKinds = ["ใบภาษีหัก ณ ที่จ่าย บริษัทถูกหัก ไม่นำส่งแต่ไว้ตรวจสอบรายการ", "ใบภาษีหัก ณ ที่จ่าย บุคคลธรรมดาถูกหัก ไม่ต้องนำส่ง"];
+
+    private static decimal Dec(object? v) => decimal.TryParse(v?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
+
+    private void Add() { Order?.TaxLines.Add(new TaxOrderLine()); }
+    private void Remove(TaxOrderLine l) { Order?.TaxLines.Remove(l); Changed(); }
+    private void TypeChanged(TaxOrderLine l, object? v) { l.TaxTypeId = (long)Dec(v); if (l.TaxTypeId != TaxOrderLine.OtherTypeId) l.OtherTax = ""; Changed(); }
+    private void Changed()
+    {
+        if (Order is not null) Order.TaxTotal = Order.TaxLines.Where(x => x.TaxTypeId > 0).Sum(x => x.TaxAmount);
+        _ = Recalculate.InvokeAsync();
+    }
+}
