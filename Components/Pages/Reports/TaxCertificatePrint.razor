@@ -1,0 +1,74 @@
+@page "/report/tax-at-sell/print/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Services.Reports
+@inject ITaxReportService Service
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>หนังสือรับรองการหักภาษี ณ ที่จ่าย @_m?.TaxNumber</PageTitle>
+
+<div class="no-print" style="padding:8px 16px;display:flex;gap:8px">
+    <button type="button" class="qt-icon-btn" style="padding:6px 14px" @onclick="PrintAsync">🖨 พิมพ์</button>
+    <button type="button" class="qt-icon-btn" style="padding:6px 14px" @onclick="Back">กลับ</button>
+</div>
+
+@if (_error is not null) { <div style="padding:16px;color:#b00020">@_error</div> }
+else if (_m is null) { <div style="padding:16px">กำลังโหลดข้อมูล...</div> }
+else
+{
+    <div style="max-width:800px;margin:0 auto;padding:16px;background:#fff;color:#000;font-size:14px">
+        <h2 style="text-align:center;margin:0">หนังสือรับรองการหักภาษี ณ ที่จ่าย</h2>
+        <div style="text-align:center;margin-bottom:12px">ตามมาตรา 50 ทวิ แห่งประมวลรัษฎากร</div>
+        <div style="text-align:right">เลขที่ <b>@_m.TaxNumber</b></div>
+        <div style="border:1px solid #000;padding:8px;margin-bottom:8px">
+            <b>ผู้มีหน้าที่หักภาษี ณ ที่จ่าย</b><br />
+            @_m.CompanyName<br />@_m.CompanyAddress<br />
+            เลขประจำตัวผู้เสียภาษีอากร @_m.CompanyTaxId
+        </div>
+        <div style="border:1px solid #000;padding:8px;margin-bottom:8px">
+            <b>ผู้ถูกหักภาษี ณ ที่จ่าย</b><br />
+            @_m.PayeeName<br />@_m.PayeeAddress<br />
+            เลขประจำตัวผู้เสียภาษีอากร @_m.PayeeTaxId
+        </div>
+        <div style="margin-bottom:8px">
+            @if (_m.Condition != "") { <span>เงื่อนไข: <b>@_m.Condition</b>&nbsp;&nbsp;</span> }
+            @if (_m.Section != "") { <span>ตาม <b>@_m.Section</b>&nbsp;&nbsp;</span> }
+            @if (_m.TaxKind != "") { <div>@_m.TaxKind</div> }
+        </div>
+        <table style="width:100%;border-collapse:collapse" border="1">
+            <thead><tr><th>ประเภทเงินได้พึงประเมินที่จ่าย</th><th style="width:110px">วัน เดือน ปี ที่จ่าย</th><th style="width:140px;text-align:right">จำนวนเงินที่จ่าย</th><th style="width:140px;text-align:right">ภาษีที่หักและนำส่งไว้</th></tr></thead>
+            <tbody>
+            @foreach (var l in _m.Lines)
+            {
+                <tr><td>@l.TypeName</td><td style="text-align:center">@l.Date?.ToString("dd/MM/yyyy")</td><td style="text-align:right">@l.Total.ToString("N2")</td><td style="text-align:right">@l.Tax.ToString("N2")</td></tr>
+            }
+            @if (_m.Lines.Count == 0) { <tr><td colspan="4" style="text-align:center">ไม่พบรายการ</td></tr> }
+            </tbody>
+            <tfoot><tr><td colspan="2" style="text-align:right"><b>รวมเงินที่จ่ายและภาษีที่หักนำส่ง</b></td><td style="text-align:right"><b>@_m.Total.ToString("N2")</b></td><td style="text-align:right"><b>@_m.Tax.ToString("N2")</b></td></tr></tfoot>
+        </table>
+        <div style="margin:8px 0">รวมเงินภาษีที่หักนำส่ง (ตัวอักษร): <b>@_m.TaxText</b></div>
+        <div style="margin-top:32px;text-align:right">วันที่ออกหนังสือรับรอง @_m.ReportDate.ToString("dd/MM/yyyy")<br /><br />ลงชื่อ ................................................ ผู้จ่ายเงิน</div>
+    </div>
+}
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+    [SupplyParameterFromQuery(Name = "taxNo")] public string? TaxNo { get; set; }
+    [SupplyParameterFromQuery(Name = "date")] public string? Date { get; set; }
+    private TaxCertificate? _m;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var d = DateTime.TryParse(Date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var x) ? x : DateTime.Today;
+            _m = await Service.GetCertificateAsync(OrderId, TaxNo ?? "", d);
+            if (_m is null) _error = "ไม่พบเอกสาร";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+    private void Back() => Navigation.NavigateTo("/report/tax-at-sell");
+}

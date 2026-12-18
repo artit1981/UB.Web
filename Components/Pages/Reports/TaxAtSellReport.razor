@@ -1,0 +1,73 @@
+@page "/report/tax-at-sell"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Reports
+@inject ITaxReportService Service
+@inject NavigationManager Navigation
+
+<PageTitle>ภาษีหัก ณ ที่จ่าย</PageTitle>
+
+<MasterPage Title="ภาษีหัก ณ ที่จ่าย" Subtitle="รายการหัก ณ ที่จ่ายตามเลขที่หนังสือรับรอง (พิมพ์หนังสือรับรองการหักภาษี)" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ลูกค้า / เจ้าหนี้">
+                    <select class="ub-input" @bind="_customerId">
+                        <option value="0">ทั้งหมด</option>
+                        @foreach (var c in _parties) { <option value="@c.Id">@c.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="วันที่เอกสาร จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="วันที่พิมพ์หนังสือรับรอง"><DateInput Value="_reportDate" ValueChanged="d => _reportDate = d ?? DateTime.Today" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        <MasterCard Title="@("ผลการค้นหา " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+            else
+            {
+                <div class="ub-master-table-wrap">
+                    <table class="ub-master-table">
+                        <thead><tr><th>เลขที่หนังสือรับรอง</th><th>เลขที่เอกสาร</th><th style="text-align:right">ยอดเงินได้</th><th style="text-align:right">ภาษีที่หัก</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (var r in _rows)
+                        {
+                            <tr><td>@r.TaxNumber</td><td>@r.OrderCodes</td><td style="text-align:right">@r.TaxTotal.ToString("N2")</td><td style="text-align:right">@r.TaxAmount.ToString("N2")</td>
+                                <td>@if (r.TaxNumber != "") { <MasterButton Small="true" Variant="Primary" Text="พิมพ์หนังสือรับรอง" OnClick="() => Print(r)" /> }</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<CustomerLookupOption> _parties = [];
+    private List<TaxAtSellRow> _rows = [];
+    private long _customerId;
+    private DateTime _from, _to, _reportDate = DateTime.Today;
+    private bool _loading;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var thisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);     // legacy default: previous month
+        _from = thisMonth.AddMonths(-1); _to = thisMonth.AddDays(-1);
+        try { _parties = (await Service.GetPartyOptionsAsync()).ToList(); } catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true; _error = null;
+        try { _rows = (await Service.GetTaxAtSellAsync(_from, _to, _customerId)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private void Print(TaxAtSellRow r)
+        => Navigation.NavigateTo($"/report/tax-at-sell/print/{r.OrderId}?taxNo={Uri.EscapeDataString(r.TaxNumber)}&date={_reportDate:yyyy-MM-dd}");
+}

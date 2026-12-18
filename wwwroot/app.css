@@ -2259,5 +2259,6 @@ textarea.ub-master-input{min-height:90px;resize:vertical}
 /* Print: only the page content (e.g. Quotation print) – hide the application chrome */
 @media print {
     .ub-topbar, .ub-primary-nav, .ub-mega, .ub-mega-backdrop, .ub-sidebar, .ub-footer { display: none !important; }
+    .no-print { display: none !important; }
     .ub-shell, .ub-workspace { display: block !important; margin: 0 !important; padding: 0 !important; width: auto !important; max-width: none !important; }
 }

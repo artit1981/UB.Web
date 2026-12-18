@@ -1,0 +1,94 @@
+@page "/report/tax-sell"
+@rendermode InteractiveServer
+@using UB.Web.Services.Reports
+@inject ITaxReportService Service
+
+<PageTitle>รายงานภาษี</PageTitle>
+
+<MasterPage Title="รายงานภาษี" Subtitle="รายงานภาษีขาย / ภาษีขายอย่างย่อ / ภาษีซื้อ ตามเดือนภาษี" Error="@_error">
+    <ChildContent>
+        <div class="no-print">
+            <MasterCard Title="เงื่อนไข">
+                <div class="ub-master-form-grid">
+                    <MasterField Label="ประเภทรายงาน">
+                        <select class="ub-input" @bind="_kind">
+                            <option value="S">รายงานภาษีขาย</option>
+                            <option value="A">รายงานภาษีขายอย่างย่อ</option>
+                            <option value="B">รายงานภาษีซื้อ</option>
+                        </select>
+                    </MasterField>
+                    <MasterField Label="เดือนภาษี">
+                        <select class="ub-input" @bind="_month">
+                            @for (var m = 1; m <= 12; m++) { <option value="@m">@Months[m - 1]</option> }
+                        </select>
+                    </MasterField>
+                    <MasterField Label="ปี (ค.ศ.)"><input class="ub-input" type="number" min="1900" max="2999" @bind="_year" /></MasterField>
+                    <MasterField>
+                        <MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+                        <MasterButton Text="พิมพ์" Disabled="@(_rows is null || _rows.Count == 0)" OnClick="PrintAsync" />
+                    </MasterField>
+                </div>
+            </MasterCard>
+        </div>
+        @if (_rows is not null)
+        {
+            <MasterCard Title="@Header">
+                @if (_company != "") { <div style="margin-bottom:8px"><b>@_company</b> @(_companyTax != "" ? "เลขประจำตัวผู้เสียภาษี " + _companyTax : "")</div> }
+                @if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบรายการภาษี</div> }
+                else
+                {
+                    <div class="ub-master-table-wrap">
+                        <table class="ub-master-table">
+                            <thead><tr><th>ลำดับ</th><th>วัน/เดือน/ปี</th><th>เลขที่เอกสาร</th><th>ชื่อผู้ซื้อ/ผู้ขาย</th><th>เลขประจำตัวผู้เสียภาษี</th><th>สนญ.</th><th>สาขา</th><th class="num" style="text-align:right">มูลค่าสินค้า/บริการ</th><th class="num" style="text-align:right">ภาษีมูลค่าเพิ่ม</th></tr></thead>
+                            <tbody>
+                            @{ var i = 0; }
+                            @foreach (var r in _rows)
+                            {
+                                i++;
+                                <tr><td>@i</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td><td>@r.DocNo</td><td>@r.CustomerName</td><td>@r.CustomerTaxId</td><td>@(r.IsMain ? "/" : "")</td><td>@r.Branch</td>
+                                    <td style="text-align:right">@r.Total.ToString("N2")</td><td style="text-align:right">@r.Vat.ToString("N2")</td></tr>
+                            }
+                            </tbody>
+                            <tfoot><tr><td colspan="7" style="text-align:right"><b>รวม</b></td><td style="text-align:right"><b>@_rows.Sum(x => x.Total).ToString("N2")</b></td><td style="text-align:right"><b>@_rows.Sum(x => x.Vat).ToString("N2")</b></td></tr></tfoot>
+                        </table>
+                    </div>
+                }
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private static readonly string[] Months = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+    private string _kind = "S", _company = "", _companyTax = "";
+    private int _month, _year;
+    private bool _loading;
+    private string? _error;
+    private List<TaxSellRow>? _rows;
+    private string _shownKind = "S"; private int _shownMonth, _shownYear;
+
+    private string Header => (_shownKind == "S" ? "รายงานภาษีขาย" : _shownKind == "A" ? "รายงานภาษีขายอย่างย่อ" : "รายงานภาษีซื้อ") + " เดือนภาษี " + Months[Math.Clamp(_shownMonth, 1, 12) - 1] + " ปี " + (_shownYear + 543);
+
+    protected override void OnInitialized()
+    {
+        var last = DateTime.Today.AddMonths(-1);       // legacy default: previous month
+        _month = last.Month; _year = last.Year;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true; _error = null;
+        try
+        {
+            _rows = (await Service.GetTaxSellAsync(_month, _year, _kind)).ToList();
+            _shownKind = _kind; _shownMonth = _month; _shownYear = _year > 2500 ? _year - 543 : _year;
+            var c = await Service.GetCompanyAsync();
+            _company = c.Name; _companyTax = c.TaxId;
+        }
+        catch (Exception ex) { _rows = null; _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+}

@@ -184,6 +184,13 @@ public static class MenuRouteRegistry
             ["สินค้า"] = "/product",
 
             // Product stock inquiry
+            // Tax reports
+            ["ReportTaxSell"] = "/report/tax-sell",
+            ["ReportTaxSellBar"] = "/report/tax-sell",
+            ["รายงานภาษี"] = "/report/tax-sell",
+            ["ReportTaxAtSell"] = "/report/tax-at-sell",
+            ["ReportTaxAtSellBar"] = "/report/tax-at-sell",
+            ["ภาษีหัก ณ ที่จ่าย"] = "/report/tax-at-sell",
             ["ReportSN"] = "/serial-barcode",
             ["ReportSNBar"] = "/serial-barcode",
             ["UpdateSN"] = "/product-sn",

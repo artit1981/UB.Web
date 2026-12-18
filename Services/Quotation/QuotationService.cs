@@ -166,14 +166,14 @@ public class QuotationService : IQuotationService
         return m;
     }
 
-    private static string FormatAddress(Address? a)
+    internal static string FormatAddress(Address? a)
     {
         if (a is null) return "";
         string P(string? v, string prefix = "") => string.IsNullOrWhiteSpace(v) ? "" : prefix + v.Trim() + " ";
         return (P(a.AddressNo) + P(a.GroupNo, "หมู่ ") + P(a.Building) + P(a.Lane, "ซ.") + P(a.Street, "ถ.") + P(a.District) + P(a.Amphur) + P(a.Province) + P(a.PostalCode)).Trim();
     }
 
-    private static string FormatContact(Address? a)
+    internal static string FormatContact(Address? a)
     {
         if (a is null) return "";
         var parts = new List<string>();
