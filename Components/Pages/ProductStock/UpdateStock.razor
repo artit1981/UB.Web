@@ -3,6 +3,7 @@
 @using UB.Web.Models.ProductStock
 @using UB.Web.Services.ProductStock
 @inject IUpdateStockService Service
+@inject ISerialNumberService SerialService
 @inject IProductStockService LookupService
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService MenuPermissionService
 
@@ -57,6 +58,7 @@
                 {
                     <MasterField Label="Serial Number (1 รายการต่อบรรทัด)">
                         <textarea class="ub-input" rows="4" @bind="_serials" @bind:event="oninput" disabled="@_saving"></textarea>
+                        @if (_delta > 0) { <MasterButton Text="สร้าง S/N อัตโนมัติ" Small="true" Disabled="@_saving" OnClick="GenerateAsync" /> }
                     </MasterField>
                 }
                 <MasterField Label="ปรับคลังรวมด้วย"><input type="checkbox" @bind="_alsoSum" disabled="@_saving" /></MasterField>
@@ -173,6 +175,19 @@
     }
 
     private void OpenEdit(UpdateStockRow r) { _edit = r; _delta = 0; _serials = ""; _message = null; _error = null; }
+    private async Task GenerateAsync()
+    {
+        if (_edit is null) return;
+        _error = null;
+        try
+        {
+            var existing = UB.Web.Services.Quotation.SerialNumberStore.Parse(_serials);
+            var made = await SerialService.GenerateAsync(_edit.ProductId, 0, _delta, existing.Count);
+            _serials = string.Join("\n", existing.Concat(made));
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
     private void CloseEdit() => _edit = null;
 
     private async Task ShowLogAsync(UpdateStockRow r)

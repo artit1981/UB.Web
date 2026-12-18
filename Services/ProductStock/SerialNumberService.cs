@@ -45,6 +45,11 @@ public interface ISerialNumberService
     Task<IReadOnlyList<SnProductRow>> GetProductsAsync(long categoryId, long typeId, long groupId, long brandId, string? search, CancellationToken ct = default);
     /// <summary>Sets Product.IsSN for the given products (productId → on/off).</summary>
     Task SaveIsSnAsync(IReadOnlyDictionary<long, bool> flags, CancellationToken ct = default);
+    /// <summary>
+    /// legacy GenSN: next serial numbers = [product barcode][supplier barcode][date][running] built from Running Format S/N and continuing
+    /// the last serial of the product. Returns only the new ones, so that existing + new = <paramref name="units"/>.
+    /// </summary>
+    Task<IReadOnlyList<string>> GenerateAsync(long productId, long supplierId, long units, int alreadyEntered, CancellationToken ct = default);
     Task<IReadOnlyList<SnProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default);
     Task<IReadOnlyList<SnHistoryRow>> GetHistoryAsync(DateTime from, DateTime to, string? search, CancellationToken ct = default);
     Task<IReadOnlyList<SnStatusRow>> GetSerialsAsync(long productId, CancellationToken ct = default);
@@ -91,6 +96,52 @@ public sealed class SerialNumberService : ISerialNumberService
         foreach (var (id, on) in flags)
             await db.Database.ExecuteSqlRawAsync("UPDATE Product SET IsSN = {0} WHERE ProductID = {1}", new object[] { on ? 1 : 0, id }, ct);
         await tr.CommitAsync(ct);
+    }
+
+    private sealed class SnFormatRow { public string? FormatDate { get; set; } public string? FormatMidle { get; set; } public string? FormatYear { get; set; } public int RunningCount { get; set; } }
+    private sealed class LastSnRow { public string? No { get; set; } public int IsReset { get; set; } }
+
+    public async Task<IReadOnlyList<string>> GenerateAsync(long productId, long supplierId, long units, int alreadyEntered, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var fmt = (await db.Database.SqlQueryRaw<SnFormatRow>(
+            "SELECT TOP 1 FormatDate, FormatMidle, FormatYear, CAST(ISNULL(RunningCount, 0) AS int) AS RunningCount FROM RunningFormatSN").ToListAsync(ct)).FirstOrDefault()
+            ?? throw new InvalidOperationException("ยังไม่ได้ตั้งค่า Running Format S/N");
+
+        // last serial of the product → continue its trailing number (a reset flag restarts at 1)
+        var last = (await db.Database.SqlQueryRaw<LastSnRow>(
+            "SELECT TOP 1 SerialNumberNo AS No, CAST(ISNULL(IsReset, 0) AS int) AS IsReset FROM SerialNumber WHERE ProductID = {0} AND Status IN ('New', 'Close') AND IsDelete = 0 ORDER BY SerialNumberID DESC", productId).ToListAsync(ct)).FirstOrDefault();
+        long next = 1;
+        if (last is not null && last.IsReset != 1)
+        {
+            var digits = new string((last.No ?? "").Reverse().TakeWhile(char.IsDigit).Reverse().ToArray());
+            if (digits.Length > 0 && long.TryParse(digits, out var n)) next = n + 1;
+        }
+
+        var mid = string.IsNullOrEmpty(fmt.FormatMidle) || fmt.FormatMidle == "None" ? "" : fmt.FormatMidle;
+        var prefix = "";
+        var productBar = await db.Products.AsNoTracking().Where(x => x.ProductId == productId).Select(x => x.BarCode).FirstOrDefaultAsync(ct);
+        if (!string.IsNullOrWhiteSpace(productBar)) prefix += productBar + mid;
+        if (supplierId > 0)
+        {
+            var supBar = await db.Set<UB.Web.Data.Entities.Customer>().AsNoTracking().Where(x => x.CustomerId == supplierId).Select(x => x.BarCode).FirstOrDefaultAsync(ct);
+            if (!string.IsNullOrWhiteSpace(supBar)) prefix += supBar + mid;
+        }
+        if (!string.IsNullOrEmpty(fmt.FormatDate) && fmt.FormatDate != "None")
+        {
+            var culture = fmt.FormatYear == "TH" ? new System.Globalization.CultureInfo("th-TH") : new System.Globalization.CultureInfo("en-US");
+            prefix += DateTime.Now.ToString(fmt.FormatDate.Replace("mm", "MM"), culture) + mid;
+        }
+        var pattern = new string('0', Math.Max(0, fmt.RunningCount));
+
+        var result = new List<string>();
+        for (var have = alreadyEntered; have < units; have++, next++)
+        {
+            var code = prefix + next.ToString(pattern);
+            if (await SerialNumberStore.ExistsAsync(db, productId, code, false, ct)) throw new InvalidOperationException($"Serial Number ซ้ำ : {code}");
+            result.Add(code);
+        }
+        return result;
     }
 
     public async Task<IReadOnlyList<SnProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default)

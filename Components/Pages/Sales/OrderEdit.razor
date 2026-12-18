@@ -6,6 +6,7 @@
 @inject UB.Web.Services.Customer.ICustomerService CustomerService
 @inject UB.Web.Services.Master.IBasicMasterService BasicMasterService
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject UB.Web.Services.ProductStock.ISerialNumberService SnService
 @inject NavigationManager Navigation
 
 <PageTitle>@(_id == 0 ? $"เพิ่ม{Kind.Label}" : $"แก้ไข{Kind.Label}")</PageTitle>
@@ -254,6 +255,7 @@
                                 <td colspan="@(Kind.NoPricing ? 6 : 9)">
                                     <label>Serial Number (1 รายการต่อบรรทัด) — @SnCount(line) / @(line.Units * (line.RateUnit is > 0 ? line.RateUnit : 1m))</label>
                                     <textarea class="ub-input" rows="3" @bind="line.SerialText" @bind:event="oninput" disabled="@_saving"></textarea>
+                                    @if (SnReceives) { <MasterButton Text="สร้าง S/N อัตโนมัติ" Small="true" Disabled="@_saving" OnClick="() => GenerateSn(line)" /> }
                                 </td>
                                 <td></td>
                             </tr>
@@ -493,6 +495,22 @@
 
     // credit / debit notes only carry serials when stock moves (O / I); sales order and stock in always do
     private bool SnUsed => !Kind.HasStockType || _o?.StockType is "O" or "I";
+    // documents that receive serials (stock in, note "I") can generate them from Running Format S/N
+    private bool SnReceives => Kind.TableId == 40 || (Kind.HasStockType && _o?.StockType == "I");
+
+    private async Task GenerateSn(OrderLine l)
+    {
+        _error = null;
+        try
+        {
+            var units = (long)Math.Round((l.Units ?? 0) * (l.RateUnit is > 0 ? l.RateUnit.Value : 1m), 0, MidpointRounding.AwayFromZero);
+            var existing = UB.Web.Services.Quotation.SerialNumberStore.Parse(l.SerialText);
+            var made = await SnService.GenerateAsync(l.ProductId ?? 0, _o?.CustomerId ?? 0, units, existing.Count);
+            l.SerialText = string.Join("\n", existing.Concat(made));
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
     private static int SnCount(OrderLine l) => UB.Web.Services.Quotation.SerialNumberStore.Parse(l.SerialText).Count;
 
     private async Task SearchProducts() { _proResults = (await Service.SearchProductsAsync(_proSearch)).ToList(); }
