@@ -61,3 +61,6 @@ public interface IShipingBuyService : IQuotationService { }
 public interface IInvoiceService : IQuotationService { }
 
 public interface IShipingService : IQuotationService { }
+public interface IBorrowService : IQuotationService { }
+public interface IInvoiceOnlineService : IQuotationService { }
+public interface IInvoiceAbbService : IQuotationService { }

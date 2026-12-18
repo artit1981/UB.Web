@@ -1,0 +1,6 @@
+@page "/invoice-online"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IInvoiceOnlineService Service
+
+<OrderList Kind="OrderDocKind.InvoiceOnline" Service="Service" ConvertTargets="new[] { OrderDocKind.AddCredit, OrderDocKind.ReduceCredit }" />

@@ -426,7 +426,7 @@ public class QuotationService : IQuotationService
         o.RefOrderCodes = string.Join(", ", refs.Select(x => x.OrderCode));
     }
 
-    private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 48 => "PurchaseOrder", 58 => "InvoiceBuy", 74 => "ShipingBuy", 54 => "AddCredit", 55 => "ReduceCredit", _ => "" };
+    private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 73 => "Borrow", 111 => "InvoiceOnline", 116 => "InvoiceAbb", 48 => "PurchaseOrder", 58 => "InvoiceBuy", 74 => "ShipingBuy", 54 => "AddCredit", 55 => "ReduceCredit", _ => "" };
 
     /// <summary>Legacy MakeOrder: prefill a new document from a source document (header + lines).</summary>
     public virtual async Task<OrderHeader?> BuildFromSourceAsync(long sourceId, long sourceTableId, CancellationToken ct = default)

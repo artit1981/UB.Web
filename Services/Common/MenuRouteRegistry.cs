@@ -69,6 +69,15 @@ public static class MenuRouteRegistry
             ["ใบวางบิล"] = "/bill",
 
             // Invoice (39) and Shipping (41)
+            ["Borrow"] = "/borrow",
+            ["BorrowBar"] = "/borrow",
+            ["ยืมสินค้า (ขาย)"] = "/borrow",
+            ["InvoiceOnline"] = "/invoice-online",
+            ["InvoiceOnlineBar"] = "/invoice-online",
+            ["ใบกำกับภาษีออนไลน์"] = "/invoice-online",
+            ["InvoiceAbb"] = "/invoice-abb",
+            ["InvoiceAbbBar"] = "/invoice-abb",
+            ["ใบกำกับภาษีอย่างย่อ"] = "/invoice-abb",
             ["Invoice"] = "/invoice",
             ["InvoiceBar"] = "/invoice",
             ["InvoiceControl"] = "/invoice",

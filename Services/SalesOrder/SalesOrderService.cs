@@ -52,6 +52,48 @@ public sealed class InvoiceService : QuotationService, IInvoiceService
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }
 
+/// <summary>Borrow / ยืมสินค้า (legacy MasterType.Borrow = 73): stock mode 2 like the invoice; the invoice can be made from it.</summary>
+public sealed class BorrowService : QuotationService, IBorrowService
+{
+    protected override long TableId => 73;
+    protected override string RefTable => "Borrow";
+    protected override string Route => "/borrow";
+    protected override string Label => "ยืมสินค้า (ขาย)";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 2;
+
+    public BorrowService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+/// <summary>Online tax invoice (legacy MasterType.InvoiceOnline = 111): same behaviour as the invoice.</summary>
+public sealed class InvoiceOnlineService : QuotationService, IInvoiceOnlineService
+{
+    protected override long TableId => 111;
+    protected override string RefTable => "InvoiceOnline";
+    protected override string Route => "/invoice-online";
+    protected override string Label => "ใบกำกับภาษีออนไลน์";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 2;
+
+    public InvoiceOnlineService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+/// <summary>Abbreviated tax invoice (legacy MasterType.InvoiceAbb = 116): same behaviour as the invoice.</summary>
+public sealed class InvoiceAbbService : QuotationService, IInvoiceAbbService
+{
+    protected override long TableId => 116;
+    protected override string RefTable => "InvoiceAbb";
+    protected override string Route => "/invoice-abb";
+    protected override string Label => "ใบกำกับภาษีอย่างย่อ";
+    protected override bool UsesQuotationDays => false;
+    protected override int StockMode => 2;
+
+    public InvoiceAbbService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
 /// <summary>Delivery note (legacy MasterType.Shiping = 41): same stock behaviour as the invoice.</summary>
 public sealed class ShipingService : QuotationService, IShipingService
 {

@@ -1,0 +1,6 @@
+@page "/borrow"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IBorrowService Service
+
+<OrderList Kind="OrderDocKind.Borrow" Service="Service" ConvertTargets="new[] { OrderDocKind.Invoice, OrderDocKind.InvoiceOnline, OrderDocKind.InvoiceAbb }" />
