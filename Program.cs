@@ -234,6 +234,7 @@ builder.Services.AddScoped<UB.Web.Services.Quotation.IBorrowService, UB.Web.Serv
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceOnlineService, UB.Web.Services.SalesOrder.InvoiceOnlineService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceAbbService, UB.Web.Services.SalesOrder.InvoiceAbbService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReceiptBuyService, UB.Web.Services.Billing.ReceiptBuyService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IAssetService, UB.Web.Services.Stock.AssetService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IAddCreditBuyService, UB.Web.Services.Stock.AddCreditBuyService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReduceCreditBuyService, UB.Web.Services.Stock.ReduceCreditBuyService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceBuyService, UB.Web.Services.Stock.InvoiceBuyService>();

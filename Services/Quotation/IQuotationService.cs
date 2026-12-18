@@ -55,6 +55,7 @@ public interface IPurchaseOrderService : IQuotationService { }
 public interface IStockInService : IQuotationService { }
 public interface IAddCreditBuyService : IQuotationService { }
 public interface IReduceCreditBuyService : IQuotationService { }
+public interface IAssetService : IQuotationService { }
 public interface IInvoiceBuyService : IQuotationService { }
 public interface IShipingBuyService : IQuotationService { }
 

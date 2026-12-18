@@ -1,0 +1,6 @@
+@page "/asset"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IAssetService Service
+
+<OrderList Kind="OrderDocKind.Asset" Service="Service"  />

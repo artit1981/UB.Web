@@ -55,6 +55,24 @@ public sealed class InvoiceBuyService : BuyDocService, IInvoiceBuyService
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }
 
+/// <summary>
+/// Other expenses / บันทึกค่าใช้จ่ายอื่นๆ (legacy MasterType.Asset = 59): created from a purchase order or on its own; no stock movement,
+/// and the source status is not changed (legacy "Not change ref status"). The party can be a customer or a supplier.
+/// </summary>
+public sealed class AssetService : QuotationService, IAssetService
+{
+    protected override long TableId => 59;
+    protected override string RefTable => "Asset";
+    protected override string Route => "/asset";
+    protected override string Label => "บันทึกค่าใช้จ่ายอื่นๆ";
+    protected override bool UsesQuotationDays => false;
+    protected override bool HasSupplierRef => true;
+    protected override bool ClosesSource => false;
+
+    public AssetService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
 /// <summary>Buy-side debit note / ตั้งลูกหนี้ (legacy AddCreditBuy = 61): stock mode 3 like the sales credit/debit notes, party is the supplier.</summary>
 public sealed class AddCreditBuyService : QuotationService, IAddCreditBuyService
 {

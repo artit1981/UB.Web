@@ -398,7 +398,8 @@
         if (!_canSave) { _error = $"คุณไม่มีสิทธิ์แก้ไข{Kind.Label}"; return; }
         try
         {
-            _customers = (Kind.IsPurchase ? await CustomerService.GetAgencyOptionsAsync() : await CustomerService.GetCustomerOptionsAsync()).ToList();
+            _customers = (Kind.PartyBoth ? (await CustomerService.GetCustomerOptionsAsync()).Concat(await CustomerService.GetAgencyOptionsAsync())
+                : Kind.IsPurchase ? await CustomerService.GetAgencyOptionsAsync() : await CustomerService.GetCustomerOptionsAsync()).ToList();
             _creditRule = (await CustomerService.GetGenericOptionsAsync("CreditRule")).ToList();
             _sales = (await Service.GetSaleOptionsAsync()).ToList();
             _units = (await Service.GetUnitOptionsAsync()).ToList();
