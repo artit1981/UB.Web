@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
 using UB.Web.Services.Common;
+using UB.Web.Services.Quotation;
 
 namespace UB.Web.Services.ProductStock;
 
