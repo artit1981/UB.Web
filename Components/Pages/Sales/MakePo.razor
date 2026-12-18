@@ -1,0 +1,122 @@
+@page "/make-po"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Stock.IMakePoService Service
+@inject OrderDraftStore Drafts
+@inject NavigationManager Navigation
+
+<PageTitle>สร้างใบสั่งซื้อ</PageTitle>
+
+<MasterPage Title="สร้างใบสั่งซื้อ" Subtitle="เลือกใบสั่งจอง แล้วสร้างใบสั่งซื้อ หรือยกเลิกการสั่งซื้อ" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="ใบสั่งจองที่ยังสั่งซื้อไม่ครบ">
+            <div class="ub-master-form-grid">
+                <MasterField Label="วันที่จอง จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadReservesAsync" /></MasterField>
+            </div>
+            @if (_reserves.Count == 0) { <div class="ub-master-empty">@(_loading ? "กำลังโหลดข้อมูล..." : "ไม่พบใบสั่งจอง")</div> }
+            else
+            {
+                <div class="ub-master-table-wrap"><table class="ub-master-table">
+                    <thead><tr><th></th><th>เลขที่</th><th>วันที่</th><th>ลูกค้า</th><th>พนักงานขาย</th><th>สถานะสั่งซื้อ</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in _reserves)
+                        {
+                            <tr>
+                                <td><input type="checkbox" @bind="r.Selected" /></td>
+                                <td>@r.OrderCode</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td>
+                                <td>@r.CustomerName</td><td>@r.EmpName</td><td>@r.MakePoStatus</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+                <div class="ub-master-actions"><MasterButton Text="ดึงรายการสินค้า" OnClick="LoadLinesAsync" /></div>
+            }
+        </MasterCard>
+
+        @if (_lines.Count > 0)
+        {
+            <MasterCard Title="รายการสินค้าที่ยังไม่ได้สั่งซื้อ">
+                <div class="ub-master-table-wrap"><table class="ub-master-table">
+                    <thead><tr><th></th><th>ใบจอง</th><th>รหัสสินค้า</th><th>ชื่อสินค้า</th><th>หน่วย</th><th>จำนวนจอง</th><th>คงเหลือ</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in _lines)
+                        {
+                            <tr>
+                                <td><input type="checkbox" @bind="l.Selected" /></td>
+                                <td>@l.ReserveCode</td><td>@l.ProductCode</td><td>@l.ProductName</td><td>@l.UnitName</td>
+                                <td>@l.Units.ToString("N0")</td><td>@l.Remaining.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+                <div class="ub-master-form-grid">
+                    <MasterField Label="ผู้จำหน่าย">
+                        <select class="ub-input" @bind="_supplierId">
+                            <option value="0">-- เลือก --</option>
+                            @foreach (var c in _suppliers) { <option value="@c.Id">@c.Text</option> }
+                        </select>
+                    </MasterField>
+                    <MasterField Label="รวมสินค้าที่ซ้ำกัน"><input type="checkbox" @bind="_merge" /></MasterField>
+                </div>
+                <div class="ub-master-actions">
+                    <MasterButton Text="สร้างใบสั่งซื้อ" Variant="Primary" Disabled="@_busy" OnClick='() => MakeAsync(48, "/purchase-order/edit?draft=true")' />
+                    <MasterButton Text="ยกเลิกการสั่งซื้อ" Disabled="@_busy" OnClick='() => MakeAsync(87, "/cancel-po/edit?draft=true")' />
+                </div>
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private DateTime _from = DateTime.Today.AddMonths(-1);
+    private DateTime _to = DateTime.Today;
+    private List<MakePoReserve> _reserves = [];
+    private List<MakePoLine> _lines = [];
+    private List<CustomerLookupOption> _suppliers = [];
+    private long _supplierId;
+    private bool _merge = true, _loading, _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _suppliers = (await Service.GetSupplierOptionsAsync()).ToList(); await LoadReservesAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadReservesAsync()
+    {
+        _loading = true; _error = null; _lines = [];
+        try { _reserves = (await Service.GetReservesAsync(_from, _to)).ToList(); }
+        catch (Exception ex) { _reserves = []; _error = ex.Message; }
+        _loading = false;
+    }
+
+    private async Task LoadLinesAsync()
+    {
+        _error = null;
+        var ids = _reserves.Where(r => r.Selected).Select(r => r.OrderId).ToList();
+        if (ids.Count == 0) { _error = "กรุณาเลือกใบสั่งจอง"; return; }
+        try { _lines = (await Service.GetLinesAsync(ids)).ToList(); if (_lines.Count == 0) _error = "ไม่มีรายการที่ต้องสั่งซื้อ"; }
+        catch (Exception ex) { _lines = []; _error = ex.Message; }
+    }
+
+    private async Task MakeAsync(long tableId, string url)
+    {
+        _error = null;
+        var lineIds = _lines.Where(l => l.Selected).Select(l => l.LineId).ToList();
+        if (lineIds.Count == 0) { _error = "กรุณาเลือกรายการสินค้า"; return; }
+        if (_supplierId == 0) { _error = "กรุณาเลือกผู้จำหน่าย"; return; }
+        _busy = true;
+        try
+        {
+            var order = await Service.BuildDraftAsync(lineIds, _supplierId, _merge);
+            Drafts.Set(tableId, order);
+            Navigation.NavigateTo(url);
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        _busy = false;
+    }
+}

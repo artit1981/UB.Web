@@ -1,0 +1,14 @@
+@page "/cancel-po/edit"
+@page "/cancel-po/edit/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.ICancelPoService Service
+
+<OrderEdit Kind="OrderDocKind.CancelPO" Service="Service" OrderId="OrderId" FromId="From" FromTableId="Src" Draft="Draft" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public long? From { get; set; }
+    [SupplyParameterFromQuery(Name = "src")] public long? Src { get; set; }
+    [SupplyParameterFromQuery(Name = "draft")] public bool Draft { get; set; }
+}

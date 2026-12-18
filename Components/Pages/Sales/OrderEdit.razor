@@ -163,7 +163,7 @@
                     }
                     @if (!Kind.IsQuotation)
                     {
-                    <div class="qt-row"><label>เอกสารอ้างอิง</label><input class="ub-input qt-ro" disabled value="@(_o.RefOrderCodes ?? "")" /></div>
+                    <div class="qt-row"><label>@(Kind.HasReserveRef ? "ใบสั่งจอง" : "เอกสารอ้างอิง")</label><input class="ub-input qt-ro" disabled value="@((Kind.HasReserveRef ? _o.RefReserveCodes : _o.RefOrderCodes) ?? "")" /></div>
                     }
                     @if (!Kind.NoPricing)
                     {
@@ -368,6 +368,9 @@
     /// <summary>Make-order: id and TableID of the source document to convert.</summary>
     [Parameter] public long? FromId { get; set; }
     [Parameter] public long? FromTableId { get; set; }
+    /// <summary>New document prepared by the make-PO page (taken from <see cref="OrderDraftStore"/>).</summary>
+    [Parameter] public bool Draft { get; set; }
+    [Inject] private OrderDraftStore Drafts { get; set; } = default!;
 
     private long _id;
     private OrderHeader? _o;
@@ -424,7 +427,14 @@
             _shipRule = await MasterOptionsAsync("ShipingRule");
             _quoRemark = await MasterOptionsAsync("QuotationRemark");
 
-            if (_id == 0 && FromId > 0 && FromTableId > 0)
+            if (_id == 0 && Draft && Drafts.Take(Kind.TableId) is { } draft)
+            {
+                _o = draft;
+                _o.OrderCode = await Service.GetNextCodeAsync();
+                _o.CreateByUserName = null;
+                Recalc();
+            }
+            else if (_id == 0 && FromId > 0 && FromTableId > 0)
             {
                 _o = await Service.BuildFromSourceAsync(FromId.Value, FromTableId.Value);
                 if (_o is null) { _error = "ไม่พบเอกสารต้นทาง"; _canSave = false; return; }

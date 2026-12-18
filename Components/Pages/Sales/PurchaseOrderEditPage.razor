@@ -4,10 +4,11 @@
 @using UB.Web.Models.Quotation
 @inject UB.Web.Services.Quotation.IPurchaseOrderService Service
 
-<OrderEdit Kind="OrderDocKind.PurchaseOrder" Service="Service" OrderId="OrderId" FromId="From" FromTableId="Src" />
+<OrderEdit Kind="OrderDocKind.PurchaseOrder" Service="Service" OrderId="OrderId" FromId="From" FromTableId="Src" Draft="Draft" />
 
 @code {
     [Parameter] public long OrderId { get; set; }
     [SupplyParameterFromQuery(Name = "from")] public long? From { get; set; }
     [SupplyParameterFromQuery(Name = "src")] public long? Src { get; set; }
+    [SupplyParameterFromQuery(Name = "draft")] public bool Draft { get; set; }
 }

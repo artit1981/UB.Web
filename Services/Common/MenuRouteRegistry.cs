@@ -46,6 +46,8 @@ public static class MenuRouteRegistry
             ["ClaimOut"] = "/claim-out", ["ClaimOutBar"] = "/claim-out", ["แจ้งเคลม Supplier"] = "/claim-out",
             ["ClaimResult"] = "/claim-result", ["ClaimResultBar"] = "/claim-result", ["ผลการเคลม Supplier"] = "/claim-result",
             ["ClaimReturn"] = "/claim-return", ["ClaimReturnBar"] = "/claim-return", ["เคลม(ส่งคืน)"] = "/claim-return",
+            ["MakePO"] = "/make-po", ["MakePOBar"] = "/make-po", ["สร้างใบสั่งซื้อ"] = "/make-po",
+            ["CancelPO"] = "/cancel-po", ["CancelPOBar"] = "/cancel-po", ["ยกเลิกใบสั่งซื้อ"] = "/cancel-po",
             ["Asset"] = "/asset",
             ["AssetBar"] = "/asset",
             ["บันทึกค่าใช้จ่ายอื่นๆ"] = "/asset",

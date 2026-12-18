@@ -146,7 +146,22 @@ public sealed class PurchaseOrderService : QuotationService, IPurchaseOrderServi
     protected override string Route => "/purchase-order";
     protected override string Label => "ใบสั่งซื้อ";
     protected override bool UsesQuotationDays => false;
+    protected override bool UpdatesReserve => true;
 
     public PurchaseOrderService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+/// <summary>Cancel purchase / ยกเลิกการสั่งซื้อ (legacy CancelPO = 87): made from reserve lines like a purchase order, but it only "uses up" the quantity so the reserve is treated as ordered.</summary>
+public sealed class CancelPoService : QuotationService, ICancelPoService
+{
+    protected override long TableId => 87;
+    protected override string RefTable => "CancelPO";
+    protected override string Route => "/cancel-po";
+    protected override string Label => "ยกเลิกการสั่งซื้อ";
+    protected override bool UsesQuotationDays => false;
+    protected override bool UpdatesReserve => true;
+
+    public CancelPoService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }

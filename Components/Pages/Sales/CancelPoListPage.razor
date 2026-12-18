@@ -1,0 +1,6 @@
+@page "/cancel-po"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.ICancelPoService Service
+
+<OrderList Kind="OrderDocKind.CancelPO" Service="Service" />

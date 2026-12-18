@@ -15,6 +15,7 @@ public sealed class OrderDocKind
     public string Party => PartyBoth ? "ลูกค้า/เจ้าหนี้" : IsPurchase ? "เจ้าหนี้" : "ลูกค้า";
     public bool HasClaim { get; init; }              // claim documents: symptom / result on header, "claim shipping" wording, return-date label
     public string ClaimLineColumn { get; init; } = "";   // "remark" = symptom per line, "result" = claim result per line
+    public bool HasReserveRef { get; init; }         // purchase order / cancel-PO: shows the reserve documents it was made from
     public bool FromAnyStatus { get; init; }         // may be made from a source in any status (claim, expose: the source status is not changed)
     public bool HasTax { get; init; }                // withholding-tax tab (table TaxOrder): expense document
     public bool HasSn { get; init; }                 // lines of serial-number products carry S/N (sales order, stock in, credit / debit note)
@@ -30,7 +31,8 @@ public sealed class OrderDocKind
     public static readonly OrderDocKind Receipt = new() { Label = "ใบเสร็จรับเงิน", English = "Receipt", BaseRoute = "/receipt", RefTable = "Receipt", IsQuotation = false, TableId = 56 };
     public static readonly OrderDocKind AddCredit = new() { Label = "บันทึกเพิ่มหนี้", English = "Debit note", BaseRoute = "/add-credit", RefTable = "AddCredit", IsQuotation = false, HasSn = true, UsesLocation = true, HasStockType = true, TableId = 54 };
     public static readonly OrderDocKind ReduceCredit = new() { Label = "บันทึกลดหนี้", English = "Credit note", BaseRoute = "/reduce-credit", RefTable = "ReduceCredit", IsQuotation = false, HasSn = true, UsesLocation = true, HasStockType = true, TableId = 55 };
-    public static readonly OrderDocKind PurchaseOrder = new() { Label = "ใบสั่งซื้อ", English = "Purchase order", BaseRoute = "/purchase-order", RefTable = "PurchaseOrder", IsQuotation = false, IsPurchase = true, TableId = 48 };
+    public static readonly OrderDocKind PurchaseOrder = new() { Label = "ใบสั่งซื้อ", English = "Purchase order", BaseRoute = "/purchase-order", RefTable = "PurchaseOrder", IsQuotation = false, IsPurchase = true, HasReserveRef = true, TableId = 48 };
+    public static readonly OrderDocKind CancelPO = new() { Label = "ยกเลิกการสั่งซื้อ", English = "Cancel purchase", BaseRoute = "/cancel-po", RefTable = "CancelPO", IsQuotation = false, IsPurchase = true, HasReserveRef = true, TableId = 87 };
     public static readonly OrderDocKind ReceiptBuy = new() { Label = "ใบเสร็จรับเงิน/ชำระเงิน(ซื้อ)", English = "Purchase receipt", BaseRoute = "/receipt-buy", RefTable = "ReceiptBuy", IsQuotation = false, IsPurchase = true, TableId = 70 };
     public static readonly OrderDocKind AddCreditBuy = new() { Label = "ตั้งลูกหนี้(ซื้อ)", English = "Purchase debit note", BaseRoute = "/add-credit-buy", RefTable = "AddCreditBuy", IsQuotation = false, IsPurchase = true, UsesLocation = true, HasStockType = true, TableId = 61 };
     public static readonly OrderDocKind ReduceCreditBuy = new() { Label = "บันทึกลดหนี้(ซื้อ)", English = "Purchase credit note", BaseRoute = "/reduce-credit-buy", RefTable = "ReduceCreditBuy", IsQuotation = false, IsPurchase = true, UsesLocation = true, HasStockType = true, TableId = 62 };

@@ -37,6 +37,8 @@ public class QuotationService : IQuotationService
     protected virtual bool HasTaxLines => false;
     /// <summary>Claim documents carry the symptom / claim result on the header and on each line (ClaimRemark / ClaimResult).</summary>
     protected virtual bool HasClaim => false;
+    /// <summary>Purchase order / cancel-PO made from reserve documents: the reserves' MakePOStatus follows the quantities ordered.</summary>
+    protected virtual bool UpdatesReserve => false;
     /// <summary>Claim / expose may be made from a source that is already closed (e.g. a cash invoice).</summary>
     protected virtual bool AllowClosedSource => false;
     /// <summary>Buy-side invoice: a cash document is paid at once (PayTotal = GrandTotal, status Close).</summary>
@@ -354,6 +356,7 @@ public class QuotationService : IQuotationService
             e.Total = c.Total; e.DiscountPercen = c.DiscountPercen.GetValueOrDefault(); e.DiscountAmount = c.DiscountAmount.GetValueOrDefault();
             e.VatPercen = c.VatPercen; e.VatAmount = c.VatAmount; e.IsEditVat = c.IsEditVat.GetValueOrDefault(); e.GrandTotal = c.GrandTotal;
             e.IsInActive = c.IsInActive.GetValueOrDefault(); e.IsNotPass = c.IsNotPass.GetValueOrDefault();
+            if (UpdatesReserve && isNew && c.RefReserveIds.Count > 0) e.IsMakePO = 1;
             if (HasClaim) { e.ClaimRemark = c.ClaimRemark?.Trim() ?? ""; e.ClaimResult = c.ClaimResult?.Trim() ?? ""; }
             if (HasTaxLines)
             {
@@ -399,6 +402,15 @@ public class QuotationService : IQuotationService
                         ProductListRefId4 = 0, ProductListRefId5 = 0, ProductListUnitRef1 = 0, ProductListUnitRef2 = 0, ProductListUnitRef3 = 0,
                         ProductListUnitRef4 = 0, ProductListUnitRef5 = 0, ClaimRemark = "", ClaimResult = ""
                     };
+                    if (UpdatesReserve)
+                    {
+                        // line-level link to the reserve lines this order line was made from (up to 5 when merged)
+                        row.ProductListRefId = l.ProductListRefId ?? 0; row.ProductListRefId2 = l.ProductListRefId2 ?? 0; row.ProductListRefId3 = l.ProductListRefId3 ?? 0;
+                        row.ProductListRefId4 = l.ProductListRefId4 ?? 0; row.ProductListRefId5 = l.ProductListRefId5 ?? 0;
+                        row.ProductListUnitRef1 = l.ProductListUnitRef1 ?? 0; row.ProductListUnitRef2 = l.ProductListUnitRef2 ?? 0; row.ProductListUnitRef3 = l.ProductListUnitRef3 ?? 0;
+                        row.ProductListUnitRef4 = l.ProductListUnitRef4 ?? 0; row.ProductListUnitRef5 = l.ProductListUnitRef5 ?? 0;
+                        row.IsMerge = l.IsMerge ?? 0;
+                    }
                     db.OrderLines.Add(row);
                 }
                 savedRows.Add(row);
@@ -430,6 +442,14 @@ public class QuotationService : IQuotationService
     /// <summary>Hook after a successful save (e.g. link a converted document to its source).</summary>
     protected virtual async Task OnSavedAsync(OrderHeader order, bool isNew, CancellationToken ct)
     {
+        if (UpdatesReserve)
+        {
+            await using var rdb = await _dbFactory.CreateDbContextAsync(ct);
+            if (isNew)
+                foreach (var rid in order.RefReserveIds.Distinct())
+                    await rdb.Database.ExecuteSqlRawAsync("INSERT INTO OrdersRef (OrderID, RefOrderID, RefReserveID, IsDelete) VALUES ({0}, 0, {1}, 0)", new object[] { order.OrderId, rid }, ct);
+            await MakePoFlow.UpdateReservesOfAsync(rdb, order.OrderId, ct);
+        }
         if (order.RefOrderIds.Count == 0) return;
         // an edited stock-in changes the received quantities, so its source PO status is refreshed again
         if (!isNew && StockMode != 4) return;
@@ -461,6 +481,14 @@ public class QuotationService : IQuotationService
             "WHERE r.OrderID = {0} AND r.IsDelete = 0 AND o.IsDelete = 0 ORDER BY o.OrderCode", o.OrderId).ToListAsync(ct);
         o.RefOrderIds = refs.Select(x => x.RefOrderId).ToList();
         o.RefOrderCodes = string.Join(", ", refs.Select(x => x.OrderCode));
+        if (UpdatesReserve)
+        {
+            var rs = await db.Database.SqlQueryRaw<OrderRefRow>(
+                "SELECT r.RefReserveID AS RefOrderId, o.OrderCode AS OrderCode FROM OrdersRef r INNER JOIN Orders o ON o.OrderID = r.RefReserveID " +
+                "WHERE r.OrderID = {0} AND r.IsDelete = 0 AND o.IsDelete = 0 ORDER BY o.OrderCode", o.OrderId).ToListAsync(ct);
+            o.RefReserveIds = rs.Select(x => x.RefOrderId).ToList();
+            o.RefReserveCodes = string.Join(", ", rs.Select(x => x.OrderCode));
+        }
     }
 
     private static string SourceRefTable(long tableId) => tableId switch { 35 => "Quotation", 53 => "Reserve", 34 => "SellOrders", 39 => "Invoice", 41 => "Shiping", 73 => "Borrow", 111 => "InvoiceOnline", 116 => "InvoiceAbb", 48 => "PurchaseOrder", 58 => "InvoiceBuy", 74 => "ShipingBuy", 54 => "AddCredit", 55 => "ReduceCredit", 67 => "Claim", 68 => "ClaimOut", 101 => "ClaimResult", _ => "" };
@@ -528,9 +556,12 @@ public class QuotationService : IQuotationService
             await ApplySerialsAsync(db, e, [], [], e.StockType ?? "", "", ct);
         // legacy: deleting a converted document re-opens its source documents
         if (HasTaxLines) await TaxOrderStore.DeleteAllAsync(db, orderId, ct);
+        List<long> reserves = [];
+        if (UpdatesReserve) reserves = await db.Database.SqlQueryRaw<long>("SELECT RefReserveID AS Value FROM OrdersRef WHERE OrderID = {0} AND RefReserveID > 0", orderId).ToListAsync(ct);
         var sources = await db.Database.SqlQueryRaw<long>("SELECT RefOrderID AS Value FROM OrdersRef WHERE OrderID = {0} AND IsDelete = 0", orderId).ToListAsync(ct);
         await db.Database.ExecuteSqlRawAsync("DELETE FROM OrdersRef WHERE OrderID = {0}", new object[] { orderId }, ct);
         foreach (var src in sources) await SetSourceStatusAsync(db, src, ct);
+        foreach (var rid in reserves) await MakePoFlow.UpdateReserveStatusAsync(db, rid, ct);
         await tr.CommitAsync(ct);
     }
 
