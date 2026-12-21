@@ -1,0 +1,88 @@
+@page "/commission-report"
+@rendermode InteractiveServer
+@using UB.Web.Services.Reports
+@inject ICommissionReportService Service
+
+<PageTitle>รายงานคอมมิชชั่น</PageTitle>
+<MasterPage Wide="true" Title="รายงานคอมมิชชั่น" Subtitle="ยอดคอมมิชชั่นตามช่วงวันที่ แยกตามพนักงานหรือทีม" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="วันที่ จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="แสดงตาม">
+                    <select class="ub-input" @bind="_byTeam"><option value="false">พนักงาน</option><option value="true">ทีม</option></select>
+                </MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+            @if (_all.Count > 0)
+            {
+                <div class="ub-master-form-grid">
+                    <MasterField Label="คอมมิชชั่น">
+                        <select class="ub-input" @bind="_commissionId">
+                            <option value="0">ทั้งหมด</option>
+                            @foreach (var c in _all.GroupBy(x => x.CommissionId).Select(g => g.First()).OrderBy(x => x.Subject)) { <option value="@c.CommissionId">@c.Subject</option> }
+                        </select>
+                    </MasterField>
+                    <MasterField Label="@(_shownByTeam ? "ทีม" : "พนักงาน")">
+                        <select class="ub-input" @bind="_partyId">
+                            <option value="0">ทั้งหมด</option>
+                            @if (_shownByTeam) { foreach (var t in _all.GroupBy(x => x.TerritoryId).Select(g => g.First()).OrderBy(x => x.TerritoryName)) { <option value="@t.TerritoryId">@t.TerritoryName</option> } }
+                            else { foreach (var e in _all.GroupBy(x => x.EmpId).Select(g => g.First()).OrderBy(x => x.EmpName)) { <option value="@e.EmpId">@e.EmpName</option> } }
+                        </select>
+                    </MasterField>
+                </div>
+            }
+        </MasterCard>
+        <MasterCard Title="@("พบ " + Filtered.Count().ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (!Filtered.Any()) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+            else
+            {
+                <div class="ub-master-table-wrap"><table class="ub-master-table">
+                    <thead>
+                        <tr>
+                            @if (_shownByTeam) { <th>ชื่อทีมงาน</th> }
+                            <th>ชื่อคอมมิชชัน</th><th>พนักงาน</th>
+                            <th style="text-align:right">@(_shownByTeam ? "ยอดขายบุคคล" : "ยอดขายรวม")</th>
+                            @if (_shownByTeam) { <th style="text-align:right">คอมมิชชันบุคคล</th><th style="text-align:right">ยอดขายทีม</th> }
+                            <th style="text-align:right">@(_shownByTeam ? "คอมมิชชันทีม" : "ยอดคอมมิชชัน")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var r in Filtered)
+                    {
+                        <tr>
+                            @if (_shownByTeam) { <td>@r.TerritoryName</td> }
+                            <td>@r.Subject</td><td>@r.EmpName</td>
+                            <td style="text-align:right">@r.EmpTotal.ToString("N2")</td>
+                            @if (_shownByTeam) { <td style="text-align:right">@r.EmpComm.ToString("N2")</td><td style="text-align:right">@r.GroupTotal.ToString("N2")</td> }
+                            <td style="text-align:right">@r.Commission.ToString("N2")</td>
+                        </tr>
+                    }
+                    </tbody>
+                    <tfoot><tr><td colspan="@(_shownByTeam ? 6 : 3)" style="text-align:right"><b>รวม</b></td><td style="text-align:right"><b>@Filtered.Sum(x => x.Commission).ToString("N2")</b></td></tr></tfoot>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<CommissionReportRow> _all = [];
+    private DateTime _from = DateTime.Today.AddMonths(-1), _to = DateTime.Today.AddDays(7);
+    private bool _byTeam, _shownByTeam, _loading;
+    private long _commissionId, _partyId;
+    private string? _error;
+
+    private IEnumerable<CommissionReportRow> Filtered => _all
+        .Where(x => (_commissionId == 0 || x.CommissionId == _commissionId) && (_partyId == 0 || (_shownByTeam ? x.TerritoryId : x.EmpId) == _partyId));
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true; _commissionId = 0; _partyId = 0;
+        try { _all = (await Service.GetAsync(_from, _to, _byTeam)).ToList(); _shownByTeam = _byTeam; }
+        catch (Exception ex) { _all = []; _error = ex.Message; }
+        _loading = false;
+    }
+}
