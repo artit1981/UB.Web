@@ -1,0 +1,67 @@
+@page "/approve-tx"
+@rendermode InteractiveServer
+@using UB.Web.Services.Approve
+@inject IApproveTxService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+
+<PageTitle>อนุมัติรายการ</PageTitle>
+<MasterPage Wide="true" Title="อนุมัติรายการ" Subtitle="เอกสารที่รออนุมัติ — เลือก 'อนุมัติ' หรือ 'ไม่อนุมัติ' แล้วกดบันทึก" Error="@_error">
+    <Actions>
+        @if (_canSave) { <MasterButton Text="บันทึก" Variant="Primary" Disabled="@(_saving || !_rows.Any(r => r.Decision != ""))" OnClick="SaveAsync" /> }
+    </Actions>
+    <ChildContent>
+        <MasterCard Title="@("รายการรออนุมัติ " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_message is not null) { <div class="ub-master-empty">@_message</div> }
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่มีรายการรออนุมัติ</div> }
+            else
+            {
+                <div class="ub-master-table-wrap"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr><th>ประเภทเอกสาร</th><th>เลขที่เอกสาร</th><th>วันที่</th><th style="text-align:right">ยอดเงิน</th><th>ประเภทการอนุมัติ</th><th>หมายเหตุ</th><th>ผลการอนุมัติ</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td>@r.OrderType</td><td>@r.OrderCode</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td>
+                            <td style="text-align:right">@r.OrderAmount.ToString("N2")</td>
+                            <td>@(r.ApproveType == 1 ? "อนุมัติเอกสาร" : "วงเงิน")</td>
+                            <td><input class="ub-input" maxlength="500" @bind="r.Remark" /></td>
+                            <td><select class="ub-input" @bind="r.Decision"><option value="">รออนุมัติ</option><option value="Approve">อนุมัติ</option><option value="NotApprove">ไม่อนุมัติ</option></select></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<ApproveTxRow> _rows = [];
+    private bool _loading, _saving, _canSave;
+    private string? _error, _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/approve-tx");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canSave = p.CanAdd || p.CanEdit;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try { _rows = (await Service.GetPendingAsync()).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null; _message = null; _saving = true;
+        try { var n = await Service.SaveAsync(_rows); _message = $"อนุมัติรายการทั้งหมด {n:N0} รายการ"; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+}

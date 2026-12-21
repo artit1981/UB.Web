@@ -556,6 +556,29 @@ public class QuotationService : IQuotationService
         if (e is null) return;
         e.IsDelete = 1; e.ModifiedBy = uid; e.ModifiedTime = DateTime.Now;
         await db.SaveChangesAsync(ct);
+        await ReleaseDocumentAsync(db, e, orderId, uid, ct);
+        await tr.CommitAsync(ct);
+    }
+
+    /// <summary>
+    /// Legacy ModeNotApprove (ApproveTX → "ไม่อนุมัติ"): the document stays but is released exactly like a deleted one
+    /// (stock returned, source documents re-opened) and gets status NotApprove. No menu permission check: the caller is the approver.
+    /// </summary>
+    public virtual async Task NotApproveAsync(long orderId, CancellationToken ct = default)
+    {
+        var uid = await CurrentUserIdAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await using var tr = await db.Database.BeginTransactionAsync(ct);
+        var e = await db.OrderHeaders.FirstOrDefaultAsync(x => x.OrderId == orderId && x.TableId == TableId && (x.IsDelete ?? 0) == 0, ct);
+        if (e is null) return;
+        e.OrderStatus = "NotApprove"; e.ModifiedBy = uid; e.ModifiedTime = DateTime.Now;
+        await db.SaveChangesAsync(ct);
+        await ReleaseDocumentAsync(db, e, orderId, uid, ct);
+        await tr.CommitAsync(ct);
+    }
+
+    private async Task ReleaseDocumentAsync(UBDbContext db, OrderHeader e, long orderId, long uid, CancellationToken ct)
+    {
         if (StockMode > 0 && (e.IsCancel ?? 0) == 0)
         {
             // legacy ModeDelete: the stock taken by the document is returned
@@ -573,7 +596,6 @@ public class QuotationService : IQuotationService
         await db.Database.ExecuteSqlRawAsync("DELETE FROM OrdersRef WHERE OrderID = {0}", new object[] { orderId }, ct);
         foreach (var src in sources) await SetSourceStatusAsync(db, src, ct);
         foreach (var rid in reserves) await MakePoFlow.UpdateReserveStatusAsync(db, rid, ct);
-        await tr.CommitAsync(ct);
     }
 
     // ---- serial numbers (legacy OrderSDAO.SaveProductList / SnDAO) ----
