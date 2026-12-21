@@ -51,6 +51,7 @@ public static class MenuRouteRegistry
             ["ClaimReturn"] = "/claim-return", ["ClaimReturnBar"] = "/claim-return", ["เคลม(ส่งคืน)"] = "/claim-return",
             ["InformPrice"] = "/inform-price", ["InformPriceBar"] = "/inform-price", ["ระบบแจ้งราคาขาย"] = "/inform-price",
             ["InformPricePro"] = "/inform-price-pro", ["InformPriceProBar"] = "/inform-price-pro", ["กำหนดราคาสินค้า"] = "/inform-price-pro",
+            ["InformPriceBuy"] = "/inform-price-buy", ["InformPriceBuyBar"] = "/inform-price-buy", ["ระบบแจ้งราคาซื้อ"] = "/inform-price-buy",
             ["ReceiptHis"] = "/report/receipt-history", ["ReceiptHisBar"] = "/report/receipt-history", ["ประวัติการรับชำระ"] = "/report/receipt-history",
             ["Overdue"] = "/overdue", ["OverdueBar"] = "/overdue", ["Overdue Bill"] = "/overdue",
             ["OrderSellHis"] = "/report/sell-history", ["OrderSellHisBar"] = "/report/sell-history", ["ประวัติการขาย"] = "/report/sell-history",

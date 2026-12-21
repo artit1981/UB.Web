@@ -1,0 +1,109 @@
+@page "/inform-price-buy/edit"
+@page "/inform-price-buy/edit/{AgencyId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.InformPrice
+@inject IInformPriceBuyService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject UB.Web.Services.Master.IBasicMasterService BasicMaster
+@inject NavigationManager Navigation
+
+<PageTitle>แจ้งราคาซื้อ</PageTitle>
+<MasterPage Wide="true" Title="แจ้งราคาซื้อ" Subtitle="ติ๊กเลือกสินค้าที่ต้องการแจ้งราคา แล้วกรอกราคา จากนั้นกดบันทึก" Error="@_error">
+    <Actions>
+        <div style="display:flex;gap:12px">
+            @if (_canSave) { <MasterButton Text="บันทึก" Variant="Primary" Disabled="@_saving" OnClick="SaveAsync" /> }
+            <MasterButton Text="กลับ" OnClick="Back" />
+        </div>
+    </Actions>
+    <ChildContent>
+        <MasterCard Title="เจ้าหนี้ / ตัวกรองสินค้า">
+            <div class="ub-master-form-grid">
+                <MasterField Label="เจ้าหนี้">
+                    <select class="ub-input" @bind="_customerId" disabled="@(AgencyId > 0)">
+                        <option value="0">-- เลือก --</option>
+                        @foreach (var c in _customers) { <option value="@c.Id">@c.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="กลุ่มสินค้า">
+                    <select class="ub-input" @bind="_groupId">
+                        <option value="0">ทั้งหมด</option>
+                        @foreach (var g in _groups) { <option value="@g.Id">@g.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="รหัส / ชื่อสินค้า"><input class="ub-input" @bind="_search" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadRowsAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        <MasterCard Title="@("สินค้า " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_rows.Count == 0) { <div class="ub-master-empty">@(_loading ? "กำลังโหลดข้อมูล..." : "เลือกเจ้าหนี้แล้วกดค้นหา")</div> }
+            else
+            {
+                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="width:100%;table-layout:fixed;font-size:12px">
+                    <colgroup><col style="width:36px" /><col style="width:120px" /><col /><col style="width:70px" /><col style="width:100px" /><col style="width:80px" /><col style="width:80px" /><col style="width:80px" /><col style="width:110px" /><col style="width:110px" /></colgroup>
+                    <thead><tr><th></th><th>รหัส</th><th>ชื่อสินค้า</th><th>คงเหลือ</th><th>ราคามาตรฐาน</th><th>ราคา 1</th><th>ราคา 2</th><th>ราคา 3</th><th>ราคาแจ้ง</th><th>ส่วนลด</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td><input type="checkbox" @bind="r.Selected" /></td>
+                            <td>@r.ProductCode</td><td style="white-space:normal">@r.ProductName</td>
+                            <td>@r.Stock.ToString("N0")</td><td>@r.PriceStandard.ToString("N2")</td>
+                            <td>@r.Price1.ToString("N2")</td><td>@r.Price2.ToString("N2")</td><td>@r.Price3.ToString("N2")</td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.PriceInform" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.Discount" /></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long AgencyId { get; set; }
+    private List<CustomerLookupOption> _customers = [], _groups = [];
+    private List<InformPriceBuyRow> _rows = [];
+    private long _customerId, _groupId;
+    private string _search = "";
+    private string? _error;
+    private bool _loading, _saving, _canSave;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/inform-price-buy");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canSave = p.CanAdd || p.CanEdit;
+        try
+        {
+            _customers = (await Service.GetAgencyOptionsAsync()).ToList();
+            _groups = (await BasicMaster.GetListAsync("ProductGroup", true))
+                .Select(x => new CustomerLookupOption { Id = x.Id, Text = string.IsNullOrWhiteSpace(x.CodeThai) ? x.CodeEng : x.CodeThai }).ToList();
+            if (AgencyId > 0) { _customerId = AgencyId; await LoadRowsAsync(); }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadRowsAsync()
+    {
+        _error = null;
+        if (_customerId == 0) { _error = "กรุณาระบุเจ้าหนี้"; return; }
+        _loading = true;
+        try { _rows = (await Service.GetRowsAsync(_customerId, _groupId, _search)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        if (_customerId == 0) { _error = "กรุณาระบุเจ้าหนี้"; return; }
+        _saving = true;
+        try { await Service.SaveAsync(_customerId, _rows); await LoadRowsAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+
+    private void Back() => Navigation.NavigateTo("/inform-price-buy");
+}

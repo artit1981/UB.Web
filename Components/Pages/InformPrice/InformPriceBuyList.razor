@@ -1,0 +1,70 @@
+@page "/inform-price-buy"
+@rendermode InteractiveServer
+@using UB.Web.Services.InformPrice
+@using UB.Web.Components.Shared.Master
+@inject IInformPriceBuyService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject NavigationManager Navigation
+<PageTitle>ระบบแจ้งราคาซื้อ</PageTitle>
+<MasterListPage Title="ระบบแจ้งราคาซื้อ" Subtitle="ราคาซื้อที่เจ้าหนี้แจ้งมาแต่ละราย" Error="@_error" Loading="@_loading" ItemCount="@_items.Count" EnablePagination="false">
+    <Actions><MasterButton OnClick="LoadAsync">รีเฟรช</MasterButton>@if (_canAdd) { <MasterButton Variant="Primary" OnClick="Add">+ เพิ่ม</MasterButton> }</Actions>
+    <SearchContent><input class="ub-input" placeholder="รหัส / ชื่อเจ้าหนี้" @bind="_search" @bind:event="oninput" @onkeydown="KeyDown" /></SearchContent>
+    <FilterActions><MasterButton Variant="Primary" OnClick="LoadAsync">ค้นหา</MasterButton></FilterActions>
+    <TableContent>
+        @if (_items.Count == 0) { <div class="ub-master-empty">@(_loading ? "กำลังโหลดข้อมูล..." : "ไม่พบข้อมูล")</div> }
+        else
+        {
+            <div class="ub-master-table-wrap"><table class="ub-master-table">
+                <thead><tr><th>รหัส</th><th>เจ้าหนี้</th><th>จัดการ</th></tr></thead>
+                <tbody>
+                @foreach (var x in _items)
+                {
+                    <tr><td>@x.Code</td><td class="ub-master-name">@x.Name</td>
+                        <td><div class="ub-master-row-actions">
+                            @if (_canEdit) { <MasterButton Text="แก้ไข" Small="true" OnClick="() => Edit(x.Id)" /> }
+                            @if (_canDelete) { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => _delete = x" /> }
+                        </div></td></tr>
+                }
+                </tbody>
+            </table></div>
+        }
+    </TableContent>
+</MasterListPage>
+@if (_delete is not null) { <MasterDeleteDialog Visible="true" ItemName="@_delete.Name" Busy="@_deleting" OnConfirm="ConfirmDelete" OnCancel="() => _delete = null" /> }
+
+@code {
+    private List<InformPriceBuyAgency> _items = [];
+    private InformPriceBuyAgency? _delete;
+    private string _search = "";
+    private string? _error;
+    private bool _loading, _deleting, _canAdd, _canEdit, _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/inform-price-buy");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canAdd = p.CanAdd; _canEdit = p.CanEdit; _canDelete = p.CanDelete;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true; _error = null;
+        try { _items = (await Service.GetAgenciesAsync(_search)).ToList(); }
+        catch (Exception ex) { _error = ex.Message; }
+        _loading = false;
+    }
+
+    private async Task KeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Enter") await LoadAsync(); }
+    private void Add() => Navigation.NavigateTo("/inform-price-buy/edit");
+    private void Edit(long id) => Navigation.NavigateTo($"/inform-price-buy/edit/{id}");
+
+    private async Task ConfirmDelete()
+    {
+        if (_delete is null) return;
+        _deleting = true;
+        try { await Service.DeleteAsync(_delete.Id); _delete = null; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        _deleting = false;
+    }
+}
