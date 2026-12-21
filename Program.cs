@@ -232,6 +232,7 @@ builder.Services.AddScoped<UB.Web.Services.Quotation.IPurchaseOrderService, UB.W
 builder.Services.AddScoped<UB.Web.Services.Quotation.ICancelPoService, UB.Web.Services.SalesOrder.CancelPoService>();
 builder.Services.AddScoped<UB.Web.Services.Stock.IMakePoService, UB.Web.Services.Stock.MakePoService>();
 builder.Services.AddScoped<UB.Web.Models.Quotation.OrderDraftStore>();
+builder.Services.AddScoped<UB.Web.Services.InformPrice.IInformPriceService, UB.Web.Services.InformPrice.InformPriceService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IStockInService, UB.Web.Services.Stock.StockInService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IBorrowService, UB.Web.Services.SalesOrder.BorrowService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceOnlineService, UB.Web.Services.SalesOrder.InvoiceOnlineService>();
