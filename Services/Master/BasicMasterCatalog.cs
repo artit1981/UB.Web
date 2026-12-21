@@ -171,6 +171,15 @@ public static class BasicMasterCatalog
                 Title = "หมายเหตุใบเสนอราคา",
                 Subtitle = "จัดการข้อมูลหมายเหตุใบเสนอราคา",
                 SearchPlaceholder = "ค้นหารหัส / ชื่อ"
+            },
+            ["ProductGuarantee"] = new()
+            {
+                Key = "ProductGuarantee",
+                // Legacy MasterType 121: the table name comes from Menu.TableName.
+                MenuId = 121,
+                Title = "รับประกันสินค้า",
+                Subtitle = "จัดการข้อมูลระยะเวลารับประกันสินค้า",
+                SearchPlaceholder = "ค้นหารหัส / ชื่อ"
             }
         };
 

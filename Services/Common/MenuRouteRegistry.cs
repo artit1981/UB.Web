@@ -114,6 +114,7 @@ public static class MenuRouteRegistry
             ["QuotationBar"] = "/quotation",
             ["QuotationControl"] = "/quotation",
             ["ใบเสนอราคา"] = "/quotation",
+            ["ProductGuarantee"] = "/master/product-guarantee", ["ProductGuaranteeBar"] = "/master/product-guarantee", ["รับประกันสินค้า"] = "/master/product-guarantee",
             ["QuotationRemark"] = "/master/quotation-remark",
             ["QuotationRemarkBar"] = "/master/quotation-remark",
             ["QuotationRemarkControl"] = "/master/quotation-remark",
