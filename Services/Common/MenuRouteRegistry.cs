@@ -55,6 +55,7 @@ public static class MenuRouteRegistry
             ["Commission"] = "/commission", ["CommissionBar"] = "/commission", ["คอมมิชชั่น"] = "/commission",
             ["CommissionReport"] = "/commission-report", ["CommissionReportBar"] = "/commission-report", ["รายงานคอมมิชชั่น"] = "/commission-report",
             ["ShippingRecord"] = "/shipping-record", ["ShippingRecordBar"] = "/shipping-record", ["การบันทึกส่งของ"] = "/shipping-record",
+            ["ShippingRec2"] = "/shipping-record2", ["ShippingRecord2Bar"] = "/shipping-record2", ["เพิ่มงานส่งของ"] = "/shipping-record2",
             ["ReceiptHis"] = "/report/receipt-history", ["ReceiptHisBar"] = "/report/receipt-history", ["ประวัติการรับชำระ"] = "/report/receipt-history",
             ["Overdue"] = "/overdue", ["OverdueBar"] = "/overdue", ["Overdue Bill"] = "/overdue",
             ["OrderSellHis"] = "/report/sell-history", ["OrderSellHisBar"] = "/report/sell-history", ["ประวัติการขาย"] = "/report/sell-history",

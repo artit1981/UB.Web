@@ -57,6 +57,33 @@ public interface IShippingRecordService
     Task<IReadOnlyList<ShippingSummaryRow>> GetSummaryAsync(DateTime from, DateTime to, CancellationToken ct = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetShipperOptionsAsync(CancellationToken ct = default);
     Task<int> AssignAsync(IEnumerable<ShippingRecordRow> rows, ShippingAssign a, CancellationToken ct = default);
+
+    // ---- ShippingRec2: manual delivery jobs (menu "เพิ่มงานส่งของ", route /shipping-record2) ----
+    Task<IReadOnlyList<ShippingRecordRow>> GetJobsAsync(DateTime from, DateTime to, CancellationToken ct = default);
+    Task<IReadOnlyList<ShippingSummaryRow>> GetJobSummaryAsync(DateTime from, DateTime to, CancellationToken ct = default);
+    Task<IReadOnlyList<CustomerLookupOption>> GetEmployeeOptionsAsync(CancellationToken ct = default);
+    Task<ShippingJob?> GetJobAsync(long id, CancellationToken ct = default);
+    Task<long> SaveJobAsync(ShippingJob job, CancellationToken ct = default);
+    Task<int> AssignJobsAsync(IEnumerable<ShippingRecordRow> rows, ShippingAssign a, CancellationToken ct = default);
+}
+
+public sealed class ShippingJob
+{
+    public long OrderId { get; set; }
+    public string OrderCode { get; set; } = "";
+    public DateTime OrderDate { get; set; } = DateTime.Today;
+    public string CusName { get; set; } = "";
+    public decimal GrandTotal { get; set; }
+    public string ReceiptCode { get; set; } = "";
+    public string BillCode { get; set; } = "";
+    public long EmpId { get; set; }
+    public string? Remark { get; set; }
+    // read-only on the edit screen (shown in the legacy "การบันทึกส่งของ" group)
+    public string ShippingEmp { get; set; } = "";
+    public string ShippingPeriod { get; set; } = "";
+    public string ShippingMethod { get; set; } = "";
+    public string ShippingStatus { get; set; } = "";
+    public DateTime? AssignDate { get; set; }
 }
 
 /// <summary>
@@ -73,8 +100,11 @@ public sealed class ShippingRecordService : IShippingRecordService
     public ShippingRecordService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission, AuthenticationStateProvider auth)
     { _dbFactory = dbFactory; _permission = permission; _auth = auth; }
 
+    private const string JobRoute = "/shipping-record2";
     private async Task<MenuItemModel> RequireAsync()
         => await _permission.GetAsync(Route) ?? throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้");
+    private async Task<MenuItemModel> RequireJobAsync()
+        => await _permission.GetAsync(JobRoute) ?? throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้");
 
     private sealed class Row
     {
@@ -187,6 +217,107 @@ public sealed class ShippingRecordService : IShippingRecordService
                 "UPDATE " + table + " SET ShippingPeriod = {0}, ShippingMethod = {1}, ShippingStatus = {2}, ShippingRemark = {3}, ShippingEmpID = {4}, AssignEmpID = {5}, AssignDate = {6} WHERE OrderID = {7}",
                 new object[] { a.Period, a.Method, a.Status, a.Remark?.Trim() ?? "", a.ShippingEmpId, uid, a.AssignDate.Date, r.OrderId }, ct);
         }
+        await tx.CommitAsync(ct);
+        return picked.Count;
+    }
+
+    // ---------------- ShippingRec2 ----------------
+    private sealed class JobRow
+    {
+        public long OrderId { get; set; } public string? OrderCode { get; set; } public DateTime? OrderDate { get; set; } public string? CusName { get; set; }
+        public decimal GrandTotal { get; set; } public string? ReceiptCode { get; set; } public string? BillCode { get; set; } public long EmpId { get; set; } public string? Remark { get; set; }
+        public string? ShippingEmp { get; set; } public string? ShippingPeriod { get; set; } public string? ShippingMethod { get; set; } public string? ShippingStatus { get; set; } public DateTime? AssignDate { get; set; }
+    }
+
+    public async Task<IReadOnlyList<ShippingRecordRow>> GetJobsAsync(DateTime from, DateTime to, CancellationToken ct = default)
+    {
+        await RequireJobAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.Database.SqlQueryRaw<Row>(
+            "SELECT CAST(s.OrderID AS bigint) AS OrderId, s.OrderCode, s.OrderDate, '' AS CustomerCode, s.CusName AS Customer, '' AS OrderStatus, " +
+            "CAST(ISNULL(s.GrandTotal, 0) AS decimal(18,4)) AS GrandTotal, s.ReceiptCode, s.BillCode, e.Title + e.Firstname + ' ' + e.LastName AS EmpName, s.AssignDate, " +
+            "s.ShippingPeriod, s.ShippingMethod, se.Title + se.Firstname + ' ' + se.LastName AS ShippingEmp, s.ShippingStatus, s.ShippingRemark " +
+            "FROM ShippingRec2 s LEFT OUTER JOIN Employee e ON s.EmpID = e.EmpID LEFT OUTER JOIN Employee se ON s.ShippingEmpID = se.EmpID " +
+            "WHERE s.OrderDate BETWEEN {0} AND {1} ORDER BY s.OrderID", from.Date, to.Date).ToListAsync(ct);
+        return rows.Select(r => Map(r, 2)).ToList();
+    }
+
+    public async Task<IReadOnlyList<ShippingSummaryRow>> GetJobSummaryAsync(DateTime from, DateTime to, CancellationToken ct = default)
+    {
+        await RequireJobAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.Database.SqlQueryRaw<SumRow>(
+            "SELECT ShippingEmp, CAST(SUM(SuccessCount) AS int) AS SuccessCount, CAST(SUM(NotSuccessCount) AS int) AS NotSuccessCount, CAST(SUM(SomeCount) AS int) AS SomeCount, CAST(SUM(InProcessCount) AS int) AS InProcessCount FROM (" +
+            "SELECT se.Title + se.Firstname + ' ' + se.LastName AS ShippingEmp, " +
+            "CASE WHEN o.ShippingStatus = N'สำเร็จ' THEN 1 ELSE 0 END AS SuccessCount, CASE WHEN o.ShippingStatus = N'ไม่สำเร็จ' THEN 1 ELSE 0 END AS NotSuccessCount, " +
+            "CASE WHEN o.ShippingStatus = N'สำเร็จบางส่วน' THEN 1 ELSE 0 END AS SomeCount, CASE WHEN o.ShippingStatus = N'กำลังดำเนินการ' THEN 1 ELSE 0 END AS InProcessCount " +
+            "FROM ShippingRec2 o LEFT OUTER JOIN Employee se ON o.ShippingEmpID = se.EmpID WHERE o.ShippingEmpID > 0 AND o.OrderDate BETWEEN {0} AND {1}) tmp " +
+            "GROUP BY ShippingEmp ORDER BY ShippingEmp", from.Date, to.Date).ToListAsync(ct);
+        return rows.Select(r => new ShippingSummaryRow { ShippingEmp = (r.ShippingEmp ?? "").Trim(), SuccessCount = r.SuccessCount, NotSuccessCount = r.NotSuccessCount, SomeCount = r.SomeCount, InProcessCount = r.InProcessCount }).ToList();
+    }
+
+    public async Task<IReadOnlyList<CustomerLookupOption>> GetEmployeeOptionsAsync(CancellationToken ct = default)
+    {
+        await RequireJobAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.Database.SqlQueryRaw<OptRow>(
+            "SELECT CAST(EmpID AS bigint) AS Id, " + Person + " AS Text FROM Employee WHERE IsDelete = 0 AND IsInActive = 0 ORDER BY Firstname").ToListAsync(ct);
+        return rows.Select(r => new CustomerLookupOption { Id = r.Id, Text = (r.Text ?? "").Trim() }).ToList();
+    }
+
+    public async Task<ShippingJob?> GetJobAsync(long id, CancellationToken ct = default)
+    {
+        await RequireJobAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var r = (await db.Database.SqlQueryRaw<JobRow>(
+            "SELECT CAST(s.OrderID AS bigint) AS OrderId, s.OrderCode, s.OrderDate, s.CusName, CAST(ISNULL(s.GrandTotal, 0) AS decimal(18,4)) AS GrandTotal, s.ReceiptCode, s.BillCode, " +
+            "CAST(ISNULL(s.EmpID, 0) AS bigint) AS EmpId, s.Remark, se.Title + se.Firstname + ' ' + se.LastName AS ShippingEmp, s.ShippingPeriod, s.ShippingMethod, s.ShippingStatus, s.AssignDate " +
+            "FROM ShippingRec2 s LEFT OUTER JOIN Employee se ON s.ShippingEmpID = se.EmpID WHERE s.OrderID = {0}", id).ToListAsync(ct)).FirstOrDefault();
+        if (r is null) return null;
+        return new ShippingJob
+        {
+            OrderId = r.OrderId, OrderCode = (r.OrderCode ?? "").Trim(), OrderDate = r.OrderDate ?? DateTime.Today, CusName = r.CusName ?? "", GrandTotal = r.GrandTotal,
+            ReceiptCode = r.ReceiptCode ?? "", BillCode = r.BillCode ?? "", EmpId = r.EmpId, Remark = r.Remark, ShippingEmp = (r.ShippingEmp ?? "").Trim(),
+            ShippingPeriod = r.ShippingPeriod ?? "", ShippingMethod = r.ShippingMethod ?? "", ShippingStatus = r.ShippingStatus ?? "", AssignDate = r.AssignDate
+        };
+    }
+
+    // legacy frmShipping2AddDTL: new rows get empty shipping fields, AssignEmpID = user, AssignDate = now (the legacy edit also blanked the shipping fields; here edit keeps them)
+    public async Task<long> SaveJobAsync(ShippingJob j, CancellationToken ct = default)
+    {
+        var p = await RequireJobAsync();
+        var isNew = j.OrderId == 0;
+        if (isNew ? !p.CanAdd : !p.CanEdit) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์บันทึกข้อมูล");
+        var uid = await UserIdAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        if (isNew)
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO ShippingRec2 (OrderID, OrderCode, OrderDate, CusName, GrandTotal, ReceiptCode, BillCode, EmpID, Remark, ShippingPeriod, ShippingMethod, ShippingStatus, ShippingRemark, ShippingEmpID, AssignEmpID, AssignDate) " +
+                "SELECT ISNULL(MAX(OrderID), 0) + 1, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, '', '', '', '', 0, {8}, {9} FROM ShippingRec2",
+                new object[] { j.OrderCode.Trim(), j.OrderDate.Date, j.CusName.Trim(), j.GrandTotal, j.ReceiptCode.Trim(), j.BillCode.Trim(), j.EmpId, j.Remark?.Trim() ?? "", uid, DateTime.Now }, ct);
+            return (await db.Database.SqlQueryRaw<OptRow>("SELECT CAST(MAX(OrderID) AS bigint) AS Id, '' AS Text FROM ShippingRec2").ToListAsync(ct)).First().Id;
+        }
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE ShippingRec2 SET OrderCode = {0}, OrderDate = {1}, CusName = {2}, GrandTotal = {3}, ReceiptCode = {4}, BillCode = {5}, EmpID = {6}, Remark = {7} WHERE OrderID = {8}",
+            new object[] { j.OrderCode.Trim(), j.OrderDate.Date, j.CusName.Trim(), j.GrandTotal, j.ReceiptCode.Trim(), j.BillCode.Trim(), j.EmpId, j.Remark?.Trim() ?? "", j.OrderId }, ct);
+        return j.OrderId;
+    }
+
+    public async Task<int> AssignJobsAsync(IEnumerable<ShippingRecordRow> rows, ShippingAssign a, CancellationToken ct = default)
+    {
+        var p = await RequireJobAsync();
+        if (!p.CanAdd && !p.CanEdit) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์บันทึกข้อมูล");
+        if (a.ShippingEmpId <= 0) throw new InvalidOperationException("กรุณาระบุผู้ส่ง");
+        var picked = rows.Where(r => r.Selected).ToList();
+        if (picked.Count == 0) throw new InvalidOperationException("กรุณาเลือกรายการ");
+        var uid = await UserIdAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        foreach (var r in picked)
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE ShippingRec2 SET ShippingPeriod = {0}, ShippingMethod = {1}, ShippingStatus = {2}, ShippingRemark = {3}, ShippingEmpID = {4}, AssignEmpID = {5}, AssignDate = {6} WHERE OrderID = {7}",
+                new object[] { a.Period, a.Method, a.Status, a.Remark?.Trim() ?? "", a.ShippingEmpId, uid, a.AssignDate.Date, r.OrderId }, ct);
         await tx.CommitAsync(ct);
         return picked.Count;
     }

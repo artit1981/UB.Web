@@ -1,0 +1,190 @@
+@page "/shipping-record2"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Shipping
+@inject IShippingRecordService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+
+<PageTitle>เพิ่มงานส่งของ</PageTitle>
+<MasterPage Wide="true" Title="เพิ่มงานส่งของ" Subtitle="ติ๊กเลือกรายการแล้วกำหนดผู้ส่ง ช่วงเวลา ลักษณะงาน และสถานะ" Error="@_error">
+    <Actions>
+        <div style="display:flex;gap:12px">
+            <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+            <MasterButton Text="สรุป" OnClick="ShowSummaryAsync" />
+            @if (_canAdd) { <MasterButton Text="+ เพิ่ม" OnClick="AddJob" /> }
+            @if (_canSave) { <MasterButton Text="Assign To" Variant="Primary" Disabled="@(!_rows.Any(r => r.Selected))" OnClick="OpenAssign" /> }
+        </div>
+    </Actions>
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="วันที่ จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        @if (_message is not null) { <div class="ub-master-empty">@_message</div> }
+        @if (_summary is not null)
+        {
+            <MasterCard Title="สรุปการส่งของ">
+                @if (_summary.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                else
+                {
+                    <div class="ub-master-table-wrap"><table class="ub-master-table">
+                        <thead><tr><th>ผู้ส่ง</th><th style="text-align:right">สำเร็จ</th><th style="text-align:right">ไม่สำเร็จ</th><th style="text-align:right">สำเร็จบางส่วน</th><th style="text-align:right">กำลังดำเนินการ</th></tr></thead>
+                        <tbody>@foreach (var s in _summary) { <tr><td>@s.ShippingEmp</td><td style="text-align:right">@s.SuccessCount</td><td style="text-align:right">@s.NotSuccessCount</td><td style="text-align:right">@s.SomeCount</td><td style="text-align:right">@s.InProcessCount</td></tr> }</tbody>
+                    </table></div>
+                }
+            </MasterCard>
+        }
+        @if (_job is not null)
+        {
+            <MasterCard Title="@(_job.OrderId == 0 ? "เพิ่มงานส่งของ" : "แก้ไขงานส่งของ")">
+                <div class="ub-master-form-grid">
+                    <MasterField Label="เลขที่"><input class="ub-input" maxlength="50" @bind="_job.OrderCode" /></MasterField>
+                    <MasterField Label="วันที่"><DateInput Value="_job.OrderDate" ValueChanged="d => _job.OrderDate = d ?? DateTime.Today" /></MasterField>
+                    <MasterField Label="ลูกค้า/รายการ"><input class="ub-input" maxlength="200" @bind="_job.CusName" /></MasterField>
+                    <MasterField Label="ยอดรวม"><input class="ub-input" type="number" step="0.01" @bind="_job.GrandTotal" /></MasterField>
+                    <MasterField Label="เลขที่ใบเสร็จ"><input class="ub-input" maxlength="50" @bind="_job.ReceiptCode" /></MasterField>
+                    <MasterField Label="เลขที่บิล"><input class="ub-input" maxlength="50" @bind="_job.BillCode" /></MasterField>
+                    <MasterField Label="ผู้รับผิดชอบ">
+                        <select class="ub-input" @bind="_job.EmpId"><option value="0">-- เลือก --</option>@foreach (var x in _employees) { <option value="@x.Id">@x.Text</option> }</select>
+                    </MasterField>
+                    <MasterField Label="หมายเหตุ"><input class="ub-input" maxlength="500" @bind="_job.Remark" /></MasterField>
+                </div>
+                @if (_job.OrderId > 0)
+                {
+                    <div class="ub-master-empty">การบันทึกส่งของ: ผู้ส่ง @_job.ShippingEmp | @_job.ShippingPeriod | @_job.ShippingMethod | @_job.ShippingStatus | Assign @_job.AssignDate?.ToString("dd/MM/yyyy") (แก้ไขผ่านปุ่ม Assign To)</div>
+                }
+                <div style="display:flex;gap:12px;margin-top:8px">
+                    <MasterButton Text="บันทึก" Variant="Primary" Disabled="@_saving" OnClick="SaveJobAsync" />
+                    <MasterButton Text="ยกเลิก" OnClick="() => _job = null" />
+                </div>
+            </MasterCard>
+        }
+        @if (_assigning)
+        {
+            <MasterCard Title="@("Assign To (" + _rows.Count(r => r.Selected) + " รายการ)")">
+                <div class="ub-master-form-grid">
+                    <MasterField Label="ผู้ส่ง">
+                        <select class="ub-input" @bind="_a.ShippingEmpId"><option value="0">-- เลือก --</option>@foreach (var s in _shippers) { <option value="@s.Id">@s.Text</option> }</select>
+                    </MasterField>
+                    <MasterField Label="วันที่ Assign"><DateInput Value="_a.AssignDate" ValueChanged="d => _a.AssignDate = d ?? DateTime.Today" /></MasterField>
+                    <MasterField Label="กำหนดเวลาส่ง"><select class="ub-input" @bind="_a.Period">@foreach (var x in Periods) { <option value="@x">@x</option> }</select></MasterField>
+                    <MasterField Label="ลักษณะงาน"><select class="ub-input" @bind="_a.Method">@foreach (var x in Methods) { <option value="@x">@x</option> }</select></MasterField>
+                    <MasterField Label="สถานะ"><select class="ub-input" @bind="_a.Status">@foreach (var x in Statuses) { <option value="@x">@x</option> }</select></MasterField>
+                    <MasterField Label="หมายเหตุ"><input class="ub-input" maxlength="500" @bind="_a.Remark" /></MasterField>
+                </div>
+                <div style="display:flex;gap:12px;margin-top:8px">
+                    <MasterButton Text="บันทึก" Variant="Primary" Disabled="@_saving" OnClick="SaveAssignAsync" />
+                    <MasterButton Text="ยกเลิก" OnClick="() => _assigning = false" />
+                </div>
+            </MasterCard>
+        }
+        <MasterCard Title="@("พบ " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+            else
+            {
+                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr><th></th><th>เลขที่</th><th>วันที่</th><th>รหัสลูกค้า</th><th>ลูกค้า</th><th>สถานะ</th><th style="text-align:right">ยอดรวม</th><th>เลขที่ใบเสร็จ</th><th>เลขที่บิล</th><th>ผู้รับผิดชอบ</th><th>วันที่ Assign</th><th>กำหนดเวลาส่ง</th><th>ลักษณะงาน</th><th>ชื่อผู้ส่ง</th><th>สถานะส่ง</th><th>หมายเหตุ</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td><input type="checkbox" @bind="r.Selected" /></td>
+                            <td>@r.OrderCode</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td><td>@r.CustomerCode</td><td>@r.Customer</td><td>@r.OrderStatus</td>
+                            <td style="text-align:right">@r.GrandTotal.ToString("N2")</td><td>@r.ReceiptCode</td><td>@r.BillCode</td><td>@r.EmpName</td>
+                            <td>@r.AssignDate?.ToString("dd/MM/yyyy")</td><td>@r.ShippingPeriod</td><td>@r.ShippingMethod</td><td>@r.ShippingEmp</td><td>@r.ShippingStatus</td><td>@r.ShippingRemark</td>
+                            <td>@if (_canEdit) { <MasterButton Text="แก้ไข" Small="true" OnClick="() => EditJob(r.OrderId)" /> }</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private static readonly string[] Periods = ["ช่วงเช้าเจ้าแรก", "ช่วง 9.00-12.00", "ช่วง 13.00-17.00", "ทั้งวัน"];
+    private static readonly string[] Methods = ["ส่งของ + วางบิล", "ส่งของ + เก็บเงินสด/โอน", "ส่งของ + เก็บเช็ค", "ส่งของ", "เก็บเงินสด/โอน", "เก็บเช็ค", "ส่งใบเสร็จ", "อื่นๆ ระบุ..."];
+    private static readonly string[] Statuses = ["สำเร็จ", "ไม่สำเร็จ", "สำเร็จบางส่วน", "กำลังดำเนินการ"];
+
+    private List<ShippingRecordRow> _rows = [];
+    private List<ShippingSummaryRow>? _summary;
+    private List<CustomerLookupOption> _shippers = [];
+    private ShippingAssign _a = new();
+    private DateTime _from = new(DateTime.Today.Year, 1, 1), _to = DateTime.Today;
+    private bool _loading, _saving, _canSave, _assigning, _canAdd, _canEdit;
+    private string? _error, _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/shipping-record2");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canSave = p.CanAdd || p.CanEdit; _canAdd = p.CanAdd; _canEdit = p.CanEdit;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true; _assigning = false;
+        try { _rows = (await Service.GetJobsAsync(_from, _to)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+
+    private async Task ShowSummaryAsync()
+    {
+        _error = null;
+        try { _summary = (await Service.GetJobSummaryAsync(_from, _to)).ToList(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private ShippingJob? _job;
+    private List<CustomerLookupOption> _employees = [];
+
+    private async Task OpenJobAsync(long id)
+    {
+        _error = null; _message = null; _assigning = false;
+        try
+        {
+            if (_employees.Count == 0) _employees = (await Service.GetEmployeeOptionsAsync()).ToList();
+            _job = id == 0 ? new ShippingJob() : await Service.GetJobAsync(id);
+            if (_job is null) _error = "ไม่พบข้อมูล";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+    private async Task AddJob() => await OpenJobAsync(0);
+    private async Task EditJob(long id) => await OpenJobAsync(id);
+
+    private async Task SaveJobAsync()
+    {
+        if (_job is null) return;
+        _error = null; _saving = true;
+        try { await Service.SaveJobAsync(_job); _job = null; _message = "บันทึกรายการสำเร็จ"; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+
+    private async Task OpenAssign()
+    {
+        _error = null; _message = null;
+        try
+        {
+            if (_shippers.Count == 0) _shippers = (await Service.GetShipperOptionsAsync()).ToList();
+            _a = new ShippingAssign { Period = Periods[3], Method = Methods[0], Status = Statuses[0], AssignDate = DateTime.Today };
+            _assigning = true;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task SaveAssignAsync()
+    {
+        _error = null; _saving = true;
+        try { var n = await Service.AssignJobsAsync(_rows, _a); _message = $"บันทึกรายการสำเร็จ {n:N0} รายการ"; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+}
