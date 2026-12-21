@@ -56,6 +56,7 @@ public static class MenuRouteRegistry
             ["ApproveUser"] = "/approve-user", ["ApproveUserBar"] = "/approve-user", ["ผู้อนุมัติ"] = "/approve-user",
             ["RecordCheque"] = "/record-cheque", ["RecordChequeBar"] = "/record-cheque", ["บันทึกเช็ค"] = "/record-cheque",
             ["CashRecord"] = "/cash-record", ["CashRecordBar"] = "/cash-record", ["บันทึกเงินสดย่อย"] = "/cash-record",
+            ["BankAccountRecord"] = "/bank-account-record", ["BankAccountRecordBar"] = "/bank-account-record", ["บันทึกยอดธนาคาร"] = "/bank-account-record",
             ["MakePO"] = "/make-po", ["MakePOBar"] = "/make-po", ["สร้างใบสั่งซื้อ"] = "/make-po",
             ["CancelPO"] = "/cancel-po", ["CancelPOBar"] = "/cancel-po", ["ยกเลิกใบสั่งซื้อ"] = "/cancel-po",
             ["Asset"] = "/asset",
@@ -329,7 +330,6 @@ public static class MenuRouteRegistry
     {
         "opportunity", "โอกาสทางการขาย",
         "report", "รายงาน",
-        "bankaccountrecord", "บันทึกยอดธนาคาร",
     };
 
     public static bool TryGetRoute(
