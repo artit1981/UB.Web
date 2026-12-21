@@ -60,6 +60,7 @@ public static class MenuRouteRegistry
             ["ReportSellAnalyze"] = "/report/sell-analyze", ["ReportSellAnalyzeBar"] = "/report/sell-analyze", ["รายงานวิเคราะห์ยอดขาย"] = "/report/sell-analyze",
             ["ReportDeal"] = "/report/deal", ["ReportDealBar"] = "/report/deal", ["รายงานการรับ/จ่ายชำระหนี้"] = "/report/deal",
             ["ReportDebtAnalyst"] = "/report/debt-analyst", ["ReportDebtAnalystBar"] = "/report/debt-analyst", ["รายงานวิเคราะห์อายุลูกหนี้/เจ้าหนี้"] = "/report/debt-analyst",
+            ["StockReport"] = "/report/stock", ["StockReportBar"] = "/report/stock", ["รายงานมูลค่าสต๊อกคลังสินค้า"] = "/report/stock",
             ["NotiNotAssign"] = "/noti-not-assign", ["NotiNotAssignBar"] = "/noti-not-assign", ["แจ้งเตือนไม่บันทึกส่งของ"] = "/noti-not-assign",
             ["NotiNotSuccess"] = "/noti-not-success", ["NotiNotSuccessBar"] = "/noti-not-success", ["แจ้งเตือน่บันทึกส่งของไม่สำเร็จ"] = "/noti-not-success", ["แจ้งเตือนบันทึกส่งของไม่สำเร็จ"] = "/noti-not-success",
             ["ReceiptHis"] = "/report/receipt-history", ["ReceiptHisBar"] = "/report/receipt-history", ["ประวัติการรับชำระ"] = "/report/receipt-history",
