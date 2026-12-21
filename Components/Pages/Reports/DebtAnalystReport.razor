@@ -1,0 +1,98 @@
+@page "/report/debt-analyst"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Reports
+@inject IDebtAnalystReportService Service
+
+<PageTitle>รายงานวิเคราะห์อายุลูกหนี้/เจ้าหนี้</PageTitle>
+<MasterPage Wide="true" Title="รายงานวิเคราะห์อายุลูกหนี้/เจ้าหนี้" Subtitle="รายการที่ยังไม่ชำระครบ แยกตามอายุหนี้ ณ วันที่กำหนด" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ประเภทรายงาน"><select class="ub-input" value="@(_buy ? "2" : "1")" @onchange="OnType"><option value="1">วิเคราะห์ลูกหนี้</option><option value="2">วิเคราะห์เจ้าหนี้</option></select></MasterField>
+                <MasterField Label="วันแยกอายุหนี้"><DateInput Value="_asOf" ValueChanged="d => _asOf = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="รายการจากวันที่"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin:8px 0">
+                <b>รายการ</b>
+                @foreach (var d in Docs)
+                {
+                    <label><input type="checkbox" checked="@_docs.Contains(d.Key)" @onchange="@(e => ToggleDoc(d.Key, (bool)(e.Value ?? false)))" /> @d.Name</label>
+                }
+            </div>
+            <div style="margin:8px 0">
+                <b>@(_buy ? "เจ้าหนี้" : "ลูกหนี้")</b>
+                <input class="ub-input" style="width:240px;margin-left:8px" placeholder="ค้นหา" @bind="_search" @bind:event="oninput" />
+                <label style="margin-left:8px"><input type="checkbox" checked="@(_selected.Count == _options.Count && _options.Count > 0)" @onchange="@(e => SelectAll((bool)(e.Value ?? false)))" /> เลือกทั้งหมด (@_selected.Count/@_options.Count)</label>
+                <div style="max-height:180px;overflow:auto;border:1px solid #ccc;padding:6px;margin-top:4px">
+                    @foreach (var o in FilteredOptions)
+                    {
+                        <div><label><input type="checkbox" checked="@_selected.Contains(o.Id)" @onchange="@(e => TogglePerson(o.Id, (bool)(e.Value ?? false)))" /> @o.Text</label></div>
+                    }
+                </div>
+            </div>
+            <MasterButton Text="แสดงรายงาน" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        </MasterCard>
+        <MasterCard Title="@("พบ " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบรายการ</div> }
+            else
+            {
+                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr><th>พนักงาน</th><th>@(_shownBuy ? "เจ้าหนี้" : "ลูกหนี้")</th><th>เลขที่</th><th>ประเภท</th><th>วันที่</th><th>ครบกำหนด</th><th style="text-align:right">ยอดรวม</th>
+                        <th style="text-align:right">ยังไม่ครบกำหนด</th><th style="text-align:right">ยอดค้าง</th><th style="text-align:right">1-30 วัน</th><th style="text-align:right">31-60 วัน</th><th style="text-align:right">61-90 วัน</th><th style="text-align:right">91-120 วัน</th><th style="text-align:right">&gt;120 วัน</th><th style="text-align:right">เกินกำหนด (วัน)</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr><td>@r.Employee</td><td>@r.CustomerCode @r.Customer</td><td>@r.OrderCode</td><td>@r.OrderType</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td><td>@r.ExpireDate?.ToString("dd/MM/yyyy")</td><td style="text-align:right">@r.GrandTotal.ToString("N2")</td>
+                            <td style="text-align:right">@F(r.NotDue)</td><td style="text-align:right">@F(r.Overdue)</td><td style="text-align:right">@F(r.Month1)</td><td style="text-align:right">@F(r.Month2)</td><td style="text-align:right">@F(r.Month3)</td><td style="text-align:right">@F(r.Month4)</td><td style="text-align:right">@F(r.Over4)</td><td style="text-align:right">@r.DaysOverdue</td></tr>
+                    }
+                    </tbody>
+                    <tfoot><tr style="font-weight:bold"><td colspan="6" style="text-align:right">รวม</td><td style="text-align:right">@_rows.Sum(x => x.GrandTotal).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.NotDue).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.Overdue).ToString("N2")</td>
+                        <td style="text-align:right">@_rows.Sum(x => x.Month1).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.Month2).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.Month3).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.Month4).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.Over4).ToString("N2")</td><td></td></tr></tfoot>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private sealed record Doc(string Key, string Name);
+    private IEnumerable<Doc> Docs => _buy
+        ? new[] { new Doc("Invoice", "ใบกำกับภาษี"), new Doc("Shiping", "ใบส่งของ"), new Doc("AddCredit", "ใบเพิ่มหนี้"), new Doc("ReduceCredit", "ใบลดหนี้") }
+        : new[] { new Doc("Invoice", "ใบกำกับภาษี"), new Doc("InvoiceOnline", "ใบกำกับภาษีออนไลน์"), new Doc("InvoiceAbb", "ใบกำกับภาษีอย่างย่อ"), new Doc("Shiping", "ใบส่งของ"), new Doc("AddCredit", "ใบเพิ่มหนี้"), new Doc("ReduceCredit", "ใบลดหนี้"), new Doc("Borrow", "ใบยืมสินค้า") };
+    private static string F(decimal v) => v == 0 ? "" : v.ToString("N2");
+
+    private bool _buy, _shownBuy, _loading;
+    private DateTime _asOf = DateTime.Today, _from = DateTime.Today, _to = DateTime.Today;
+    private HashSet<string> _docs = new() { "Invoice", "InvoiceOnline", "InvoiceAbb", "Shiping", "AddCredit", "ReduceCredit", "Borrow" };
+    private IReadOnlyList<CustomerLookupOption> _options = [];
+    private HashSet<long> _selected = [];
+    private string _search = "";
+    private List<DebtAnalystRow> _rows = [];
+    private string? _error;
+
+    private IEnumerable<CustomerLookupOption> FilteredOptions => string.IsNullOrWhiteSpace(_search) ? _options : _options.Where(o => o.Text.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync() => await LoadOptionsAsync();
+
+    private async Task LoadOptionsAsync()
+    {
+        try { _options = await Service.GetPartyOptionsAsync(_buy); _selected = _options.Select(x => x.Id).ToHashSet(); _search = ""; }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task OnType(ChangeEventArgs e) { _buy = e.Value?.ToString() == "2"; _rows = []; await LoadOptionsAsync(); }
+    private void ToggleDoc(string k, bool on) { if (on) _docs.Add(k); else _docs.Remove(k); }
+    private void TogglePerson(long id, bool on) { if (on) _selected.Add(id); else _selected.Remove(id); }
+    private void SelectAll(bool on) { _selected = on ? _options.Select(x => x.Id).ToHashSet() : []; }
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true;
+        try { _rows = (await Service.GetAsync(_buy, _asOf, _from, _to, _docs, _selected)).ToList(); _shownBuy = _buy; }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+}
