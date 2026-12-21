@@ -13,6 +13,8 @@
         <select class="ub-input" @bind="_status">
             <option value="">ทุกสถานะ</option>
             <option value="Open">Open</option>
+            <option value="Approve">Approve</option>
+            <option value="NotApprove">NotApprove</option>
             <option value="WaitApprove">WaitApprove</option>
             <option value="Close">Close</option>
             <option value="Cancel">Cancel</option>
@@ -45,7 +47,7 @@
                             @if (Kind.TableId == 53) { <td>@x.MakePoStatus</td><td>@x.PoCode</td> }
                             <td>@x.ModifiedTime?.ToString("dd/MM/yyyy HH:mm")</td>
                             <td><div class="ub-master-row-actions">
-                                @if (!x.IsCancel) { foreach (var t in _convertOk) { var target = t; if (x.OrderStatus == "Open" || ((Kind.IsPurchase || Kind.HasClaim) && x.OrderStatus == "Waiting") || target.FromAnyStatus) { <MasterButton Text="@ConvertText(target)" Small="true" OnClick="() => ConvertRow(target, x.OrderId)" /> } } }
+                                @if (!x.IsCancel) { foreach (var t in _convertOk) { var target = t; if (x.OrderStatus == "Open" || x.OrderStatus == "Approve" || ((Kind.IsPurchase || Kind.HasClaim) && x.OrderStatus == "Waiting") || target.FromAnyStatus) { <MasterButton Text="@ConvertText(target)" Small="true" OnClick="() => ConvertRow(target, x.OrderId)" /> } } }
                                 @if (Kind.CanPrint) { <MasterButton Text="พิมพ์" Small="true" OnClick="() => PrintRow(x.OrderId)" /> }
                                 @if (_canEdit) { <MasterButton Text="แก้ไข" Small="true" OnClick="() => Edit(x.OrderId)" /> }
                                 @if (_canDelete) { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => Delete(x)" /> }

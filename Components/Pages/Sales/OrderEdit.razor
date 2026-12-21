@@ -456,6 +456,11 @@
             {
                 _o = await Service.GetByIdAsync(_id);
                 if (_o is null) { _error = $"ไม่พบ{Kind.Label}"; _canSave = false; }
+                else if (_o.OrderStatus is "WaitApprove" or "NotApprove")
+                {
+                    _canSave = false;     // legacy: SaveBar is enabled only for Open / Approve / Cancel / Waiting / Receive
+                    _error = _o.OrderStatus == "WaitApprove" ? "เอกสารนี้รอการอนุมัติ ไม่สามารถแก้ไขได้" : "เอกสารนี้ไม่ได้รับการอนุมัติ ไม่สามารถแก้ไขได้";
+                }
                 else if (Kind.TableId == 53 && _o.MakePOStatus is "Ordered" or "Ordering")
                 {
                     _canSave = false;     // legacy: a reserve already (partly) turned into purchase orders cannot be edited

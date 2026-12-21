@@ -383,15 +383,24 @@ public class QuotationService : IQuotationService
                 e.OrderStatus = string.IsNullOrEmpty(e.OrderStatus2) || e.OrderStatus2 == "Cancel" ? "Open" : e.OrderStatus2;
             e.IsCancel = nowCancel ? 1 : 0;
 
+            // legacy OrderSDAO.SaveData (ModeNew): company approval flags / credit limit / minimum amount put the document on WaitApprove
+            var approvals = isNew && !nowCancel ? await CheckApprovalsAsync(db, e, ct) : [];
+            if (approvals.Count > 0) e.OrderStatus = "WaitApprove";
+
             if (CloseWhenCash && !nowCancel)
             {
                 var cash = string.Equals(e.PayType, "CASH", StringComparison.OrdinalIgnoreCase);
                 e.PayTotal = cash ? e.GrandTotal : 0;
-                if (cash && isNew) e.OrderStatus = "Close";
+                if (cash && isNew && e.OrderStatus == "Open") e.OrderStatus = "Close";
                 else if (!cash && e.OrderStatus == "Close") e.OrderStatus = "Open";
             }
 
             await db.SaveChangesAsync(ct);
+            foreach (var (type, why) in approvals)
+                await db.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO ApproveTX (ApproveTXID, OrderID, OrderType, OrderTable, OrderCode, OrderDate, OrderAmount, ApproveStatus, Remark, OrderBy, ApproveType, CreateBy, CreateTime) " +
+                    "SELECT ISNULL(MAX(ApproveTXID), 0) + 1, {0}, {1}, {2}, {3}, {4}, {5}, 'WaitApprove', {6}, '', {7}, {8}, {9} FROM ApproveTX",
+                    new object[] { e.OrderId, Label, RefTable, e.OrderCode ?? "", e.OrderDate ?? now.Date, e.GrandTotal ?? 0, why, type, uid, now }, ct);
 
             // lines: soft-delete removed, update existing, insert new (ProductListID = MAX+1)
             var existing = await db.OrderLines.Where(x => x.RefId == e.OrderId && x.RefTable == RefTable && (x.IsDelete ?? 0) == 0).ToListAsync(ct);
@@ -793,6 +802,45 @@ public class QuotationService : IQuotationService
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         return await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerId == customerId, ct);
+    }
+
+    /// <summary>
+    /// Legacy approval rules on a new document: (1) the company flag IsApprove* for this document type, (2) sales order / reserve
+    /// over the customer credit (or customer on hold), (3) invoice / shipping below the company minimum amount.
+    /// Returns the ApproveTX rows to create: type 1 = document approval, type 2 = limit approval.
+    /// </summary>
+    private async Task<List<(int Type, string Remark)>> CheckApprovalsAsync(UBDbContext db, OrderHeader e, CancellationToken ct)
+    {
+        var result = new List<(int, string)>();
+        var s = await _auth.GetAuthenticationStateAsync();
+        long.TryParse(s.User.FindFirst("CompanyId")?.Value, out var companyId);
+        var co = await db.Companies.AsNoTracking().FirstOrDefaultAsync(x => companyId > 0 ? x.CompanyId == companyId : x.IsMainCompany == 1, ct);
+        if (co is null) return result;
+        var t = TableId;
+        var needApprove = t switch
+        {
+            34 => co.IsApproveSellOrder, 53 => co.IsApproveReserve, 35 => co.IsApproveQua, 48 => co.IsApproveBuyOrder,
+            39 or 111 or 116 => co.IsApproveInvoice, 41 => co.IsApproveShiping, 73 => co.IsApproveBorrow, _ => 0
+        } == 1;
+        if (needApprove) result.Add((1, "อนุมัติรายการ"));
+
+        var grand = e.GrandTotal ?? 0;
+        var checkCredit = (t == 34 && co.CheckLimitSellOrder == 1) || (t == 53 && co.CheckLimitReserve == 1);
+        if (checkCredit && (e.CustomerId ?? 0) > 0)
+        {
+            var cus = await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerId == e.CustomerId, ct);
+            if (cus is not null)
+            {
+                var credit = cus.CreditAmount ?? 0;
+                if ((cus.CreditGroupId ?? 0) > 0)
+                    credit = (await db.CreditGroups.AsNoTracking().Where(x => x.CreditGroupId == cus.CreditGroupId).Select(x => x.CreditAmount).FirstOrDefaultAsync(ct)) ?? 0;
+                if (cus.IsHoldButget == 1) result.Add((2, "ระงับวงเงิน"));
+                else if (credit > 0 && grand > credit) result.Add((2, $"เกินวงเงิน [{grand:N2} / {credit:N2}]"));
+            }
+        }
+        var checkMin = (t is 39 or 111 or 116 && co.CheckLimitInvoice == 1) || (t == 41 && co.CheckLimitShiping == 1);
+        if (checkMin && grand < (co.UnderLimit ?? 0)) result.Add((2, $"เกณฑ์ขั้นต่ำ [{grand:N2} / {(co.UnderLimit ?? 0):N2}]"));
+        return result;
     }
 
     protected async Task<long> CurrentUserIdAsync()
