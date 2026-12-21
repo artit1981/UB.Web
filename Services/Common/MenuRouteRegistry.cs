@@ -54,6 +54,7 @@ public static class MenuRouteRegistry
             ["InformPriceBuy"] = "/inform-price-buy", ["InformPriceBuyBar"] = "/inform-price-buy", ["ระบบแจ้งราคาซื้อ"] = "/inform-price-buy",
             ["Commission"] = "/commission", ["CommissionBar"] = "/commission", ["คอมมิชชั่น"] = "/commission",
             ["CommissionReport"] = "/commission-report", ["CommissionReportBar"] = "/commission-report", ["รายงานคอมมิชชั่น"] = "/commission-report",
+            ["ShippingRecord"] = "/shipping-record", ["ShippingRecordBar"] = "/shipping-record", ["การบันทึกส่งของ"] = "/shipping-record",
             ["ReceiptHis"] = "/report/receipt-history", ["ReceiptHisBar"] = "/report/receipt-history", ["ประวัติการรับชำระ"] = "/report/receipt-history",
             ["Overdue"] = "/overdue", ["OverdueBar"] = "/overdue", ["Overdue Bill"] = "/overdue",
             ["OrderSellHis"] = "/report/sell-history", ["OrderSellHisBar"] = "/report/sell-history", ["ประวัติการขาย"] = "/report/sell-history",
