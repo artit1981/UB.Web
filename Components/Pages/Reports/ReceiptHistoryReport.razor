@@ -1,0 +1,73 @@
+@page "/report/receipt-history"
+@rendermode InteractiveServer
+@using UB.Web.Services.Reports
+@inject IReceiptHistoryService Service
+
+<PageTitle>ประวัติการรับชำระ</PageTitle>
+<MasterPage Wide="true" Title="ประวัติการรับชำระ" Subtitle="ใบกำกับ / ใบส่งของ พร้อมใบเสร็จและการชำระที่ตัดยอด" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="วันที่เอกสาร จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="แสดงรายการที่ถูกลบ"><input type="checkbox" @bind="_showDeleted" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:8px">
+                <label><input type="checkbox" checked="@_all" @onchange="ToggleAll" /> ทั้งหมด</label>
+                @foreach (var t in _types)
+                {
+                    var item = t;
+                    <label><input type="checkbox" checked="@item.On" @onchange="e => item.On = e.Value is true" /> @item.Text</label>
+                }
+            </div>
+        </MasterCard>
+        <MasterCard Title="@("ผลการค้นหา " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+            else
+            {
+                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr><th>ใบกำกับ-ใบส่งของ</th><th>วันที่</th><th>ลูกค้า/เจ้าหนี้</th><th style="text-align:right">ยอดรวมบิล</th><th style="text-align:right">ยอดหัก</th><th>เลขที่ใบเสร็จ</th><th>วันที่ใบเสร็จ</th><th>วันที่ชำระ</th><th style="text-align:right">ยอดชำระ</th><th>ชำระโดย</th><th>เลขที่เช็ค-เอกสาร</th><th>เลขบัญชี</th><th>วันสร้าง/แก้ไข</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr style="@(r.IsDelete == 1 ? "color:red;background:whitesmoke" : "")">
+                            <td>@r.OrderCode</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td><td>@r.Customer</td>
+                            <td style="text-align:right">@r.ReceiptTotal.ToString("N2")</td><td style="text-align:right">@r.DiscountAmount.ToString("N2")</td>
+                            <td>@r.ReceiptCode</td><td>@r.ReceiptDate?.ToString("dd/MM/yyyy")</td><td>@r.ChequeDateReceive?.ToString("dd/MM/yyyy")</td>
+                            <td style="text-align:right">@r.OrderTotal.ToString("N2")</td><td>@r.BankDocType</td><td>@r.ChequeNo</td><td>@r.BankAccountCode</td>
+                            <td>@r.CreateTime?.ToString("dd/MM/yyyy HH:mm")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private sealed class TypeOpt { public long Id { get; set; } public string Text { get; set; } = ""; public bool On { get; set; } }
+    private readonly List<TypeOpt> _types =
+    [
+        new() { Id = 39, Text = "ใบกำกับภาษี" }, new() { Id = 58, Text = "ใบกำกับภาษีซื้อ" },
+        new() { Id = 41, Text = "ใบส่งของ" }, new() { Id = 74, Text = "ใบส่งของซื้อ" },
+        new() { Id = 55, Text = "ใบลดหนี้" }, new() { Id = 62, Text = "ใบลดหนี้ซื้อ" },
+        new() { Id = 77, Text = "ตัดรับชำระ" }
+    ];
+    private List<ReceiptHistoryRow> _rows = [];
+    private DateTime _from = DateTime.Today.AddMonths(-1), _to = DateTime.Today;
+    private bool _showDeleted, _loading, _all;
+    private string? _error;
+
+    private void ToggleAll(ChangeEventArgs e) { _all = e.Value is true; foreach (var t in _types) t.On = _all; }
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true;
+        try { _rows = (await Service.GetAsync(_from, _to, _types.Where(t => t.On).Select(t => t.Id).ToList(), _showDeleted)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+}
