@@ -1,0 +1,123 @@
+@page "/dashboard"
+@rendermode InteractiveServer
+@using UB.Web.Services.Reports
+@inject IDashboardService Service
+
+<PageTitle>Dashboard</PageTitle>
+<MasterPage Wide="true" Title="Dashboard" Subtitle="ภาพรวมยอดขาย ต้นทุน กำไร เงินในธนาคาร และหนี้คงค้าง (หน่วย: M = ล้านบาท, K = พันบาท ตามที่ระบบเดิมแสดง)" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div style="display:flex;gap:32px;flex-wrap:wrap">
+                <div><b>ปี (พ.ศ.)</b><div style="margin-top:4px">
+                    @foreach (var y in _years) { <label style="margin-right:12px"><input type="checkbox" checked="@y.On" @onchange="@(e => y.On = (bool)(e.Value ?? false))" /> @y.Year</label> }
+                </div></div>
+                <div><b>เดือน</b><div style="margin-top:4px">
+                    @foreach (var m in _months) { <label style="margin-right:12px"><input type="checkbox" checked="@m.On" @onchange="@(e => m.On = (bool)(e.Value ?? false))" /> @m.Name</label> }
+                </div></div>
+            </div>
+            <div style="margin-top:8px"><MasterButton Text="แสดงข้อมูล" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></div>
+        </MasterCard>
+
+        @if (_loading) { <MasterCard Title="Dashboard"><div class="ub-master-empty">กำลังโหลดข้อมูล...</div></MasterCard> }
+        else if (_d is not null)
+        {
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+                <MasterCard Title="ยอดขายรวม"><div style="font-size:22px;font-weight:bold">@_d.TotalSell.ToString("#,##0.00") M</div></MasterCard>
+                <MasterCard Title="ต้นทุนขาย (COGS)"><div style="font-size:22px;font-weight:bold">@_d.TotalCogs.ToString("#,##0.00") M</div></MasterCard>
+                <MasterCard Title="กำไร"><div style="font-size:22px;font-weight:bold">@_d.TotalProfit.ToString("#,##0.00") M</div></MasterCard>
+                <MasterCard Title="กำไร %"><div style="font-size:22px;font-weight:bold">@((_d.TotalSell == 0 ? 0 : _d.TotalProfit / _d.TotalSell * 100).ToString("#,##0.00")) %</div></MasterCard>
+                <MasterCard Title="เงินในธนาคาร"><div style="font-size:22px;font-weight:bold">@_d.TotalCash.ToString("#,##0.00") K</div></MasterCard>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px">
+                <MasterCard Title="Total Sale and COGS / Profit by Year">
+                    @if (_d.ByYear.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                    else
+                    {
+                        var max = Math.Max(1, _d.ByYear.Max(x => Math.Max(x.Sale, Math.Max(x.Cost, Math.Abs(x.Profit)))));
+                        @foreach (var y in _d.ByYear)
+                        {
+                            <div style="margin-bottom:8px"><b>@y.Year</b>
+                                @Bar("Sale", y.Sale, max, "#3b82f6") @Bar("COGS", y.Cost, max, "#f59e0b") @Bar("Profit", y.Profit, max, "#10b981")
+                            </div>
+                        }
+                    }
+                </MasterCard>
+                <MasterCard Title="Total Sale by Category">
+                    @if (_d.ByCategory.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                    else
+                    {
+                        var sum = _d.ByCategory.Sum(x => x.Amount); var max = Math.Max(1, _d.ByCategory.Max(x => x.Amount));
+                        @foreach (var c in _d.ByCategory.OrderBy(x => x.Name)) { @Bar(c.Name + (sum == 0 ? "" : " (" + (c.Amount / sum * 100).ToString("N0") + "%)"), c.Amount, max, "#6366f1") }
+                    }
+                </MasterCard>
+                <MasterCard Title="ยอดเงินในธนาคาร (K)">
+                    @if (_d.Banks.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                    else
+                    {
+                        var max = Math.Max(1, _d.Banks.Max(x => Math.Abs(x.Amount)));
+                        @foreach (var b in _d.Banks) { @Bar(b.Bank, b.Amount, max, "#14b8a6") }
+                    }
+                </MasterCard>
+                <MasterCard Title="ยอดหนี้คงค้าง / ยอดชำระ">
+                    @if (_d.OverduePay is null) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                    else
+                    {
+                        var max = Math.Max(1, _d.TotalSell);
+                        @Bar("ยอดหนี้คงค้าง", _d.OverduePay.Value, max, "#ef4444")
+                        @Bar("ยอดชำระ", _d.TotalSell - _d.OverduePay.Value, max, "#22c55e")
+                        <div style="margin-top:6px">ยอดขายรวม : @_d.TotalSell M</div>
+                    }
+                </MasterCard>
+            </div>
+
+            <MasterCard Title="ยอดขายตามยี่ห้อ">
+                @if (_d.BrandRows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                else
+                {
+                    <div class="ub-master-table-wrap" style="max-height:50vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                        <thead><tr>@foreach (var c in _d.BrandColumns) { <th>@c</th> }</tr></thead>
+                        <tbody>@foreach (var r in _d.BrandRows) { <tr>@foreach (var v in r) { <td>@v</td> }</tr> }</tbody>
+                    </table></div>
+                }
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private sealed class Opt { public string Name = ""; public int Year; public bool On; }
+    private static readonly string[] MonthNames = { "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม" };
+    private List<Opt> _years = [], _months = [];
+    private DashboardData? _d;
+    private bool _loading;
+    private string? _error;
+
+    private RenderFragment Bar(string label, decimal value, decimal max, string color) => @<div style="display:flex;align-items:center;gap:8px;font-size:12px">
+        <span style="width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="@label">@label</span>
+        <span style="flex:1;background:#eee;height:14px;border-radius:3px"><span style="display:block;height:14px;border-radius:3px;background:@color;width:@((Math.Min(100, Math.Max(0, (double)(value / max) * 100))).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
+        <span style="width:90px;text-align:right">@value.ToString("#,##0.000")</span>
+    </div>;
+
+    protected override void OnInitialized()
+    {
+        var y = DateTime.Today.Year + 543;   // legacy lists Buddhist years, latest first, the 3 latest checked
+        for (var i = 0; i <= 10; i++) _years.Add(new Opt { Name = (y - i).ToString(), Year = y - i, On = i <= 2 });
+        for (var m = 0; m < 12; m++) _months.Add(new Opt { Name = MonthNames[m], Year = m + 1, On = true });
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        var ys = _years.Where(x => x.On).Select(x => x.Year - 543).ToList();
+        var ms = _months.Where(x => x.On).Select(x => x.Year).ToList();
+        if (ys.Count == 0 || ms.Count == 0) { _error = "กรุณาเลือกปีและเดือน"; return; }
+        // legacy: from = first day of the first checked month of the oldest year, to = last day of the last checked month of the latest year
+        var from = new DateTime(ys.Min(), ms.Min(), 1);
+        var to = new DateTime(ys.Max(), ms.Max(), DateTime.DaysInMonth(ys.Max(), ms.Max()));
+        _loading = true;
+        try { _d = await Service.GetAsync(from, to); }
+        catch (Exception ex) { _d = null; _error = ex.Message; }
+        _loading = false;
+    }
+}
