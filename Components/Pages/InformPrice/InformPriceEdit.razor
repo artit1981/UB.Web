@@ -9,7 +9,7 @@
 @inject NavigationManager Navigation
 
 <PageTitle>แจ้งราคาขาย</PageTitle>
-<MasterPage Title="แจ้งราคาขาย" Subtitle="ติ๊กเลือกสินค้าที่ต้องการแจ้งราคา แล้วกรอกราคา จากนั้นกดบันทึก" Error="@_error">
+<MasterPage Wide="true" Title="แจ้งราคาขาย" Subtitle="ติ๊กเลือกสินค้าที่ต้องการแจ้งราคา แล้วกรอกราคา จากนั้นกดบันทึก" Error="@_error">
     <ChildContent>
         <MasterCard Title="ลูกค้า / ตัวกรองสินค้า">
             <div class="ub-master-form-grid">
@@ -33,20 +33,20 @@
             @if (_rows.Count == 0) { <div class="ub-master-empty">@(_loading ? "กำลังโหลดข้อมูล..." : "เลือกลูกค้าแล้วกดค้นหา")</div> }
             else
             {
-                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="width:max-content;min-width:100%">
+                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="width:100%;font-size:12px">
                     <thead><tr><th></th><th>รหัส</th><th>ชื่อสินค้า</th><th>คงเหลือ</th><th>ราคามาตรฐาน</th><th>Cost</th><th>Cash</th><th>1-3 ชิ้น</th><th>3-6 ชิ้น</th><th>6 ชิ้น</th><th>NV</th><th>ต้นทุน</th><th>Online</th><th>ราคาแจ้ง</th></tr></thead>
                     <tbody>
                     @foreach (var r in _rows)
                     {
                         <tr>
                             <td><input type="checkbox" @bind="r.Selected" /></td>
-                            <td>@r.ProductCode</td><td style="min-width:14rem;max-width:22rem">@r.ProductName</td>
+                            <td>@r.ProductCode</td><td style="min-width:12rem">@r.ProductName</td>
                             <td>@r.Stock.ToString("N0")</td><td>@r.PriceStandard.ToString("N2")</td>
                             <td>@r.Price1.ToString("N2")</td><td>@r.Price2.ToString("N2")</td><td>@r.Price3.ToString("N2")</td>
                             <td>@r.Price4.ToString("N2")</td><td>@r.Price5.ToString("N2")</td><td>@r.Price6.ToString("N2")</td>
-                            <td><input class="ub-input" type="number" step="0.01" style="width:7rem" @bind="r.CostAdjust" /></td>
-                            <td><input class="ub-input" type="number" step="0.01" style="width:7rem" @bind="r.PriceOnline" /></td>
-                            <td><input class="ub-input" type="number" step="0.01" style="width:7rem" @bind="r.PriceInform" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:6rem;padding:4px 6px" @bind="r.CostAdjust" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:6rem;padding:4px 6px" @bind="r.PriceOnline" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:6rem;padding:4px 6px" @bind="r.PriceInform" /></td>
                         </tr>
                     }
                     </tbody>
