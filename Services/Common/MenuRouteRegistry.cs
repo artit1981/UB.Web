@@ -58,6 +58,7 @@ public static class MenuRouteRegistry
             ["ShippingRec2"] = "/shipping-record2", ["ShippingRecord2Bar"] = "/shipping-record2", ["เพิ่มงานส่งของ"] = "/shipping-record2",
             ["ImportOnlineSales"] = "/import-online-sales", ["ImportOnlineSalesBar"] = "/import-online-sales", ["Import Online Sales"] = "/import-online-sales",
             ["ReportSellAnalyze"] = "/report/sell-analyze", ["ReportSellAnalyzeBar"] = "/report/sell-analyze", ["รายงานวิเคราะห์ยอดขาย"] = "/report/sell-analyze",
+            ["ReportDeal"] = "/report/deal", ["ReportDealBar"] = "/report/deal", ["รายงานการรับ/จ่ายชำระหนี้"] = "/report/deal",
             ["NotiNotAssign"] = "/noti-not-assign", ["NotiNotAssignBar"] = "/noti-not-assign", ["แจ้งเตือนไม่บันทึกส่งของ"] = "/noti-not-assign",
             ["NotiNotSuccess"] = "/noti-not-success", ["NotiNotSuccessBar"] = "/noti-not-success", ["แจ้งเตือน่บันทึกส่งของไม่สำเร็จ"] = "/noti-not-success", ["แจ้งเตือนบันทึกส่งของไม่สำเร็จ"] = "/noti-not-success",
             ["ReceiptHis"] = "/report/receipt-history", ["ReceiptHisBar"] = "/report/receipt-history", ["ประวัติการรับชำระ"] = "/report/receipt-history",

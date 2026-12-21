@@ -1,0 +1,54 @@
+@page "/report/deal"
+@rendermode InteractiveServer
+@using UB.Web.Services.Reports
+@inject IDealReportService Service
+
+<PageTitle>รายงานการรับ/จ่ายชำระหนี้</PageTitle>
+<MasterPage Wide="true" Title="รายงานการรับ/จ่ายชำระหนี้" Subtitle="แสดงใบกำกับภาษีที่มี VAT ของปีก่อนหน้า ที่ชำระแล้วในปีที่เลือก หรือที่ยังค้างชำระ" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ประเภทรายงาน"><select class="ub-input" @bind="_buy"><option value="false">รายการขาย</option><option value="true">รายการซื้อ</option></select></MasterField>
+                <MasterField Label="รายการ"><select class="ub-input" @bind="_paid"><option value="true">รายการชำระ</option><option value="false">รายการค้างชำระ</option></select></MasterField>
+                <MasterField Label="รายงานประจำปี"><input class="ub-input" type="number" @bind="_year" /></MasterField>
+                <MasterField><MasterButton Text="แสดงรายงาน" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        <MasterCard Title="@(Header + " (" + _rows.Count.ToString("N0") + " รายการ)")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบรายการ</div> }
+            else
+            {
+                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr>@if (_shownPaid) { <th>เลขที่ใบเสร็จ</th><th>วันที่ใบเสร็จ</th> }<th>เลขที่ใบกำกับ</th><th>วันที่</th><th>@(_shownBuy ? "เจ้าหนี้" : "ลูกหนี้")</th>
+                        <th style="text-align:right">มูลค่าสินค้า</th><th style="text-align:right">VAT</th><th style="text-align:right">รวมสุทธิ</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>@if (_shownPaid) { <td>@r.BillCode</td><td>@r.BillDate?.ToString("dd/MM/yyyy")</td> }<td>@r.OrderCode</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td><td>@r.Customer</td>
+                            <td style="text-align:right">@r.Amount.ToString("N2")</td><td style="text-align:right">@r.Vat.ToString("N2")</td><td style="text-align:right">@r.GrandTotal.ToString("N2")</td></tr>
+                    }
+                    </tbody>
+                    <tfoot><tr style="font-weight:bold"><td colspan="@(_shownPaid ? 5 : 3)" style="text-align:right">รวม</td><td style="text-align:right">@_rows.Sum(x => x.Amount).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.Vat).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.GrandTotal).ToString("N2")</td></tr></tfoot>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private bool _buy, _paid = true, _shownBuy, _shownPaid = true, _loading;
+    private int _year = DateTime.Today.Year;
+    private List<DealReportRow> _rows = [];
+    private string? _error;
+
+    private string Header => (_shownPaid ? (_shownBuy ? "รายงานการจ่ายชำระหนี้ของเจ้าหนี้การค้าปี " : "รายงานการรับชำระหนี้ของลูกหนี้การค้าปี ") : (_shownBuy ? "รายงานค้างชำระหนี้ของเจ้าหนี้การค้าปี " : "รายงานค้างชำระหนี้ของลูกหนี้การค้าปี ")) + _year;
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true;
+        try { _rows = (await Service.GetAsync(_year, _buy, _paid)).ToList(); _shownBuy = _buy; _shownPaid = _paid; }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+}

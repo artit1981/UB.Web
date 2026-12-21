@@ -240,6 +240,7 @@ builder.Services.AddScoped<UB.Web.Services.Commission.ICommissionService, UB.Web
 builder.Services.AddScoped<UB.Web.Services.Reports.ICommissionReportService, UB.Web.Services.Reports.CommissionReportService>();
 builder.Services.AddScoped<UB.Web.Services.Import.IOnlineSalesImportService, UB.Web.Services.Import.OnlineSalesImportService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.ISellAnalyzeReportService, UB.Web.Services.Reports.SellAnalyzeReportService>();
+builder.Services.AddScoped<UB.Web.Services.Reports.IDealReportService, UB.Web.Services.Reports.DealReportService>();
 builder.Services.AddScoped<UB.Web.Services.Shipping.IShippingRecordService, UB.Web.Services.Shipping.ShippingRecordService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.IReceiptHistoryService, UB.Web.Services.Reports.ReceiptHistoryService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.IOverdueService, UB.Web.Services.Reports.OverdueService>();
