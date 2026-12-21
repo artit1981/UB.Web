@@ -1,0 +1,77 @@
+@page "/approve-user"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Approve
+@inject IApproveUserService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+
+<PageTitle>ผู้อนุมัติ</PageTitle>
+<MasterPage Title="ผู้อนุมัติ" Subtitle="กำหนดผู้อนุมัติเอกสาร และผู้อนุมัติตามวงเงิน" Error="@_error">
+    <Actions>
+        @if (_canSave) { <MasterButton Text="บันทึก" Variant="Primary" Disabled="@_saving" OnClick="SaveAsync" /> }
+    </Actions>
+    <ChildContent>
+        @if (_s is not null)
+        {
+            @if (_message is not null) { <div class="ub-master-empty">@_message</div> }
+            <MasterCard Title="ข้อมูลทั่วไป">
+                <div class="ub-master-form-grid">
+                    <MasterField Label="หมายเหตุ"><input class="ub-input" @bind="_s.Remark" /></MasterField>
+                    <MasterField Label="ไม่ใช้งาน"><input type="checkbox" @bind="_s.IsInActive" /></MasterField>
+                </div>
+            </MasterCard>
+            <MasterCard Title="ผู้อนุมัติรายการ">
+                @Lines(_s.OrderApprovers, false)
+            </MasterCard>
+            <MasterCard Title="ผู้อนุมัติตามวงเงิน">
+                @Lines(_s.LimitApprovers, true)
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private ApproveUserSetting? _s;
+    private List<CustomerLookupOption> _emps = [];
+    private bool _canSave, _saving;
+    private string? _error, _message;
+
+    private RenderFragment Lines(List<ApproverLine> list, bool withAmount) => @<div>
+        <div class="ub-master-table-wrap"><table class="ub-master-table">
+            <thead><tr><th>ลำดับ</th><th>พนักงาน</th>@if (withAmount) { <th>วงเงินอนุมัติ</th> }<th>ยกเลิก</th><th>หมายเหตุ</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var l in list)
+            {
+                var line = l;
+                <tr>
+                    <td>@(list.IndexOf(line) + 1)</td>
+                    <td><select class="ub-input" @bind="line.EmpId"><option value="0">-- เลือก --</option>@foreach (var e in _emps) { <option value="@e.Id">@e.Text</option> }</select></td>
+                    @if (withAmount) { <td><input class="ub-input" type="number" step="0.01" @bind="line.ApproveAmount" /></td> }
+                    <td><input type="checkbox" @bind="line.IsCancel" /></td>
+                    <td><input class="ub-input" @bind="line.Remark" /></td>
+                    <td><MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => list.Remove(line)" /></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+        <div class="ub-master-actions"><MasterButton Text="+ เพิ่มแถว" OnClick="() => list.Add(new ApproverLine())" /></div>
+    </div>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/approve-user");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canSave = p.CanAdd || p.CanEdit;
+        try { _emps = (await Service.GetEmployeeOptionsAsync()).ToList(); _s = await Service.GetAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_s is null) return;
+        _error = null; _message = null; _saving = true;
+        try { await Service.SaveAsync(_s); _s = await Service.GetAsync(); _message = "บันทึกแล้ว"; }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+}
