@@ -4,8 +4,11 @@
 @using UB.Web.Models.Quotation
 @inject UB.Web.Services.Quotation.IReceiptCutService Service
 
-<BillEdit Kind="OrderDocKind.ReceiptCut" Service="Service" OrderId="OrderId" />
+<BillEdit Kind="OrderDocKind.ReceiptCut" Service="Service" OrderId="OrderId" PreloadOrderIds="_preload" />
 
 @code {
     [Parameter] public long OrderId { get; set; }
+    /// <summary>Comma separated Orders.OrderID list from Import Online Sales (new document only).</summary>
+    [SupplyParameterFromQuery(Name = "orders")] public string? Orders { get; set; }
+    private long[] _preload => (Orders ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => long.TryParse(x, out var v) ? v : 0).Where(x => x > 0).ToArray();
 }

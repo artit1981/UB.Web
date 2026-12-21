@@ -246,6 +246,8 @@
     [Parameter] public UB.Web.Models.Quotation.OrderDocKind Kind { get; set; } = UB.Web.Models.Quotation.OrderDocKind.Bill;
     [Parameter, EditorRequired] public UB.Web.Services.Quotation.IBillService Service { get; set; } = default!;
     [Parameter] public long OrderId { get; set; }
+    /// <summary>Documents to put on a new ReceiptCut right away (Import Online Sales).</summary>
+    [Parameter] public long[]? PreloadOrderIds { get; set; }
 
     private long _id;
     private OrderHeader? _o;
@@ -316,6 +318,11 @@
                 _o = new OrderHeader { OrderDate = DateTime.Today, ExpireDate = DateTime.Today, TaxMonthYear = DateTime.Today, TaxCanYes = "N", ExchangeRate = 1, IsInActive = 0, IsCancel = 0, DiscountAmount = 0, TaxTotal = 0, Total = 0, GrandTotal = 0, PayType = IsReceipt ? "CASH" : "CREDIT" };
                 _o.OrderCode = await Service.GetNextCodeAsync();
                 _o.TaxNumber = await Service.GetNextTaxNumberAsync();
+                if (IsCut && PreloadOrderIds is { Length: > 0 })
+                {
+                    foreach (var l in await Service.GetBillLinesAsync(PreloadOrderIds)) _o.BillLines.Add(l);
+                    Recalc();
+                }
             }
             else
             {

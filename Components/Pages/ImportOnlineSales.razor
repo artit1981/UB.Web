@@ -1,0 +1,91 @@
+@page "/import-online-sales"
+@rendermode InteractiveServer
+@using UB.Web.Services.Import
+@inject IOnlineSalesImportService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>Import Online Sales</PageTitle>
+<MasterPage Wide="true" Title="Import Online Sales" Subtitle="นำเข้ารายการรับเงินจาก Shopee / Lazada เพื่อสร้างรายการตัดรับชำระ" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="1. เลือกไฟล์">
+            <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+                <label><input type="radio" name="company" checked="@(_company == "Shopee")" @onchange="@(() => SetCompany("Shopee"))" /> Shopee (.csv)</label>
+                <label><input type="radio" name="company" checked="@(_company == "Lazada")" @onchange="@(() => SetCompany("Lazada"))" /> Lazada (.xls, .xlsx)</label>
+                <InputFile OnChange="OnFile" accept="@(_company == "Shopee" ? ".csv" : ".xls,.xlsx")" disabled="@_busy" />
+                @if (_busy) { <span>กำลังอ่านไฟล์...</span> }
+            </div>
+        </MasterCard>
+
+        @if (_rows is not null)
+        {
+            <MasterCard Title="@("2. ตรวจสอบข้อมูล (" + _rows.Count.ToString("N0") + " รายการ)")">
+                @if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบรายการในไฟล์</div> }
+                else
+                {
+                    <div class="ub-master-table-wrap" style="max-height:60vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                        <thead><tr><th><input type="checkbox" checked="@AllSelected" @onchange="ToggleAll" /></th><th>@(_company == "Shopee" ? "วันที่ Shopee" : "วันที่ Lazada")</th><th>@(_company == "Shopee" ? "ผู้นำจ่าย" : "Order No.")</th><th>รายละเอียด</th>
+                            <th style="text-align:right">@(_company == "Shopee" ? "จำนวนเงิน Shopee" : "จำนวนเงิน Lazada")</th><th>เลขที่เอกสาร</th><th>สถานะเอกสาร</th><th style="text-align:right">ยอดรวมรายการ</th><th style="text-align:right">ยอดแตกต่าง</th><th style="text-align:right">% ยอดต่าง</th></tr></thead>
+                        <tbody>
+                        @foreach (var r in _rows)
+                        {
+                            <tr style="@(r.OrderId == 0 ? "color:#c00" : "")">
+                                <td><input type="checkbox" checked="@r.IsSelect" disabled="@(r.OrderId == 0)" @onchange="@(e => r.IsSelect = (bool)(e.Value ?? false))" /></td>
+                                <td>@r.TxDate?.ToString("dd/MM/yyyy")</td><td>@r.TxNo</td><td>@r.TxDesc</td><td style="text-align:right">@r.TxAmount.ToString("N2")</td>
+                                <td>@(r.OrderId == 0 ? "ไม่พบอ้างอิง " + r.ExternalCode : r.InternalCode)</td><td>@r.OrderStatus</td>
+                                <td style="text-align:right">@r.GrandTotal.ToString("N2")</td><td style="text-align:right">@r.DiffAmount.ToString("N2")</td><td style="text-align:right">@r.DiffPercen.ToString("N2")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table></div>
+                    <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+                        <MasterButton Variant="Primary" OnClick="CreateAsync">สร้างรายการตัดรับชำระ</MasterButton>
+                        <span>เลือก @_rows.Count(x => x.IsSelect && x.OrderId > 0) รายการ</span>
+                    </div>
+                }
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private string _company = "Shopee";
+    private List<UB.Web.Services.Import.OnlineSalesRow>? _rows;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/import-online-sales");
+        if (p is null || !p.CanAdd) _error = "คุณไม่มีสิทธิ์ใช้งานหน้านี้";
+    }
+
+    private void SetCompany(string c) { _company = c; _rows = null; _error = null; }
+
+    private bool AllSelected => _rows is { Count: > 0 } && _rows.Where(x => x.OrderId > 0).All(x => x.IsSelect);
+    private void ToggleAll(ChangeEventArgs e) { var on = (bool)(e.Value ?? false); foreach (var r in _rows!.Where(x => x.OrderId > 0)) r.IsSelect = on; }
+
+    private async Task OnFile(InputFileChangeEventArgs e)
+    {
+        _error = null; _rows = null; _busy = true;
+        try
+        {
+            var f = e.File;
+            using var ms = new MemoryStream();
+            await f.OpenReadStream(20 * 1024 * 1024).CopyToAsync(ms);
+            ms.Position = 0;
+            // legacy AddFile: the company is taken from the file name when it contains "Shopee"
+            if (f.Name.Contains("shopee", StringComparison.OrdinalIgnoreCase)) _company = "Shopee"; else if (f.Name.Contains("lazada", StringComparison.OrdinalIgnoreCase)) _company = "Lazada";
+            _rows = (await Service.ParseAsync(_company, ms, f.Name)).ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        _busy = false;
+    }
+
+    private void CreateAsync()
+    {
+        var ids = _rows?.Where(x => x.IsSelect && x.OrderId > 0).Select(x => x.OrderId).Distinct().ToList() ?? [];
+        if (ids.Count == 0) { _error = "กรุณาเลือกรายการ หรือตรวจสอบข้อผิดพลาด"; return; }
+        Navigation.NavigateTo("/receipt-cut/edit?orders=" + string.Join(",", ids));
+    }
+}

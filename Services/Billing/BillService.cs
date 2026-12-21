@@ -73,6 +73,32 @@ public class BillService : QuotationService, IBillService
         }).ToList();
     }
 
+    // legacy ShopeeImport/LazadaImport.ImportData: SubOrder per matched document, BillTotal = GrandTotal (negated for credit notes)
+    public async Task<IReadOnlyList<BillLine>> GetBillLinesAsync(IEnumerable<long> orderIds, CancellationToken ct = default)
+    {
+        await RequireAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var list = new List<BillLine>();
+        foreach (var id in orderIds.Distinct())
+        {
+            var x = await (from o in db.OrderHeaders.AsNoTracking()
+                           where o.OrderId == id && (o.IsDelete ?? 0) == 0
+                           join c in db.Customers.AsNoTracking() on o.CustomerId equals (long?)c.CustomerId into cj
+                           from c in cj.DefaultIfEmpty()
+                           join e in db.Employees.AsNoTracking() on o.EmpId equals (long?)e.EmpId into ej
+                           from e in ej.DefaultIfEmpty()
+                           select new { o.OrderId, o.OrderCode, o.OrderDate, o.TableId, o.GrandTotal, Cus = c == null ? "" : c.Firstname, Emp = e == null ? "" : ((e.Title ?? "") + (e.Firstname ?? "") + " " + (e.LastName ?? "")) }).FirstOrDefaultAsync(ct);
+            if (x is null) continue;
+            var sign = CreditNoteTables.Contains(x.TableId ?? 0) ? -1m : 1m;
+            list.Add(new BillLine
+            {
+                TableId = (int)(x.TableId ?? 0), OrderId = x.OrderId, OrderCode = x.OrderCode, OrderDate = x.OrderDate, CusName = (x.Cus ?? "").Trim(), EmpName = x.Emp.Trim(),
+                GrandTotal = (x.GrandTotal ?? 0) * sign, BillTotal = (x.GrandTotal ?? 0) * sign, BillType = TypeName(x.TableId ?? 0), Remark = ""
+            });
+        }
+        return list;
+    }
+
     public async Task<long> SaveBillAsync(OrderHeader c, CancellationToken ct = default)
     {
         var p = await RequireAsync();

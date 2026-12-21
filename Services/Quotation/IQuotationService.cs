@@ -47,6 +47,8 @@ public interface IBillService : IQuotationService
 {
     Task<IReadOnlyList<BillLine>> FindBillableAsync(long customerId, DateTime from, DateTime to, long tableId, CancellationToken ct = default);
     Task<long> SaveBillAsync(OrderHeader bill, CancellationToken ct = default);
+    /// <summary>Lines for the given documents at their full amount (used by Import Online Sales).</summary>
+    Task<IReadOnlyList<BillLine>> GetBillLinesAsync(IEnumerable<long> orderIds, CancellationToken ct = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetBankOptionsAsync(CancellationToken ct = default);
 }
 
