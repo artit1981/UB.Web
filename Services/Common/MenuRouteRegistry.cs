@@ -52,6 +52,7 @@ public static class MenuRouteRegistry
             ["Overdue"] = "/overdue", ["OverdueBar"] = "/overdue", ["Overdue Bill"] = "/overdue",
             ["OrderSellHis"] = "/report/sell-history", ["OrderSellHisBar"] = "/report/sell-history", ["ประวัติการขาย"] = "/report/sell-history",
             ["OrderHis"] = "/report/order-history", ["OrderHisBar"] = "/report/order-history", ["ประวัติการซื้อ-ขายสินค้า"] = "/report/order-history",
+            ["Notify"] = "/notify", ["NotifyBar"] = "/notify", ["ข้อความแจ้งเตือน"] = "/notify",
             ["MakePO"] = "/make-po", ["MakePOBar"] = "/make-po", ["สร้างใบสั่งซื้อ"] = "/make-po",
             ["CancelPO"] = "/cancel-po", ["CancelPOBar"] = "/cancel-po", ["ยกเลิกใบสั่งซื้อ"] = "/cancel-po",
             ["Asset"] = "/asset",

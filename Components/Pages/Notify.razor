@@ -1,0 +1,58 @@
+@page "/notify"
+@rendermode InteractiveServer
+@using UB.Web.Services.Notify
+@inject INotifyService Service
+
+<PageTitle>ข้อความแจ้งเตือน</PageTitle>
+<MasterPage Title="ข้อความแจ้งเตือน" Subtitle="ติ๊ก 'ปิด' แล้วกดปิดรายการ เพื่อไม่ให้แจ้งเตือนอีก" Error="@_error">
+    <Actions>
+        <div style="display:flex;gap:12px">
+            <MasterButton Text="รีเฟรช" OnClick="LoadAsync" />
+            <MasterButton Text="ปิดรายการที่เลือก" Variant="Primary" Disabled="@(!_items.Any(x => x.Close))" OnClick="CloseAsync" />
+        </div>
+    </Actions>
+    <ChildContent>
+        <MasterCard Title="@("ข้อความ " + _items.Count.ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_items.Count == 0) { <div class="ub-master-empty">ไม่มีข้อความแจ้งเตือน</div> }
+            else
+            {
+                <div class="ub-master-table-wrap"><table class="ub-master-table">
+                    <thead><tr><th>ปิด</th><th>ระดับ</th><th>ระบบ</th><th>เมนู</th><th>วันที่</th><th>ข้อความ</th></tr></thead>
+                    <tbody>
+                    @foreach (var n in _items)
+                    {
+                        <tr><td><input type="checkbox" @bind="n.Close" /></td><td>@Level(n.NotifyLevel)</td><td>@n.System</td><td>@n.MenuDisplay</td>
+                            <td>@n.ValueDate?.ToString("dd/MM/yyyy")</td><td>@n.Remark</td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<NotifyItem> _items = [];
+    private bool _loading;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private static string Level(int l) => l switch { 3 => "สูง", 2 => "ปกติ", 1 => "ต่ำ", _ => "" };
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true;
+        try { _items = (await Service.GetMineAsync()).ToList(); }
+        catch (Exception ex) { _items = []; _error = ex.Message; }
+        _loading = false;
+    }
+
+    private async Task CloseAsync()
+    {
+        _error = null;
+        try { await Service.CloseAsync(_items); await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}
