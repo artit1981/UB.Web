@@ -31,7 +31,7 @@
         {
             <div class="ub-master-table-wrap">
                 <table class="ub-master-table">
-                    <thead><tr><th>เลขที่</th><th>วันที่</th><th>หมดอายุ</th><th>@Kind.Party</th><th style="text-align:right">ยอดรวม</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead>
+                    <thead><tr><th>เลขที่</th><th>วันที่</th><th>หมดอายุ</th><th>@Kind.Party</th><th style="text-align:right">ยอดรวม</th><th>สถานะ</th>@if (Kind.TableId == 53) { <th>สร้างใบสั่งซื้อ</th><th>เลขใบสั่งซื้อ</th> }<th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead>
                     <tbody>
                     @foreach (var x in _items)
                     {
@@ -42,6 +42,7 @@
                             <td class="ub-master-name">@x.CustomerName</td>
                             <td style="text-align:right">@x.GrandTotal.ToString("N2")</td>
                             <td>@x.OrderStatus</td>
+                            @if (Kind.TableId == 53) { <td>@x.MakePoStatus</td><td>@x.PoCode</td> }
                             <td>@x.ModifiedTime?.ToString("dd/MM/yyyy HH:mm")</td>
                             <td><div class="ub-master-row-actions">
                                 @if (!x.IsCancel) { foreach (var t in _convertOk) { var target = t; if (x.OrderStatus == "Open" || ((Kind.IsPurchase || Kind.HasClaim) && x.OrderStatus == "Waiting") || target.FromAnyStatus) { <MasterButton Text="@ConvertText(target)" Small="true" OnClick="() => ConvertRow(target, x.OrderId)" /> } } }

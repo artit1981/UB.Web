@@ -456,6 +456,11 @@
             {
                 _o = await Service.GetByIdAsync(_id);
                 if (_o is null) { _error = $"ไม่พบ{Kind.Label}"; _canSave = false; }
+                else if (Kind.TableId == 53 && _o.MakePOStatus is "Ordered" or "Ordering")
+                {
+                    _canSave = false;     // legacy: a reserve already (partly) turned into purchase orders cannot be edited
+                    _error = "ใบสั่งจองนี้สร้างใบสั่งซื้อแล้ว ไม่สามารถแก้ไขได้ (" + _o.MakePOStatus + ")";
+                }
             }
         }
         catch (Exception ex) { _error = ex.Message; }

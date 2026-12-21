@@ -85,6 +85,19 @@ public class QuotationService : IQuotationService
                 CustomerName = x.c == null ? "" : ((x.c.CompanyName ?? "") != "" ? x.c.CompanyName : ((x.c.Title ?? "") + (x.c.Firstname ?? "") + " " + (x.c.LastName ?? ""))),
                 OrderStatus = x.o.OrderStatus, GrandTotal = x.o.GrandTotal ?? 0, IsCancel = (x.o.IsCancel ?? 0) == 1, ModifiedTime = x.o.ModifiedTime ?? x.o.CreateTime
             }).ToListAsync(ct);
+        if (TableId == 53)
+        {
+            // legacy list: MakePOStatus + code of the latest PO / CancelPO that points to the reserve (OrdersRef.RefReserveID)
+            var ids = rows.Select(r => r.OrderId).ToList();
+            var status = await db.OrderHeaders.AsNoTracking().Where(o => ids.Contains(o.OrderId)).Select(o => new { o.OrderId, o.MakePOStatus }).ToListAsync(ct);
+            foreach (var r in rows)
+            {
+                r.MakePoStatus = status.FirstOrDefault(s => s.OrderId == r.OrderId)?.MakePOStatus;
+                r.PoCode = await db.Database.SqlQueryRaw<string>(
+                    "SELECT po.OrderCode AS Value FROM Orders po WHERE po.IsDelete = 0 AND po.TableID IN (48, 87) AND po.OrderID = " +
+                    "(SELECT MAX(r.OrderID) FROM OrdersRef r WHERE r.IsDelete = 0 AND r.RefReserveID = {0})", r.OrderId).FirstOrDefaultAsync(ct);
+            }
+        }
         return (rows, total);
     }
 

@@ -11,6 +11,8 @@ public sealed class QuotationListRow
     public decimal GrandTotal { get; set; }
     public bool IsCancel { get; set; }
     public DateTime? ModifiedTime { get; set; }
+    public string? MakePoStatus { get; set; }     // reserve only (legacy column "สร้างใบสั่งซื้อ")
+    public string? PoCode { get; set; }           // reserve only: latest PO / cancel-PO made from it
 }
 
 public sealed class QuotationProductOption
