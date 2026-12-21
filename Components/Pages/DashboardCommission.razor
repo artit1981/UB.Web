@@ -1,0 +1,124 @@
+@page "/dashboard-commission"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Reports
+@inject IDashboardCommissionService Service
+
+<PageTitle>Dashboard Commission</PageTitle>
+<MasterPage Wide="true" Title="Dashboard Commission" Subtitle="ยอดขายเทียบเป้า ค่าคอมมิชชัน การเติบโต และหนี้เกินกำหนด (K = พันบาท)" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ปี (พ.ศ.)"><select class="ub-input" @bind="_year">@foreach (var y in _years) { <option value="@y">@y</option> }</select></MasterField>
+                <MasterField Label="ทีมขาย"><select class="ub-input" @bind="_team">@foreach (var t in _teams) { <option value="@t.Id">@t.Text</option> }</select></MasterField>
+            </div>
+            <div style="margin:8px 0"><b>เดือน</b>
+                @foreach (var m in _months) { <label style="margin-left:10px"><input type="checkbox" checked="@m.On" @onchange="@(e => m.On = (bool)(e.Value ?? false))" /> @m.Name</label> }
+            </div>
+            <div style="margin:8px 0"><b>พนักงาน (@_selEmps.Count/@_emps.Count)</b>
+                <button type="button" @onclick="() => _selEmps = _emps.Select(x => x.Id).ToHashSet()">ทั้งหมด</button> <button type="button" @onclick="() => _selEmps = []">ล้าง</button>
+                <div style="max-height:130px;overflow:auto;border:1px solid #ccc;padding:6px;margin-top:4px">
+                    @foreach (var o in _emps) { <div><label><input type="checkbox" checked="@_selEmps.Contains(o.Id)" @onchange="@(e => { if ((bool)(e.Value ?? false)) _selEmps.Add(o.Id); else _selEmps.Remove(o.Id); })" /> @o.Text</label></div> }
+                </div>
+            </div>
+            <MasterButton Text="แสดงข้อมูล" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        </MasterCard>
+
+        @if (_loading) { <MasterCard Title="Dashboard"><div class="ub-master-empty">กำลังโหลดข้อมูล...</div></MasterCard> }
+        else if (_d is not null)
+        {
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
+                <MasterCard Title="ยอดขาย"><div style="font-size:20px;font-weight:bold">@_d.TotalSellK.ToString("#,##0.00") K</div></MasterCard>
+                <MasterCard Title="เป้าหมาย"><div style="font-size:20px;font-weight:bold">@_d.TargetK.ToString("#,##0.00") K</div></MasterCard>
+                <MasterCard Title="ยอดขายปีก่อน"><div style="font-size:20px;font-weight:bold">@_d.SaleLastYearK.ToString("#,##0.00") K</div></MasterCard>
+                <MasterCard Title="ยอดขายทีม"><div style="font-size:20px;font-weight:bold">@_d.TeamSellK.ToString("#,##0.00") K</div></MasterCard>
+                <MasterCard Title="สัดส่วนต่อทีม"><div style="font-size:20px;font-weight:bold">@(_d.TeamPercent is null ? "NA." : _d.TeamPercent.Value.ToString("#,##0.00") + " %")</div></MasterCard>
+                <MasterCard Title="ผลสำเร็จตามเป้า"><div style="font-size:20px;font-weight:bold">@(_d.Achieve is null ? "-" : _d.Achieve.Value.ToString("#,##0.00") + " %")</div></MasterCard>
+                <MasterCard Title="ค่าคอมส่วนตัว"><div style="font-size:20px;font-weight:bold">@_d.PersonalCommissionK.ToString("#,##0.000") K</div></MasterCard>
+                <MasterCard Title="ค่าคอมทีม"><div style="font-size:20px;font-weight:bold">@_d.TeamCommissionK.ToString("#,##0.000") K</div></MasterCard>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px">
+                <MasterCard Title="Actual Sales vs Target">
+                    @if (_d.Monthly.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                    else
+                    {
+                        var max = Math.Max(1, _d.Monthly.Max(x => Math.Max(x.Sale, x.Target)));
+                        @foreach (var m in _d.Monthly) { <div style="margin-bottom:6px"><b>@m.Month.ToString("MMM yyyy")</b>@Bar("Sale", m.Sale, max, "#3b82f6")@Bar("Target", m.Target, max, "#f59e0b")</div> }
+                    }
+                </MasterCard>
+                <MasterCard Title="Sales Growth (%)">
+                    @if (_d.Growth.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                    else
+                    {
+                        var max = Math.Max(1, _d.Growth.Max(x => Math.Abs(x.Growth)));
+                        @foreach (var g in _d.Growth) { @Bar(g.Month.ToString("MMM yyyy"), g.Growth, max, g.Growth >= 0 ? "#22c55e" : "#ef4444") }
+                    }
+                </MasterCard>
+                <MasterCard Title="Top 5 Sales by Product">
+                    @if (_d.TopProducts.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                    else { var max = Math.Max(1, _d.TopProducts.Max(x => x.Amount)); @foreach (var p in _d.TopProducts) { @Bar(p.Name, p.Amount, max, "#6366f1") } }
+                </MasterCard>
+                <MasterCard Title="Top 5 Sales by Channel">
+                    @if (_d.TopChannels.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                    else { var max = Math.Max(1, _d.TopChannels.Max(x => x.Amount)); @foreach (var p in _d.TopChannels) { @Bar(p.Name, p.Amount, max, "#14b8a6") } }
+                </MasterCard>
+            </div>
+
+            <MasterCard Title="รายการเกินกำหนดชำระ">
+                @if (_d.OverdueRows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+                else
+                {
+                    <div class="ub-master-table-wrap" style="max-height:50vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                        <thead><tr>@foreach (var c in _d.OverdueColumns) { <th>@c</th> }</tr></thead>
+                        <tbody>@foreach (var r in _d.OverdueRows) { <tr>@foreach (var v in r) { <td>@v</td> }</tr> }</tbody>
+                    </table></div>
+                }
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private sealed class Opt { public string Name = ""; public int No; public bool On; }
+    private static readonly string[] MonthNames = { "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม" };
+    private List<int> _years = [];
+    private List<Opt> _months = [];
+    private IReadOnlyList<CustomerLookupOption> _emps = [], _teams = [];
+    private HashSet<long> _selEmps = [];
+    private int _year;
+    private long _team;
+    private DashboardCommissionData? _d;
+    private bool _loading;
+    private string? _error;
+
+    private RenderFragment Bar(string label, decimal value, decimal max, string color) => @<div style="display:flex;align-items:center;gap:8px;font-size:12px">
+        <span style="width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="@label">@label</span>
+        <span style="flex:1;background:#eee;height:12px;border-radius:3px"><span style="display:block;height:12px;border-radius:3px;background:@color;width:@((Math.Min(100, Math.Max(0, (double)(Math.Abs(value) / max) * 100))).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
+        <span style="width:90px;text-align:right">@value.ToString("#,##0.000")</span>
+    </div>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var y = DateTime.Today.Year + 543;
+        _years = Enumerable.Range(0, 11).Select(i => y - i).ToList();
+        _year = y;
+        for (var m = 0; m < 12; m++) _months.Add(new Opt { Name = MonthNames[m], No = m + 1, On = true });
+        try
+        {
+            _emps = await Service.GetEmployeeOptionsAsync();
+            _selEmps = _emps.Select(x => x.Id).ToHashSet();
+            _teams = await Service.GetTeamOptionsAsync();
+            _team = _teams.FirstOrDefault(x => x.Id == 6)?.Id ?? _teams.FirstOrDefault()?.Id ?? 0;   // legacy default team id = 6
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true;
+        try { _d = await Service.GetAsync(_year, _months.Where(x => x.On).Select(x => x.No), _selEmps, _team); }
+        catch (Exception ex) { _d = null; _error = ex.Message; }
+        _loading = false;
+    }
+}

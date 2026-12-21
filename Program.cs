@@ -244,6 +244,7 @@ builder.Services.AddScoped<UB.Web.Services.Reports.IDealReportService, UB.Web.Se
 builder.Services.AddScoped<UB.Web.Services.Reports.IDebtAnalystReportService, UB.Web.Services.Reports.DebtAnalystReportService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.IStockReportService, UB.Web.Services.Reports.StockReportService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.IDashboardService, UB.Web.Services.Reports.DashboardService>();
+builder.Services.AddScoped<UB.Web.Services.Reports.IDashboardCommissionService, UB.Web.Services.Reports.DashboardCommissionService>();
 builder.Services.AddScoped<UB.Web.Services.Shipping.IShippingRecordService, UB.Web.Services.Shipping.ShippingRecordService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.IReceiptHistoryService, UB.Web.Services.Reports.ReceiptHistoryService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.IOverdueService, UB.Web.Services.Reports.OverdueService>();
