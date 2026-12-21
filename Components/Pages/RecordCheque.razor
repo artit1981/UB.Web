@@ -1,0 +1,84 @@
+@page "/record-cheque"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Cheque
+@inject IChequeStatusService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+
+<PageTitle>บันทึกเช็ค</PageTitle>
+<MasterPage Wide="true" Title="บันทึกเช็ค" Subtitle="เช็คที่เพิ่งได้รับ — เลือกสถานะ 'ผ่านแล้ว' หรือ 'เช็คคืน' แล้วกดบันทึก" Error="@_error">
+    <Actions>
+        @if (_canSave) { <MasterButton Text="บันทึก" Variant="Primary" Disabled="@(_saving || !_rows.Any(r => r.Status != "N"))" OnClick="SaveAsync" /> }
+    </Actions>
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ธนาคาร">
+                    <select class="ub-input" @bind="_bankId">
+                        <option value="0">ทั้งหมด</option>
+                        @foreach (var b in _banks) { <option value="@b.Id">@b.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="วันทำรายการ จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        <MasterCard Title="@("เช็คที่รอบันทึก " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_message is not null) { <div class="ub-master-empty">@_message</div> }
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+            else
+            {
+                <div class="ub-master-table-wrap"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr><th>ประเภทเอกสาร</th><th>เลขที่เอกสาร</th><th>ใบเสร็จ</th><th>วันทำรายการ</th><th>วันที่รับ-จ่าย</th><th>วันที่ DUE</th><th style="text-align:right">จำนวนเงิน</th><th style="text-align:right">ยอดชำระ</th><th>หมายเหตุ</th><th>สถานะ</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td>@r.BankDocType</td><td>@r.ChequeNo</td><td>@r.OrderCode</td>
+                            <td>@r.ChequeDate?.ToString("dd/MM/yyyy")</td><td>@r.ChequeDateReceive?.ToString("dd/MM/yyyy")</td><td>@r.ChequeDateDue?.ToString("dd/MM/yyyy")</td>
+                            <td style="text-align:right">@r.ChequeBalance.ToString("N2")</td><td style="text-align:right">@r.ChequePay.ToString("N2")</td><td>@r.Remark</td>
+                            <td><select class="ub-input" @bind="r.Status"><option value="N">เพิ่งได้รับ</option><option value="P">ผ่านแล้ว</option><option value="R">เช็คคืน</option></select></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<ChequeRow> _rows = [];
+    private List<CustomerLookupOption> _banks = [];
+    private DateTime _from = DateTime.Today.AddMonths(-1), _to = DateTime.Today;
+    private long _bankId;
+    private bool _loading, _saving, _canSave;
+    private string? _error, _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/record-cheque");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canSave = p.CanAdd || p.CanEdit;
+        try { _banks = (await Service.GetBankOptionsAsync()).ToList(); await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true;
+        try { _rows = (await Service.GetNewAsync(_from, _to, _bankId)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null; _message = null; _saving = true;
+        try { var n = await Service.SaveAsync(_rows); _message = $"อนุมัติรายการทั้งหมด {n:N0} รายการ"; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+}

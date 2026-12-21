@@ -54,6 +54,7 @@ public static class MenuRouteRegistry
             ["OrderHis"] = "/report/order-history", ["OrderHisBar"] = "/report/order-history", ["ประวัติการซื้อ-ขายสินค้า"] = "/report/order-history",
             ["Notify"] = "/notify", ["NotifyBar"] = "/notify", ["ข้อความแจ้งเตือน"] = "/notify",
             ["ApproveUser"] = "/approve-user", ["ApproveUserBar"] = "/approve-user", ["ผู้อนุมัติ"] = "/approve-user",
+            ["RecordCheque"] = "/record-cheque", ["RecordChequeBar"] = "/record-cheque", ["บันทึกเช็ค"] = "/record-cheque",
             ["MakePO"] = "/make-po", ["MakePOBar"] = "/make-po", ["สร้างใบสั่งซื้อ"] = "/make-po",
             ["CancelPO"] = "/cancel-po", ["CancelPOBar"] = "/cancel-po", ["ยกเลิกใบสั่งซื้อ"] = "/cancel-po",
             ["Asset"] = "/asset",
