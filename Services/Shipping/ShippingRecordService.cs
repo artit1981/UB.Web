@@ -29,6 +29,8 @@ public sealed class ShippingRecordRow
     public string ShippingStatus { get; set; } = "";
     public string ShippingRemark { get; set; } = "";
     public bool Selected { get; set; }
+    /// <summary>Notification lists only: which screen the row comes from.</summary>
+    public string ShippingGroup { get; set; } = "";
 }
 
 public sealed class ShippingSummaryRow
@@ -54,6 +56,8 @@ public interface IShippingRecordService
 {
     /// <summary>notify: 0 = all, 1 = not yet assigned, 2 = assigned but failed (legacy notification filters).</summary>
     Task<IReadOnlyList<ShippingRecordRow>> GetAsync(DateTime from, DateTime to, int notify = 0, CancellationToken ct = default);
+    /// <summary>Notification list (legacy frmMain.ShowNotAssign / ShowNotSuccess): this year until today, both sources, with the source screen name. Also records the open time in NotifiLog.</summary>
+    Task<IReadOnlyList<ShippingRecordRow>> GetNotifyAsync(int notify, CancellationToken ct = default);
     Task<IReadOnlyList<ShippingSummaryRow>> GetSummaryAsync(DateTime from, DateTime to, CancellationToken ct = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetShipperOptionsAsync(CancellationToken ct = default);
     Task<int> AssignAsync(IEnumerable<ShippingRecordRow> rows, ShippingAssign a, CancellationToken ct = default);
@@ -134,6 +138,32 @@ public sealed class ShippingRecordService : IShippingRecordService
     public async Task<IReadOnlyList<ShippingRecordRow>> GetAsync(DateTime from, DateTime to, int notify = 0, CancellationToken ct = default)
     {
         await RequireAsync();
+        return await QueryAsync(from, to, notify, ct);
+    }
+
+    private const string NotAssignRoute = "/noti-not-assign";
+    private const string NotSuccessRoute = "/noti-not-success";
+
+    public async Task<IReadOnlyList<ShippingRecordRow>> GetNotifyAsync(int notify, CancellationToken ct = default)
+    {
+        var route = notify == 1 ? NotAssignRoute : NotSuccessRoute;
+        _ = await _permission.GetAsync(route) ?? throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้");
+        var uid = await UserIdAsync();
+        await using (var db = await _dbFactory.CreateDbContextAsync(ct))
+        {
+            // legacy ActivityDAO.SaveActivityLog: one NotifiLog row per user and menu, LogTime = last time the list was opened
+            var menuId = notify == 1 ? 119 : 120;
+            var n = await db.Database.ExecuteSqlRawAsync("UPDATE NotifiLog SET LogTime = {0} WHERE UserID = {1} AND MenuID = {2}", new object[] { DateTime.Now, uid, menuId }, ct);
+            if (n == 0)
+                await db.Database.ExecuteSqlRawAsync("INSERT INTO NotifiLog (UserID, MenuID, LogTime, Remark) VALUES ({0}, {1}, {2}, '')", new object[] { uid, menuId, DateTime.Now }, ct);
+        }
+        var all = await QueryAsync(new DateTime(DateTime.Today.Year, 1, 1), DateTime.Today, notify, ct);
+        foreach (var r in all) r.ShippingGroup = r.ShippingType == 1 ? "บันทึกส่งของ" : "เพิ่มงานส่งของ";
+        return all;
+    }
+
+    private async Task<IReadOnlyList<ShippingRecordRow>> QueryAsync(DateTime from, DateTime to, int notify, CancellationToken ct)
+    {
         var uid = await UserIdAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var me = (await db.Database.SqlQueryRaw<UserRow>("SELECT CAST(ISNULL(PrivilegeID, 0) AS bigint) AS Priv, CAST(ISNULL(EmpID, 0) AS bigint) AS Emp FROM Admin_User WHERE UserID = {0}", uid).ToListAsync(ct)).FirstOrDefault();

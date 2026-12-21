@@ -1,0 +1,56 @@
+@using UB.Web.Services.Shipping
+@inject IShippingRecordService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+
+<PageTitle>@Title</PageTitle>
+<MasterPage Wide="true" Title="@Title" Subtitle="@Subtitle" Error="@_error">
+    <Actions><MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" /></Actions>
+    <ChildContent>
+        <MasterCard Title="@("พบ " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบรายการ</div> }
+            else
+            {
+                <div class="ub-master-table-wrap" style="max-height:75vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr><th>หน้าจอ</th><th>เลขที่</th><th>วันที่</th><th>รหัสลูกค้า</th><th>ลูกค้า</th><th>สถานะ</th><th style="text-align:right">ยอดรวม</th><th>ผู้รับผิดชอบ</th>
+                        @if (NotSuccess) { <th>กำหนดเวลาส่ง</th><th>ชื่อผู้ส่ง</th><th>หมายเหตุ</th><th>วันที่ Assign</th> }</tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr><td>@r.ShippingGroup</td><td>@r.OrderCode</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td><td>@r.CustomerCode</td><td>@r.Customer</td><td>@r.OrderStatus</td>
+                            <td style="text-align:right">@r.GrandTotal.ToString("N2")</td><td>@r.EmpName</td>
+                            @if (NotSuccess) { <td>@r.ShippingPeriod</td><td>@r.ShippingEmp</td><td>@r.ShippingRemark</td><td>@r.AssignDate?.ToString("dd/MM/yyyy")</td> }
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    /// <summary>1 = not yet assigned, 2 = assigned but not successful.</summary>
+    [Parameter] public int Mode { get; set; } = 1;
+    private bool NotSuccess => Mode == 2;
+    private string Title => NotSuccess ? "แจ้งเตือนบันทึกส่งของไม่สำเร็จ" : "แจ้งเตือนไม่บันทึกส่งของ";
+    private string Subtitle => NotSuccess ? "งานส่งของที่ Assign แล้วแต่ส่งไม่สำเร็จ (ปีนี้)" : "งานส่งของที่ยังไม่ได้ Assign ผู้ส่ง (ปีนี้)";
+    private List<ShippingRecordRow> _rows = [];
+    private bool _loading;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync(NotSuccess ? "/noti-not-success" : "/noti-not-assign");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true;
+        try { _rows = (await Service.GetNotifyAsync(Mode)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+}
