@@ -25,6 +25,8 @@ public class BillService : QuotationService, IBillService
     /// <summary>Only the sales receipt moves the customer credit balance (legacy SaveBalance); the buy-side receipt does not.</summary>
     protected virtual bool UsesCreditBalance => IsReceipt;
     protected override bool UsesQuotationDays => false;
+    /// <summary>Legacy Verify: only ReceiptCut may be saved without a customer (CustomerID = 0).</summary>
+    protected virtual bool CustomerRequired => true;
     protected override bool HasTaxLines => true;     // tab "การยื่นภาษี" (legacy frmBill; only ReceiptCut has it disabled)
 
     // documents that can be put on a bill (legacy frmFindOrder order types); credit notes are billed as negative amounts
@@ -50,7 +52,7 @@ public class BillService : QuotationService, IBillService
     public async Task<IReadOnlyList<BillLine>> FindBillableAsync(long customerId, DateTime from, DateTime to, long tableId, CancellationToken ct = default)
     {
         await RequireAsync();
-        if (customerId <= 0) return [];
+        if (customerId <= 0 && CustomerRequired) return [];
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var d1 = from.Date; var d2 = to.Date;
         var rows = await (from o in db.OrderHeaders.AsNoTracking()
@@ -82,7 +84,7 @@ public class BillService : QuotationService, IBillService
 
         var code = c.OrderCode?.Trim() ?? "";
         if (code == "") throw new InvalidOperationException("กรุณาระบุเลขที่เอกสาร");
-        if (c.CustomerId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุลูกค้า");
+        if (CustomerRequired && c.CustomerId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุลูกค้า");
         var lines = c.BillLines.Where(l => l.IsDelete == 0 && l.OrderId > 0).ToList();
         if (isNew && lines.Count == 0) throw new InvalidOperationException("กรุณาเลือกเอกสารที่ต้องการวางบิลอย่างน้อย 1 รายการ");
 
@@ -279,5 +281,24 @@ public sealed class ReceiptBuyService : BillService, IReceiptBuyService
     protected override bool UsesCreditBalance => false;
 
     public ReceiptBuyService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}
+
+/// <summary>
+/// Receipt cut / ตัดรับชำระ (legacy MasterType.ReceiptCut = 77): a receipt that may have no customer, has no tax tab
+/// and does not move the customer credit balance (legacy SaveBalance handles Receipt only).
+/// </summary>
+public sealed class ReceiptCutService : BillService, IReceiptCutService
+{
+    protected override long TableId => 77;
+    protected override string RefTable => "ReceiptCut";
+    protected override string Route => "/receipt-cut";
+    protected override string Label => "ตัดรับชำระ";
+    protected override bool IsReceipt => true;
+    protected override bool UsesCreditBalance => false;
+    protected override bool CustomerRequired => false;
+    protected override bool HasTaxLines => false;
+
+    public ReceiptCutService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }

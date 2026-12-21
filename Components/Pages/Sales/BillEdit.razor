@@ -29,11 +29,11 @@
                         </div>
                     </div>
                     <div class="qt-row">
-                        <label class="req">@PartyLabel</label>
+                        <label class="@(IsCut ? "" : "req")">@PartyLabel</label>
                         <div class="qt-stack">
                             @if (_id == 0) { <input class="ub-input" placeholder='@("พิมพ์เพื่อค้นหา" + PartyLabel)' @bind="_custSearch" @bind:event="oninput" disabled="@_saving" /> }
                             <select class="ub-input" value="@(_o.CustomerId ?? 0)" @onchange="OnCustomer" disabled="@(_saving || _id > 0)">
-                                <option value="0">-- เลือก@(PartyLabel) --</option>
+                                <option value="0">@(IsCut ? "NA." : "-- เลือก" + PartyLabel + " --")</option>
                                 @foreach (var c in FilteredCustomers) { <option value="@c.Id">@c.Text</option> }
                             </select>
                         </div>
@@ -103,8 +103,8 @@
                         }
                         else
                         {
-                            @if (IsReceipt) { <option value="44">ใบวางบิล</option> }
-                            <option value="39">ใบกำกับภาษี</option>
+                            @if (IsReceipt && !IsCut) { <option value="44">ใบวางบิล</option> }
+                            @if (!IsCut) { <option value="39">ใบกำกับภาษี</option> }
                             <option value="41">ใบส่งของ</option>
                             <option value="54">ใบเพิ่มหนี้</option>
                             <option value="55">ใบลดหนี้</option>
@@ -114,7 +114,7 @@
                     </select>
                     <DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" Disabled="@_saving" />
                     <DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" Disabled="@_saving" />
-                    <MasterButton OnClick="FindAsync" Disabled="@(_saving || (_o.CustomerId ?? 0) == 0)">ค้นหาเอกสาร</MasterButton>
+                    <MasterButton OnClick="FindAsync" Disabled="@(_saving || (!IsCut && (_o.CustomerId ?? 0) == 0))">ค้นหาเอกสาร</MasterButton>
                 </div>
                 @if (_found is not null)
                 {
@@ -250,10 +250,11 @@
     private long _id;
     private OrderHeader? _o;
     private string _tab = "ข้อมูลทั่วไป";
-    private bool IsReceipt => Kind.TableId is 56 or 70;
+    private bool IsReceipt => Kind.TableId is 56 or 70 or 77;
     private bool IsBuy => Kind.TableId == 70;
     private string PartyLabel => IsBuy ? "เจ้าหนี้" : "ลูกค้า";
-    private string[] Tabs => IsReceipt ? ["ข้อมูลทั่วไป", "รายการรับ", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"] : ["ข้อมูลทั่วไป", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"];
+    private bool IsCut => Kind.TableId == 77;
+    private string[] Tabs => IsCut ? ["ข้อมูลทั่วไป", "รายการรับ", "Note", "FileAttach", "ผู้บันทึก"] : IsReceipt ? ["ข้อมูลทั่วไป", "รายการรับ", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"] : ["ข้อมูลทั่วไป", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"];
     private IReadOnlyList<CustomerLookupOption> _taxTypes = [];
     private List<CustomerLookupOption> _banks = [];
     // legacy SetLookUpBankDocType (receiving side)
@@ -296,6 +297,7 @@
         _canSave = _id == 0 ? p?.CanAdd == true : p?.CanEdit == true;
         if (!_canSave) { _error = $"คุณไม่มีสิทธิ์แก้ไข{Kind.Label}"; return; }
         if (IsBuy) _findTable = 58;
+        if (IsCut) _findTable = 41;   // legacy ReceiptCut sources: ส่งของ, ลดหนี้, เพิ่มหนี้, ใบกำกับออนไลน์/อย่างย่อ
         try
         {
             _customers = (IsBuy ? await CustomerService.GetAgencyOptionsAsync() : await CustomerService.GetCustomerOptionsAsync()).ToList();
@@ -380,12 +382,12 @@
 
     private async Task FindAsync()
     {
-        if (_o?.CustomerId is not > 0) return;
+        if (_o is null || (!IsCut && _o.CustomerId is not > 0)) return;
         _error = null;
         try
         {
             var already = _o.BillLines.Select(x => x.OrderId).ToHashSet();
-            _found = (await Service.FindBillableAsync(_o.CustomerId.Value, _from, _to, _findTable)).Where(x => !already.Contains(x.OrderId)).ToList();
+            _found = (await Service.FindBillableAsync(_o.CustomerId.GetValueOrDefault(), _from, _to, _findTable)).Where(x => !already.Contains(x.OrderId)).ToList();
         }
         catch (Exception ex) { _error = ex.Message; }
     }

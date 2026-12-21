@@ -248,6 +248,7 @@ builder.Services.AddScoped<UB.Web.Services.Quotation.IBorrowService, UB.Web.Serv
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceOnlineService, UB.Web.Services.SalesOrder.InvoiceOnlineService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceAbbService, UB.Web.Services.SalesOrder.InvoiceAbbService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReceiptBuyService, UB.Web.Services.Billing.ReceiptBuyService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IReceiptCutService, UB.Web.Services.Billing.ReceiptCutService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IAssetService, UB.Web.Services.Stock.AssetService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IClaimService, UB.Web.Services.Claims.ClaimService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IExposeService, UB.Web.Services.Claims.ExposeService>();
