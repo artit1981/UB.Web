@@ -1,0 +1,104 @@
+@page "/cash-record"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Cash
+@inject ICashRecordService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+
+<PageTitle>บันทึกเงินสดย่อย</PageTitle>
+<MasterPage Wide="true" Title="บันทึกเงินสดย่อย" Subtitle="รายการเดบิท / เครดิตของเงินสดย่อย" Error="@_error">
+    <Actions>
+        <div style="display:flex;gap:12px">
+            @if (_canAdd) { <MasterButton Text="+ เพิ่มแถว" OnClick="AddRow" /> }
+            @if (_canSave) { <MasterButton Text="บันทึก" Variant="Primary" Disabled="@(_saving || !_rows.Any(r => r.Changed || r.Remove))" OnClick="SaveAsync" /> }
+        </div>
+    </Actions>
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="รายการเงินสดย่อย">
+                    <select class="ub-input" @bind="_itemId">
+                        <option value="0">ALL</option>
+                        @foreach (var i in _items) { <option value="@i.Id">@i.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="วันที่ จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="แสดงรายการที่ลบ"><input type="checkbox" @bind="_showDeleted" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        <MasterCard Title="@("ยอดคงเหลือ " + Balance.ToString("N2"))">
+            @if (_message is not null) { <div class="ub-master-empty">@_message</div> }
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
+            else
+            {
+                <div class="ub-master-table-wrap"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr><th>วันที่</th><th>รายการเงินสดย่อย</th><th>รายละเอียด</th><th style="text-align:right">เดบิท</th><th style="text-align:right">เครดิต</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        var row = r;
+                        var locked = row.IsDelete || row.Remove;
+                        <tr style="@(locked ? "color:red;background:whitesmoke" : "")">
+                            <td><DateInput Value="row.RecordDate" ValueChanged="d => { row.RecordDate = d ?? DateTime.Today; row.Changed = true; }" /></td>
+                            <td><select class="ub-input" disabled="@locked" value="@row.CashItemId" @onchange="e => { row.CashItemId = long.TryParse(e.Value?.ToString(), out var v) ? v : 0; row.Changed = true; }">
+                                <option value="0">-- เลือก --</option>@foreach (var i in _items) { <option value="@i.Id">@i.Text</option> }</select></td>
+                            <td><input class="ub-input" disabled="@locked" value="@row.Remark" @onchange="e => { row.Remark = e.Value?.ToString(); row.Changed = true; }" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="text-align:right" disabled="@locked" value="@row.DR" @onchange="e => { row.DR = decimal.TryParse(e.Value?.ToString(), out var v) ? v : 0; row.Changed = true; }" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="text-align:right" disabled="@locked" value="@row.CR" @onchange="e => { row.CR = decimal.TryParse(e.Value?.ToString(), out var v) ? v : 0; row.Changed = true; }" /></td>
+                            <td>@if (!locked && _canDelete) { <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => Remove(row)" /> }</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<CashRecordRow> _rows = [];
+    private List<CustomerLookupOption> _items = [];
+    private DateTime _from = new(DateTime.Today.Year, 1, 1), _to = DateTime.Today;
+    private long _itemId;
+    private bool _showDeleted, _loading, _saving, _canAdd, _canEdit, _canDelete;
+    private bool _canSave => _canAdd || _canEdit || _canDelete;
+    private string? _error, _message;
+
+    private decimal Balance => _rows.Where(r => !r.IsDelete && !r.Remove).Sum(r => r.DR - r.CR);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/cash-record");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canAdd = p.CanAdd; _canEdit = p.CanEdit; _canDelete = p.CanDelete;
+        try { _items = (await Service.GetItemOptionsAsync()).ToList(); await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null; _message = null; _loading = true;
+        try { _rows = (await Service.GetAsync(_itemId, _from, _to, _showDeleted)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+
+    private void AddRow() => _rows.Add(new CashRecordRow { CashItemId = _itemId, Changed = true });
+
+    private void Remove(CashRecordRow r)
+    {
+        if (r.Id == 0) _rows.Remove(r);     // never saved: just drop it
+        else r.Remove = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null; _message = null; _saving = true;
+        try { await Service.SaveAsync(_rows); await LoadAsync(); _message = "บันทึกแล้ว"; }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+}
