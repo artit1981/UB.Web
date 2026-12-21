@@ -88,11 +88,9 @@ public class QuotationService : IQuotationService
         if (TableId == 53)
         {
             // legacy list: MakePOStatus + code of the latest PO / CancelPO that points to the reserve (OrdersRef.RefReserveID)
-            var ids = rows.Select(r => r.OrderId).ToList();
-            var status = await db.OrderHeaders.AsNoTracking().Where(o => ids.Contains(o.OrderId)).Select(o => new { o.OrderId, o.MakePOStatus }).ToListAsync(ct);
             foreach (var r in rows)
             {
-                r.MakePoStatus = status.FirstOrDefault(s => s.OrderId == r.OrderId)?.MakePOStatus;
+                r.MakePoStatus = await db.OrderHeaders.AsNoTracking().Where(o => o.OrderId == r.OrderId).Select(o => o.MakePOStatus).FirstOrDefaultAsync(ct);
                 r.PoCode = await db.Database.SqlQueryRaw<string>(
                     "SELECT po.OrderCode AS Value FROM Orders po WHERE po.IsDelete = 0 AND po.TableID IN (48, 87) AND po.OrderID = " +
                     "(SELECT MAX(r.OrderID) FROM OrdersRef r WHERE r.IsDelete = 0 AND r.RefReserveID = {0})", r.OrderId).FirstOrDefaultAsync(ct);
