@@ -1,0 +1,110 @@
+@page "/inform-price-pro"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.InformPrice
+@inject IInformPriceProService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject UB.Web.Services.Master.IBasicMasterService BasicMaster
+
+<PageTitle>กำหนดราคาสินค้า</PageTitle>
+<MasterPage Wide="true" Title="กำหนดราคาสินค้า" Subtitle="ตั้งราคามาตรฐาน / ราคาขาย 1-6 และต้นทุนของสินค้า (บันทึกเฉพาะแถวที่ติ๊กเลือก)" Error="@_error">
+    <Actions>
+        <div style="display:flex;gap:12px">
+            @if (_canSave) { <MasterButton Text="บันทึก" Variant="Primary" Disabled="@(_saving || _rows.Count == 0)" OnClick="SaveAsync" /> }
+        </div>
+    </Actions>
+    <ChildContent>
+        <MasterCard Title="ตัวกรองสินค้า">
+            <div class="ub-master-form-grid">
+                <MasterField Label="กลุ่มสินค้า">
+                    <select class="ub-input" @bind="_groupId">
+                        <option value="0">ทั้งหมด</option>
+                        @foreach (var g in _groups) { <option value="@g.Id">@g.Text</option> }
+                    </select>
+                </MasterField>
+                <MasterField Label="รหัส / ชื่อสินค้า"><input class="ub-input" @bind="_search" /></MasterField>
+                <MasterField><MasterButton Text="ค้นหา" Variant="Primary" Disabled="@_loading" OnClick="LoadRowsAsync" /></MasterField>
+            </div>
+        </MasterCard>
+        <MasterCard Title="@("สินค้า " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_message is not null) { <div class="ub-master-empty">@_message</div> }
+            @if (_rows.Count == 0) { <div class="ub-master-empty">@(_loading ? "กำลังโหลดข้อมูล..." : "กดค้นหาเพื่อแสดงสินค้า")</div> }
+            else
+            {
+                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="width:100%;table-layout:fixed;font-size:12px">
+                    <colgroup><col style="width:36px" /><col style="width:120px" /><col />@for (var i = 0; i < 8; i++) { <col style="width:96px" /> }</colgroup>
+                    <thead><tr>
+                        <th><input type="checkbox" checked="@_all" @onchange="ToggleAll" /></th><th>รหัส</th><th>ชื่อสินค้า</th>
+                        <th>ราคามาตรฐาน</th><th>Cost</th><th>Cash</th><th>1-3 ชิ้น</th><th>3-6 ชิ้น</th><th>6 ชิ้น</th><th>NV</th><th>ต้นทุน</th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td><input type="checkbox" @bind="r.Selected" /></td>
+                            <td>@r.ProductCode</td><td style="white-space:normal">@r.ProductName</td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.PriceStandard" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.Price1" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.Price2" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.Price3" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.Price4" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.Price5" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.Price6" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" style="width:100%;padding:4px 6px" @bind="r.Cost" /></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<CustomerLookupOption> _groups = [];
+    private List<ProductPriceRow> _rows = [];
+    private long _groupId;
+    private string _search = "";
+    private string? _error, _message;
+    private bool _loading, _saving, _canSave, _all;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/inform-price-pro");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canSave = p.CanAdd || p.CanEdit;
+        try
+        {
+            _groups = (await BasicMaster.GetListAsync("ProductGroup", true))
+                .Select(x => new CustomerLookupOption { Id = x.Id, Text = string.IsNullOrWhiteSpace(x.CodeThai) ? x.CodeEng : x.CodeThai }).ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadRowsAsync()
+    {
+        _error = null; _message = null; _all = false; _loading = true;
+        try { _rows = (await Service.GetRowsAsync(_groupId, _search)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+
+    private void ToggleAll(ChangeEventArgs e)
+    {
+        _all = e.Value is true;
+        foreach (var r in _rows) r.Selected = _all;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null; _message = null; _saving = true;
+        try
+        {
+            var n = await Service.SaveAsync(_rows);
+            _message = n == 0 ? "ยังไม่ได้เลือกสินค้า" : $"บันทึก {n:N0} รายการแล้ว";
+            if (n > 0) await LoadRowsAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+}
