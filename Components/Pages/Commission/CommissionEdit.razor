@@ -1,0 +1,109 @@
+@page "/commission/edit"
+@page "/commission/edit/{Id:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Commission
+@inject ICommissionService Service
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject NavigationManager Navigation
+
+<PageTitle>คอมมิชชั่น</PageTitle>
+<MasterPage Title="คอมมิชชั่น" Subtitle="ชื่อ ช่วงเวลา ทีมขาย และอัตราตามช่วงยอดขาย" Error="@_error">
+    <Actions>
+        <div style="display:flex;gap:12px">
+            @if (_canSave) { <MasterButton Text="บันทึก" Variant="Primary" Disabled="@_saving" OnClick="SaveAsync" /> }
+            <MasterButton Text="กลับ" OnClick="Back" />
+        </div>
+    </Actions>
+    <ChildContent>
+        @if (_doc is not null)
+        {
+            <MasterCard Title="ข้อมูลทั่วไป">
+                <div class="ub-master-form-grid">
+                    <MasterField Label="ชื่อคอมมิชชั่น"><input class="ub-input" maxlength="200" @bind="_doc.Subject" /></MasterField>
+                    <MasterField Label="การคิดคอมมิชชั่น">
+                        <select class="ub-input" @bind="_doc.CommissionType"><option value="1">%</option><option value="2">จำนวน (บาท)</option></select>
+                    </MasterField>
+                    <MasterField Label="ทีม">
+                        <select class="ub-input" @bind="_doc.TerritoryId">
+                            <option value="0">-- ไม่ระบุ --</option>
+                            @foreach (var t in _territories) { <option value="@t.Id">@t.Text</option> }
+                        </select>
+                    </MasterField>
+                    <MasterField Label="วันที่เริ่มต้น"><DateInput Value="_doc.StartDate" ValueChanged="d => _doc.StartDate = d ?? DateTime.Today" /></MasterField>
+                    <MasterField Label="วันที่สิ้นสุด"><DateInput Value="_doc.ExpireDate" ValueChanged="d => _doc.ExpireDate = d ?? DateTime.Today" /></MasterField>
+                    <MasterField Label="รายละเอียด"><input class="ub-input" maxlength="500" @bind="_doc.Remark" /></MasterField>
+                    <MasterField Label="ไม่ใช้งาน"><input type="checkbox" @bind="_doc.IsInActive" /></MasterField>
+                </div>
+            </MasterCard>
+            <MasterCard Title="อัตราคอมมิชชั่น">
+                <div class="ub-master-table-wrap"><table class="ub-master-table" style="font-size:13px">
+                    <thead><tr><th style="width:60px">ลำดับ</th><th>ตั้งแต่</th><th>สิ้นสุด</th><th>อัตรา %</th><th>อัตรา (บาท)</th><th style="width:150px"></th></tr></thead>
+                    <tbody>
+                    @for (var i = 0; i < _doc.Tiers.Count; i++)
+                    {
+                        var t = _doc.Tiers[i];
+                        var idx = i;
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td><input class="ub-input" type="number" step="0.01" @bind="t.AmountFrom" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" @bind="t.AmountEnd" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" @bind="t.ComPercen" /></td>
+                            <td><input class="ub-input" type="number" step="0.01" @bind="t.ComAmount" /></td>
+                            <td><div class="ub-master-row-actions">
+                                <MasterButton Text="↑" Small="true" Disabled="@(idx == 0)" OnClick="() => Move(idx, -1)" />
+                                <MasterButton Text="↓" Small="true" Disabled="@(idx == _doc.Tiers.Count - 1)" OnClick="() => Move(idx, 1)" />
+                                <MasterButton Text="ลบ" Variant="Danger" Small="true" OnClick="() => _doc.Tiers.RemoveAt(idx)" />
+                            </div></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+                <div style="margin-top:8px"><MasterButton Text="+ เพิ่มแถว" OnClick="AddTier" /></div>
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    [Parameter] public long Id { get; set; }
+    private CommissionDoc? _doc;
+    private List<CustomerLookupOption> _territories = [];
+    private string? _error;
+    private bool _saving, _canSave;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await PermissionService.GetAsync("/commission");
+        if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
+        _canSave = Id == 0 ? p.CanAdd : p.CanEdit;
+        try
+        {
+            _territories = (await Service.GetTerritoryOptionsAsync()).ToList();
+            _doc = Id == 0 ? new CommissionDoc() : await Service.GetAsync(Id);
+            if (_doc is null) _error = "ไม่พบข้อมูล";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void AddTier() => _doc?.Tiers.Add(new CommissionTier());
+
+    private void Move(int index, int delta)
+    {
+        if (_doc is null) return;
+        var other = index + delta;
+        if (other < 0 || other >= _doc.Tiers.Count) return;
+        (_doc.Tiers[index], _doc.Tiers[other]) = (_doc.Tiers[other], _doc.Tiers[index]);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_doc is null) return;
+        _error = null; _saving = true;
+        try { await Service.SaveAsync(_doc); Navigation.NavigateTo("/commission"); }
+        catch (Exception ex) { _error = ex.Message; }
+        _saving = false;
+    }
+
+    private void Back() => Navigation.NavigateTo("/commission");
+}

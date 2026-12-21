@@ -236,6 +236,7 @@ builder.Services.AddScoped<UB.Web.Models.Quotation.OrderDraftStore>();
 builder.Services.AddScoped<UB.Web.Services.InformPrice.IInformPriceService, UB.Web.Services.InformPrice.InformPriceService>();
 builder.Services.AddScoped<UB.Web.Services.InformPrice.IInformPriceProService, UB.Web.Services.InformPrice.InformPriceProService>();
 builder.Services.AddScoped<UB.Web.Services.InformPrice.IInformPriceBuyService, UB.Web.Services.InformPrice.InformPriceBuyService>();
+builder.Services.AddScoped<UB.Web.Services.Commission.ICommissionService, UB.Web.Services.Commission.CommissionService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.IReceiptHistoryService, UB.Web.Services.Reports.ReceiptHistoryService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.IOverdueService, UB.Web.Services.Reports.OverdueService>();
 builder.Services.AddScoped<UB.Web.Services.Reports.ISellHistoryService, UB.Web.Services.Reports.SellHistoryService>();
