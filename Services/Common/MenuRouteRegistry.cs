@@ -120,6 +120,7 @@ public static class MenuRouteRegistry
 
             // Quotation
             ["Quotation"] = "/quotation",
+            ["Quotation2"] = "/quotation2", ["Quotation2Bar"] = "/quotation2", ["ใบเสนอราคาคู่เทียบ"] = "/quotation2",
             ["QuotationBar"] = "/quotation",
             ["QuotationControl"] = "/quotation",
             ["ใบเสนอราคา"] = "/quotation",

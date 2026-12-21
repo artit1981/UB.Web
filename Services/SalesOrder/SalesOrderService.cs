@@ -165,3 +165,15 @@ public sealed class CancelPoService : QuotationService, ICancelPoService
     public CancelPoService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 }
+
+/// <summary>Comparison quotation / ใบเสนอราคาคู่เทียบ (legacy MasterType.Quotation2 = 103): same form and lines as the quotation, stored as its own document type.</summary>
+public sealed class Quotation2Service : QuotationService, IQuotation2Service
+{
+    protected override long TableId => 103;
+    protected override string RefTable => "Quotation2";
+    protected override string Route => "/quotation2";
+    protected override string Label => "ใบเสนอราคาคู่เทียบ";
+
+    public Quotation2Service(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
+        AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
+}

@@ -25,6 +25,7 @@ public sealed class OrderDocKind
     public long TableId { get; init; }              // legacy MasterType / Orders.TableID
 
     public static readonly OrderDocKind Quotation = new() { Label = "ใบเสนอราคา", English = "Quotation", BaseRoute = "/quotation", RefTable = "Quotation", IsQuotation = true, TableId = 35 };
+    public static readonly OrderDocKind Quotation2 = new() { Label = "ใบเสนอราคาคู่เทียบ", English = "Comparison quotation", BaseRoute = "/quotation2", RefTable = "Quotation2", IsQuotation = true, TableId = 103 };
     public static readonly OrderDocKind SalesOrder = new() { Label = "ใบสั่งขาย", English = "Sales Order", BaseRoute = "/sales-order", RefTable = "SellOrders", IsQuotation = false, HasSn = true, TableId = 34 };
     public static readonly OrderDocKind Reserve = new() { Label = "ใบสั่งจอง", English = "Reserve", BaseRoute = "/reserve", RefTable = "Reserve", IsQuotation = false, TableId = 53 };
     public static readonly OrderDocKind Bill = new() { Label = "ใบวางบิล", English = "Bill", BaseRoute = "/bill", RefTable = "Bill", IsQuotation = false, TableId = 44 };

@@ -1,0 +1,11 @@
+@page "/quotation2/edit"
+@page "/quotation2/edit/{OrderId:long}"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IQuotation2Service Service
+
+<OrderEdit Kind="OrderDocKind.Quotation2" Service="Service" OrderId="OrderId" />
+
+@code {
+    [Parameter] public long OrderId { get; set; }
+}

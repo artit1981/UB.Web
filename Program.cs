@@ -222,6 +222,7 @@ builder.Services.AddScoped<IProvinceService, ProvinceService>();
 builder.Services.AddScoped<ICreditGroupService, CreditGroupService>();
 builder.Services.AddScoped<ICreditRoleService, CreditRoleService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IQuotationService, UB.Web.Services.Quotation.QuotationService>();
+builder.Services.AddScoped<UB.Web.Services.Quotation.IQuotation2Service, UB.Web.Services.SalesOrder.Quotation2Service>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.ISalesOrderService, UB.Web.Services.SalesOrder.SalesOrderService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IReserveService, UB.Web.Services.SalesOrder.ReserveService>();
 builder.Services.AddScoped<UB.Web.Services.Quotation.IInvoiceService, UB.Web.Services.SalesOrder.InvoiceService>();

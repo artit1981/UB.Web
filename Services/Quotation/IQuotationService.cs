@@ -36,6 +36,8 @@ public interface IQuotationService
     void Calculate(OrderHeader order, VatTypeEntity? vat);
 }
 
+public interface IQuotation2Service : IQuotationService { }
+
 public interface ISalesOrderService : IQuotationService { }
 
 public interface IReserveService : IQuotationService { }

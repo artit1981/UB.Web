@@ -1,0 +1,6 @@
+@page "/quotation2"
+@rendermode InteractiveServer
+@using UB.Web.Models.Quotation
+@inject UB.Web.Services.Quotation.IQuotation2Service Service
+
+<OrderList Kind="OrderDocKind.Quotation2" Service="Service" ConvertTargets="new[] { OrderDocKind.SalesOrder }" />
