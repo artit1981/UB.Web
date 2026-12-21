@@ -1,0 +1,117 @@
+@page "/report/sell-analyze"
+@rendermode InteractiveServer
+@using UB.Web.Models.Customer
+@using UB.Web.Services.Reports
+@inject ISellAnalyzeReportService Service
+
+<PageTitle>รายงานวิเคราะห์ยอดขาย</PageTitle>
+<MasterPage Wide="true" Title="รายงานวิเคราะห์ยอดขาย" Subtitle="ยอดขายแยกตามลูกค้า หรือแยกตามพนักงานขาย (พร้อมค่าคอมมิชชัน)" Error="@_error">
+    <ChildContent>
+        <MasterCard Title="เงื่อนไข">
+            <div class="ub-master-form-grid">
+                <MasterField Label="ประเภทรายงาน">
+                    <select class="ub-input" value="@(_byEmployee ? "2" : "1")" @onchange="OnType"><option value="1">วิเคราะห์ยอดขายแยกตามลูกค้า</option><option value="2">วิเคราะห์ยอดขายแยกตามพนักงานขาย</option></select>
+                </MasterField>
+                <MasterField Label="วันที่ จาก"><DateInput Value="_from" ValueChanged="d => _from = d ?? DateTime.Today" /></MasterField>
+                <MasterField Label="ถึง"><DateInput Value="_to" ValueChanged="d => _to = d ?? DateTime.Today" /></MasterField>
+                @if (_byEmployee)
+                {
+                    <MasterField Label="การคำนวณคอมมิชชัน">
+                        <select class="ub-input" @bind="_excludeVat"><option value="true">ยอดขายไม่รวม Vat</option><option value="false">ยอดขายรวม Vat</option></select>
+                    </MasterField>
+                }
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin:8px 0">
+                <b>รายการ</b>
+                @foreach (var t in Tables)
+                {
+                    <label><input type="checkbox" checked="@_tables.Contains(t.Id)" @onchange="@(e => ToggleTable(t.Id, (bool)(e.Value ?? false)))" /> @t.Name</label>
+                }
+            </div>
+            <div style="margin:8px 0">
+                <b>@(_byEmployee ? "พนักงานขาย" : "ลูกค้า")</b>
+                <input class="ub-input" style="width:240px;margin-left:8px" placeholder="ค้นหา" @bind="_search" @bind:event="oninput" />
+                <label style="margin-left:8px"><input type="checkbox" checked="@(_selected.Count == Options.Count && Options.Count > 0)" @onchange="@(e => SelectAll((bool)(e.Value ?? false)))" /> เลือกทั้งหมด (@_selected.Count/@Options.Count)</label>
+                <div style="max-height:180px;overflow:auto;border:1px solid #ccc;padding:6px;margin-top:4px">
+                    @foreach (var o in FilteredOptions)
+                    {
+                        <div><label><input type="checkbox" checked="@_selected.Contains(o.Id)" @onchange="@(e => TogglePerson(o.Id, (bool)(e.Value ?? false)))" /> @o.Text</label></div>
+                    }
+                </div>
+            </div>
+            <MasterButton Text="แสดงรายงาน" Variant="Primary" Disabled="@_loading" OnClick="LoadAsync" />
+        </MasterCard>
+
+        <MasterCard Title="@("พบ " + _rows.Count.ToString("N0") + " รายการ")">
+            @if (_loading) { <div class="ub-master-empty">กำลังโหลดข้อมูล...</div> }
+            else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบรายการ</div> }
+            else
+            {
+                <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                    <thead><tr><th>@(_byEmployee ? "พนักงานขาย" : "ลูกค้า")</th><th>วันที่</th><th>เลขที่</th><th>เอกสาร</th><th>@(_byEmployee ? "ลูกค้า" : "")</th><th>PO</th>
+                        <th style="text-align:right">มูลค่า</th><th style="text-align:right">ส่วนลด</th><th style="text-align:right">VAT</th><th style="text-align:right">รวมสุทธิ</th>
+                        @if (_byEmployee) { <th style="text-align:right">% คอม</th><th style="text-align:right">ค่าคอมมิชชัน</th> }</tr></thead>
+                    <tbody>
+                    @foreach (var g in _rows.GroupBy(x => x.Group))
+                    {
+                        @foreach (var r in g)
+                        {
+                            <tr><td>@r.Group</td><td>@r.OrderDate?.ToString("dd/MM/yyyy")</td><td>@r.OrderCode</td><td>@DocName(r.TableId)</td><td>@(_byEmployee ? r.Customer : "")</td><td>@r.Po</td>
+                                <td style="text-align:right">@r.Total.ToString("N2")</td><td style="text-align:right">@r.DiscountAmount.ToString("N2")</td><td style="text-align:right">@r.VatAmount.ToString("N2")</td><td style="text-align:right">@r.GrandTotal.ToString("N2")</td>
+                                @if (_byEmployee) { <td style="text-align:right">@r.CommissionRate.ToString("N2")</td><td style="text-align:right">@r.CommissionAmount.ToString("N2")</td> }</tr>
+                        }
+                        <tr style="font-weight:bold;background:#f3f3f3"><td colspan="6" style="text-align:right">รวม @g.Key</td>
+                            <td style="text-align:right">@g.Sum(x => x.Total).ToString("N2")</td><td style="text-align:right">@g.Sum(x => x.DiscountAmount).ToString("N2")</td><td style="text-align:right">@g.Sum(x => x.VatAmount).ToString("N2")</td><td style="text-align:right">@g.Sum(x => x.GrandTotal).ToString("N2")</td>
+                            @if (_byEmployee) { <td></td><td style="text-align:right">@g.Sum(x => x.CommissionAmount).ToString("N2")</td> }</tr>
+                    }
+                    </tbody>
+                    <tfoot><tr style="font-weight:bold"><td colspan="6" style="text-align:right">รวมทั้งหมด</td>
+                        <td style="text-align:right">@_rows.Sum(x => x.Total).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.DiscountAmount).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.VatAmount).ToString("N2")</td><td style="text-align:right">@_rows.Sum(x => x.GrandTotal).ToString("N2")</td>
+                        @if (_byEmployee) { <td></td><td style="text-align:right">@_rows.Sum(x => x.CommissionAmount).ToString("N2")</td> }</tr></tfoot>
+                </table></div>
+            }
+        </MasterCard>
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private sealed record Tbl(long Id, string Name);
+    private static readonly Tbl[] Tables = { new(39, "ใบกำกับภาษี"), new(111, "ใบกำกับภาษีออนไลน์"), new(116, "ใบกำกับภาษีอย่างย่อ"), new(41, "ใบส่งของ"), new(54, "บันทึกเพิ่มหนี้"), new(55, "บันทึกลดหนี้") };
+    private static string DocName(long id) => Tables.FirstOrDefault(x => x.Id == id)?.Name ?? "";
+
+    private bool _byEmployee, _excludeVat = true, _loading;
+    private DateTime _from = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-1), _to = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddDays(-1);
+    private HashSet<long> _tables = new() { 39, 111, 116 };
+    private IReadOnlyList<CustomerLookupOption> _customers = [], _employees = [];
+    private HashSet<long> _selected = [];
+    private string _search = "";
+    private List<SellAnalyzeRow> _rows = [];
+    private string? _error;
+
+    private IReadOnlyList<CustomerLookupOption> Options => _byEmployee ? _employees : _customers;
+    private IEnumerable<CustomerLookupOption> FilteredOptions => string.IsNullOrWhiteSpace(_search) ? Options : Options.Where(o => o.Text.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _customers = await Service.GetCustomerOptionsAsync();
+            _employees = await Service.GetEmployeeOptionsAsync();
+            _selected = _customers.Select(x => x.Id).ToHashSet();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void OnType(ChangeEventArgs e) { _byEmployee = e.Value?.ToString() == "2"; _selected = Options.Select(x => x.Id).ToHashSet(); _search = ""; _rows = []; }
+    private void ToggleTable(long id, bool on) { if (on) _tables.Add(id); else _tables.Remove(id); }
+    private void TogglePerson(long id, bool on) { if (on) _selected.Add(id); else _selected.Remove(id); }
+    private void SelectAll(bool on) { _selected = on ? Options.Select(x => x.Id).ToHashSet() : []; }
+
+    private async Task LoadAsync()
+    {
+        _error = null; _loading = true;
+        try { _rows = (await Service.GetAsync(_from, _to, _byEmployee, _excludeVat, _tables, _selected)).ToList(); }
+        catch (Exception ex) { _rows = []; _error = ex.Message; }
+        _loading = false;
+    }
+}
