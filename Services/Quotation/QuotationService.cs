@@ -280,6 +280,9 @@ public class QuotationService : IQuotationService
     }
 
     // ---- save ----
+    /// <summary>Extra checks a document type needs before it may be saved (legacy form-level checks).</summary>
+    protected virtual Task BeforeSaveAsync(CancellationToken ct) => Task.CompletedTask;
+
     public async Task<long> SaveAsync(OrderHeader c, CancellationToken ct = default)
     {
         var p = await RequireAsync();
@@ -288,6 +291,7 @@ public class QuotationService : IQuotationService
         if (!isNew && !p.CanEdit) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์แก้ไข{Label}");
         var uid = await CurrentUserIdAsync();
         if (uid <= 0) throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
+        await BeforeSaveAsync(ct);
 
         var code = c.OrderCode?.Trim() ?? "";
         if (code == "") throw new InvalidOperationException("กรุณาระบุเลขที่เอกสาร");

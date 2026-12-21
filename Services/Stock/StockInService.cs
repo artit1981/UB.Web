@@ -23,6 +23,16 @@ public sealed class StockInService : QuotationService, IStockInService
     protected override int StockMode => 4;
     protected override bool HasParty => false;
 
+    private sealed class CountRow { public int Cnt { get; set; } }
+
+    // legacy frmStockIn.Save + modFunction.CheckIsWaitApproveStock: no stock-in while a recalculated stock (Product_Stock_Process) is waiting for approval
+    protected override async Task BeforeSaveAsync(CancellationToken ct)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var n = (await db.Database.SqlQueryRaw<CountRow>("SELECT CAST(COUNT(*) AS int) AS Cnt FROM Product_Stock_Process WHERE IsComfirm = 0").ToListAsync(ct)).First().Cnt;
+        if (n > 0) throw new InvalidOperationException("ไม่สามารถทำรายการได้ เนื่องจากระบบมีการคำนวนสต๊อกใหม่ กรุณาทำการอนุมัติสต๊อก");
+    }
+
     public StockInService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission,
         AuthenticationStateProvider auth, INoteService notes) : base(dbFactory, permission, auth, notes) { }
 
