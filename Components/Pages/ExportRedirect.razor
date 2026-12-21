@@ -1,0 +1,16 @@
+@page "/export/inform-price-pro"
+@page "/export/sell-history"
+@page "/export/order-history"
+@inject NavigationManager Navigation
+
+@* The three legacy Export menus (InformPriceProExport 90, OrderSellHisExp 96, OrderHisExport 86) only carry the privilege of the Export button
+   on their history / price screens. If the menu is opened directly it simply goes to that screen. *@
+
+@code {
+    protected override void OnInitialized()
+    {
+        var path = new Uri(Navigation.Uri).AbsolutePath;
+        Navigation.NavigateTo(path.EndsWith("inform-price-pro", StringComparison.OrdinalIgnoreCase) ? "/inform-price-pro"
+            : path.EndsWith("sell-history", StringComparison.OrdinalIgnoreCase) ? "/report/sell-history" : "/report/order-history");
+    }
+}

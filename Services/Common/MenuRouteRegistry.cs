@@ -62,6 +62,10 @@ public static class MenuRouteRegistry
             ["StockReport"] = "/report/stock", ["StockReportBar"] = "/report/stock", ["รายงานมูลค่าสต๊อกคลังสินค้า"] = "/report/stock",
             ["Dashboard"] = "/dashboard", ["DashboardBar"] = "/dashboard",
             ["DashboardCommission"] = "/dashboard-commission", ["DashboardCommissionBar"] = "/dashboard-commission", ["Dashboard Commission"] = "/dashboard-commission",
+            // Export buttons: these menus only carry the privilege of the Export button of the screen (see ExportCsvButton)
+            ["InformPriceProExport"] = "/export/inform-price-pro", ["InformPriceProExportBar"] = "/export/inform-price-pro", ["กำหนดราคาสินค้า (Export)"] = "/export/inform-price-pro",
+            ["OrderSellHisExp"] = "/export/sell-history", ["OrderSellHisExpBar"] = "/export/sell-history", ["ประวัติการขาย (Export)"] = "/export/sell-history",
+            ["OrderHisExport"] = "/export/order-history", ["OrderHisExportBar"] = "/export/order-history", ["ประวัติการซื้อ-ขายสินค้า[Export]"] = "/export/order-history",
             ["NotiNotAssign"] = "/noti-not-assign", ["NotiNotAssignBar"] = "/noti-not-assign", ["แจ้งเตือนไม่บันทึกส่งของ"] = "/noti-not-assign",
             ["NotiNotSuccess"] = "/noti-not-success", ["NotiNotSuccessBar"] = "/noti-not-success", ["แจ้งเตือน่บันทึกส่งของไม่สำเร็จ"] = "/noti-not-success", ["แจ้งเตือนบันทึกส่งของไม่สำเร็จ"] = "/noti-not-success",
             ["ReceiptHis"] = "/report/receipt-history", ["ReceiptHisBar"] = "/report/receipt-history", ["ประวัติการรับชำระ"] = "/report/receipt-history",

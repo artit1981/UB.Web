@@ -34,6 +34,8 @@
             else if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูล</div> }
             else
             {
+                <div style="margin-bottom:8px"><ExportCsvButton PermissionRoute="/export/order-history" FileName="OrderHistory.csv"
+                    Headers="ExportHeaders" Rows="ExportRows" /></div>
                 <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
                     <thead><tr><th>วันที่</th><th>เลขที่</th><th>รายการ</th><th>ลูกค้า/เจ้าหนี้</th><th>รหัสสินค้า</th><th>ชื่อสินค้า</th><th>รายละเอียดสินค้า</th><th style="text-align:right">จำนวน</th><th>หน่วย</th><th style="text-align:right">ราคา</th><th>คลังในรายการ</th><th>สถานะ</th></tr></thead>
                     <tbody>
@@ -92,4 +94,7 @@
         catch (Exception ex) { _rows = []; _error = ex.Message; }
         _loading = false;
     }
+
+    private static readonly string[] ExportHeaders = { "วันที่", "เลขที่", "รายการ", "ลูกค้า/เจ้าหนี้", "รหัสสินค้า", "ชื่อสินค้า", "รายละเอียดสินค้า", "จำนวน", "หน่วย", "ราคา", "คลังในรายการ", "สถานะ" };
+    private IEnumerable<string[]> ExportRows() => _rows.Select(r => new[] { r.OrderDate?.ToString("dd/MM/yyyy") ?? "", r.OrderCode ?? "", r.MenuDisplay ?? "", r.Customer ?? "", r.ProductCode ?? "", r.ProductName ?? "", r.Remark ?? "", r.Units.ToString("N0"), r.UnitName ?? "", r.Price.ToString("N2"), r.Location ?? "", r.OrderStatus ?? "" });
 }

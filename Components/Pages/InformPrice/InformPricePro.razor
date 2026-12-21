@@ -31,6 +31,7 @@
             @if (_rows.Count == 0) { <div class="ub-master-empty">@(_loading ? "กำลังโหลดข้อมูล..." : "กดค้นหาเพื่อแสดงสินค้า")</div> }
             else
             {
+                <div style="margin-bottom:8px"><ExportCsvButton PermissionRoute="/export/inform-price-pro" FileName="ProductPrice.csv" Headers="ExportHeaders" Rows="ExportRows" /></div>
                 <div class="ub-master-table-wrap" style="max-height:70vh;overflow:auto"><table class="ub-master-table" style="width:100%;table-layout:fixed;font-size:12px">
                     <colgroup><col style="width:36px" /><col style="width:120px" /><col />@for (var i = 0; i < 8; i++) { <col style="width:96px" /> }</colgroup>
                     <thead><tr>
@@ -107,4 +108,7 @@
         catch (Exception ex) { _error = ex.Message; }
         _saving = false;
     }
+
+    private static readonly string[] ExportHeaders = { "รหัส", "ชื่อสินค้า", "ราคามาตรฐาน", "Cost", "Cash", "1-3 ชิ้น", "3-6 ชิ้น", "6 ชิ้น", "NV", "ต้นทุน" };
+    private IEnumerable<string[]> ExportRows() => _rows.Select(r => new[] { r.ProductCode, r.ProductName, r.PriceStandard.ToString("N2"), r.Price1.ToString("N2"), r.Price2.ToString("N2"), r.Price3.ToString("N2"), r.Price4.ToString("N2"), r.Price5.ToString("N2"), r.Price6.ToString("N2"), r.Cost.ToString("N2") });
 }
