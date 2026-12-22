@@ -308,7 +308,6 @@ public sealed class ProductImportService : IProductImportService
             await SaveLocationsAsync(db, r.ProductId, r, ct);
         }
     }
-    }
 
     /// <summary>Legacy GetLocationDTL: SEQ 1 = main location (IsMain 'Y'), SEQ 2 = sub location (IsMain '1').</summary>
     private static async Task SaveLocationsAsync(UBDbContext db, long productId, ProductImportRow r, CancellationToken ct)
