@@ -8,7 +8,7 @@
 @inject NavigationManager Navigation
 <PageTitle>ผู้ติดต่อ</PageTitle>
 <MasterListPage Title="ผู้ติดต่อ" Subtitle="ข้อมูลผู้ติดต่อ / Contacts" Error="@_error" Loading="@_loading" ItemCount="@_total" EnablePagination="true" CurrentPage="@_page" PageSize="@_size" PageChanged="GoPage" PageSizeChanged="ChangeSize">
- <Actions><MasterButton OnClick="LoadAsync">รีเฟรช</MasterButton>@if(_canAdd){<MasterButton Variant="Primary" OnClick="Add">+ เพิ่มผู้ติดต่อ</MasterButton>}</Actions>
+ <Actions><MasterButton OnClick="LoadAsync">รีเฟรช</MasterButton>@if(_canImport){<MasterButton OnClick="ImportPage">Import</MasterButton>}@if(_canAdd){<MasterButton Variant="Primary" OnClick="Add">+ เพิ่มผู้ติดต่อ</MasterButton>}</Actions>
  <SearchContent><input class="ub-input" placeholder="รหัส / ชื่อ / บริษัท" @bind="_search" @bind:event="oninput" @onkeydown="KeyDown" /></SearchContent>
  <FilterActions><MasterButton Variant="Primary" OnClick="SearchAsync">ค้นหา</MasterButton><MasterButton OnClick="ClearAsync">ล้าง</MasterButton></FilterActions>
  <TableContent>
@@ -16,8 +16,8 @@
  </TableContent>
 </MasterListPage>
 @if(_delete is not null){<MasterDeleteDialog Visible="true" ItemName="@FullName(_delete)" Busy="@_deleting" OnConfirm="ConfirmDelete" OnCancel="()=>_delete=null" />}
-@code { static string FullName(CustomerEntity x)=>string.Join(" ",new[]{x.Title+x.Firstname,x.LastName}.Where(v=>!string.IsNullOrWhiteSpace(v))).Trim(); List<CustomerEntity> _items=[]; CustomerEntity? _delete; string _search=""; string? _error; bool _loading,_deleting,_canAdd,_canEdit,_canDelete; int _page=1,_size=50,_total;
- protected override async Task OnInitializedAsync(){var p=await PermissionService.GetAsync("/contact");_canAdd=p?.CanAdd==true;_canEdit=p?.CanEdit==true;_canDelete=p?.CanDelete==true;if(p is null){_error="คุณไม่มีสิทธิ์เข้าใช้งานหน้าผู้ติดต่อ";return;}await LoadAsync();}
+@code { void ImportPage()=>Navigation.NavigateTo("/contact/import"); static string FullName(CustomerEntity x)=>string.Join(" ",new[]{x.Title+x.Firstname,x.LastName}.Where(v=>!string.IsNullOrWhiteSpace(v))).Trim(); List<CustomerEntity> _items=[]; CustomerEntity? _delete; string _search=""; string? _error; bool _loading,_deleting,_canImport,_canAdd,_canEdit,_canDelete; int _page=1,_size=50,_total;
+ protected override async Task OnInitializedAsync(){var p=await PermissionService.GetAsync("/contact");_canAdd=p?.CanAdd==true;_canImport=p is not null&&p.CanImport&&p.IsVisible&&p.IsEnable;_canEdit=p?.CanEdit==true;_canDelete=p?.CanDelete==true;if(p is null){_error="คุณไม่มีสิทธิ์เข้าใช้งานหน้าผู้ติดต่อ";return;}await LoadAsync();}
  async Task LoadAsync(){_loading=true;try{var r=await CustomerService.GetPageAsync(_search,_page,_size,"Contacts");_items=r.Items.ToList();_total=r.TotalCount;}catch(Exception ex){_error=ex.Message;}finally{_loading=false;}}
  async Task SearchAsync(){_page=1;await LoadAsync();} async Task ClearAsync(){_search="";_page=1;await LoadAsync();} async Task KeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e){if(e.Key=="Enter")await SearchAsync();} async Task GoPage(int p){if(p<1||p==_page)return;_page=p;await LoadAsync();} async Task ChangeSize(int s){if(s is not(25 or 50 or 100 or 200))return;_size=s;_page=1;await LoadAsync();}
  void Add(){Navigation.NavigateTo("/contact/edit");} void Edit(long id){Navigation.NavigateTo($"/contact/edit/{id}");} void Delete(CustomerEntity x){_delete=x;} async Task ConfirmDelete(){if(_delete is null)return;_deleting=true;try{await CustomerService.DeleteAsync(_delete.CustomerId,"Contacts");_delete=null;await LoadAsync();}catch(Exception ex){_error=ex.Message;}finally{_deleting=false;}}

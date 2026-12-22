@@ -6,6 +6,7 @@
 <MasterListPage Title="@Kind.Label" Subtitle="@($"ข้อมูล{Kind.Label} / {Kind.English}")" Error="@_error" Loading="@_loading" ItemCount="@_total" EnablePagination="true" CurrentPage="@_page" PageSize="@_size" PageChanged="GoPage" PageSizeChanged="ChangeSize">
     <Actions>
         <MasterButton OnClick="LoadAsync">รีเฟรช</MasterButton>
+        @if (_canImport) { <MasterButton OnClick="ImportPage">Import</MasterButton> }
         @if (_canAdd) { <MasterButton Variant="Primary" OnClick="Add">+ เพิ่ม@(Kind.Label)</MasterButton> }
     </Actions>
     <SearchContent>
@@ -75,13 +76,14 @@
     QuotationListRow? _delete;
     string _search = "", _status = "";
     string? _error;
-    bool _loading, _deleting, _canAdd, _canEdit, _canDelete;
+    bool _loading, _deleting, _canImport, _canAdd, _canEdit, _canDelete;
     int _page = 1, _size = 50, _total;
 
     protected override async Task OnInitializedAsync()
     {
         var p = await PermissionService.GetAsync(Kind.BaseRoute);
         if (p is null) { _error = $"คุณไม่มีสิทธิ์เข้าใช้งานหน้า{Kind.Label}"; return; }
+        _canImport = Kind.BaseRoute == "/stock-in" && p.CanImport && p.IsVisible && p.IsEnable;
         _canAdd = p.CanAdd; _canEdit = p.CanEdit; _canDelete = p.CanDelete;
         foreach (var t in ConvertTargets)
             if ((await PermissionService.GetAsync(t.BaseRoute))?.CanAdd == true) _convertOk.Add(t);
@@ -102,6 +104,7 @@
     static string ConvertText(UB.Web.Models.Quotation.OrderDocKind t) => "→ " + t.Label;
     void ConvertRow(UB.Web.Models.Quotation.OrderDocKind target, long id) => Navigation.NavigateTo($"{target.BaseRoute}/edit?from={id}&src={Kind.TableId}");
     void PrintRow(long id) => Navigation.NavigateTo($"{Kind.BaseRoute}/print/{id}");
+    void ImportPage() => Navigation.NavigateTo("/stock-in/import");
     void Add() => Navigation.NavigateTo($"{Kind.BaseRoute}/edit");
     void Edit(long id) => Navigation.NavigateTo($"{Kind.BaseRoute}/edit/{id}");
     void Delete(QuotationListRow x) => _delete = x;

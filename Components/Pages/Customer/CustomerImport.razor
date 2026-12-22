@@ -1,0 +1,122 @@
+@page "/customer/import"
+@page "/contact/import"
+@page "/agency/import"
+@rendermode InteractiveServer
+@using UB.Web.Services.Customer
+@inject ICustomerImportService Service
+@inject NavigationManager Navigation
+
+<PageTitle>Import @_label</PageTitle>
+<MasterPage Wide="true" Title="@("Import " + _label)" Subtitle="นำเข้าและแก้ไขข้อมูลด้วยไฟล์ Excel" Error="@_error">
+    <ChildContent>
+        @if (!_allowed)
+        {
+            <div class="ub-master-empty">คุณไม่มีสิทธิ์นำเข้าข้อมูล</div>
+        }
+        else
+        {
+            <MasterCard Title="1. เลือกไฟล์">
+                <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+                    <InputFile OnChange="OnFile" accept=".xls,.xlsx,.csv" disabled="@_busy" />
+                    <MasterButton Text="กลับ" OnClick="Back" />
+                    @if (_busy) { <span>กำลังทำงาน...</span> }
+                </div>
+                <div style="margin-top:8px;font-size:12px;color:#666">
+                    แถวแรกของไฟล์เป็นหัวตาราง ลำดับคอลัมน์: Code (ว่าง = อัตโนมัติ), Title, FirstName, LastName, NickName, AddressName, AddressNo, GroupNo, Street, District, Amphur,
+                    Province, Country, PostalCode, Phone1, Fax, Email1, Website, IsCorporation (Y/N), CustomerGroup, CustomerZone, Emp, CriterionPrice, ContactPerson,
+                    CreditAmount, CreditRule, VatType, Branch, TaxID, IsNew (Y = ใหม่, N = แก้ไขข้อมูลเดิมตามรหัส)
+                </div>
+            </MasterCard>
+
+            @if (_result is not null)
+            {
+                <MasterCard Title="ผลการนำเข้า">
+                    <div>นำเข้าทั้งหมด @_result.Value.Total แถว สำเร็จ @_result.Value.Success แถว ไม่สำเร็จ @(_result.Value.Total - _result.Value.Success) แถว</div>
+                </MasterCard>
+            }
+
+            @if (_rows is not null)
+            {
+                <MasterCard Title="@("2. ตรวจสอบข้อมูล (" + _rows.Count.ToString("N0") + " แถว, ผิดพลาด " + _rows.Count(x => x.Error != "") + " แถว)")">
+                    @if (_rows.Count == 0) { <div class="ub-master-empty">ไม่พบข้อมูลในไฟล์</div> }
+                    else
+                    {
+                        <div class="ub-master-table-wrap" style="max-height:60vh;overflow:auto"><table class="ub-master-table" style="font-size:12px">
+                            <thead><tr>
+                                <th><input type="checkbox" checked="@AllSelected" @onchange="ToggleAll" /></th>
+                                <th>แถว</th><th>IsNew</th><th>รหัส</th><th>ชื่อ</th><th>สาขา</th><th>จังหวัด</th><th>โทรศัพท์</th><th>นิติบุคคล</th><th>กลุ่ม</th><th>เขต</th><th>พนักงาน</th>
+                                <th>เครดิต</th><th>เงื่อนไขชำระ</th><th>ภาษี</th><th>ข้อผิดพลาด</th>
+                            </tr></thead>
+                            <tbody>
+                            @foreach (var r in _rows)
+                            {
+                                <tr style="@RowStyle(r)">
+                                    <td><input type="checkbox" checked="@r.IsSelect" disabled="@(r.Error != "")" @onchange="@(e => r.IsSelect = (bool)(e.Value ?? false))" /></td>
+                                    <td>@r.RowNo</td><td>@r.IsNew</td><td>@r.Code</td><td>@r.FirstName @r.LastName</td><td>@r.Branch</td><td>@r.Province</td><td>@r.Phone1</td><td>@r.IsCorporation</td>
+                                    <td>@r.CustomerGroup</td><td>@r.CustomerZone</td><td>@r.Emp</td><td style="text-align:right">@r.CreditAmount.ToString("N2")</td><td>@r.CreditRule</td><td>@r.VatType</td>
+                                    <td>@r.Error</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table></div>
+                        <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+                            <MasterButton Variant="Primary" Disabled="@(_busy || SelectedCount == 0)" OnClick="ImportAsync">Import</MasterButton>
+                            <span>เลือก @SelectedCount แถว (แถวที่ผิดพลาดนำเข้าไม่ได้ ให้แก้ไฟล์แล้วเลือกไฟล์ใหม่)</span>
+                        </div>
+                    }
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private string _type = "Accounts";
+    private string _label = "ลูกค้า";
+    private string _listRoute = "/customer";
+    private List<CustomerImportRow>? _rows;
+    private (int Total, int Success)? _result;
+    private bool _allowed;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var path = new Uri(Navigation.Uri).AbsolutePath;
+        if (path.StartsWith("/contact", StringComparison.OrdinalIgnoreCase)) { _type = "Contacts"; _label = "ผู้ติดต่อ"; _listRoute = "/contact"; }
+        else if (path.StartsWith("/agency", StringComparison.OrdinalIgnoreCase)) { _type = "Agency"; _label = "เจ้าหนี้"; _listRoute = "/agency"; }
+        _allowed = await Service.CanImportAsync(_type);
+    }
+
+    private void Back() => Navigation.NavigateTo(_listRoute);
+    private static string RowStyle(CustomerImportRow r) => r.Error != "" ? "color:#c00" : "";
+    private int SelectedCount => _rows?.Count(x => x.IsSelect && x.Error == "") ?? 0;
+    private bool AllSelected => _rows is { Count: > 0 } && _rows.Where(x => x.Error == "").All(x => x.IsSelect);
+    private void ToggleAll(ChangeEventArgs e) { var on = (bool)(e.Value ?? false); foreach (var r in _rows!.Where(x => x.Error == "")) r.IsSelect = on; }
+
+    private async Task OnFile(InputFileChangeEventArgs e)
+    {
+        _error = null; _rows = null; _result = null; _busy = true;
+        try
+        {
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(20 * 1024 * 1024).CopyToAsync(ms);
+            ms.Position = 0;
+            _rows = (await Service.ParseAsync(_type, ms, e.File.Name)).ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        _busy = false;
+    }
+
+    private async Task ImportAsync()
+    {
+        _error = null; _busy = true;
+        try
+        {
+            _result = await Service.ImportAsync(_type, _rows!);
+            _rows = null;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        _busy = false;
+    }
+}
