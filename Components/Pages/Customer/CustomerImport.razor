@@ -5,6 +5,7 @@
 @using UB.Web.Services.Customer
 @inject ICustomerImportService Service
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <PageTitle>Import @_label</PageTitle>
 <MasterPage Wide="true" Title="@("Import " + _label)" Subtitle="นำเข้าและแก้ไขข้อมูลด้วยไฟล์ Excel" Error="@_error">
@@ -18,6 +19,7 @@
             <MasterCard Title="1. เลือกไฟล์">
                 <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
                     <InputFile OnChange="OnFile" accept=".xls,.xlsx,.csv" disabled="@_busy" />
+                    <MasterButton Text="ดาวน์โหลดไฟล์ตัวอย่าง (Excel)" Disabled="@_busy" OnClick="DownloadSampleAsync" />
                     <MasterButton Text="กลับ" OnClick="Back" />
                     @if (_busy) { <span>กำลังทำงาน...</span> }
                 </div>
@@ -89,6 +91,21 @@
     }
 
     private void Back() => Navigation.NavigateTo(_listRoute);
+
+    private static readonly string[] SampleHeaders =
+    [
+        "Code", "Title", "FirstName", "LastName", "NickName", "AddressName", "AddressNo", "GroupNo", "Street", "District", "Amphur", "Province",
+        "Country", "PostalCode", "Phone1", "Fax", "Email1", "Website", "IsCorporation", "CustomerGroup", "CustomerZone", "Emp", "CriterionPrice",
+        "ContactPerson", "CreditAmount", "CreditRule", "VatType", "Branch", "TaxID", "IsNew"
+    ];
+
+    // header row only: every cell is text (except CreditAmount), so codes / phone numbers keep their leading zeros
+    private async Task DownloadSampleAsync()
+    {
+        var bytes = UB.Web.Services.Common.XlsxWriter.Build("Import", SampleHeaders, [], new HashSet<int> { 24 });
+        await JS.InvokeVoidAsync("ubDownloadBase64File", "Import_" + _type + ".xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Convert.ToBase64String(bytes));
+    }
     private static string RowStyle(CustomerImportRow r) => r.Error != "" ? "color:#c00" : "";
     private int SelectedCount => _rows?.Count(x => x.IsSelect && x.Error == "") ?? 0;
     private bool AllSelected => _rows is { Count: > 0 } && _rows.Where(x => x.Error == "").All(x => x.IsSelect);

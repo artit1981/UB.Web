@@ -3,6 +3,7 @@
 @using UB.Web.Services.Stock
 @inject IStockImportService Service
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <PageTitle>Import สต๊อกสินค้า</PageTitle>
 <MasterPage Wide="true" Title="Import สต๊อกสินค้า" Subtitle="นำสินค้าเข้าระบบด้วยไฟล์ Excel (สร้างเป็นเอกสารนำสินค้าเข้าระบบ 1 ใบ)" Error="@_error">
@@ -16,6 +17,7 @@
             <MasterCard Title="1. เลือกไฟล์">
                 <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
                     <InputFile OnChange="OnFile" accept=".xls,.xlsx,.csv" disabled="@_busy" />
+                    <MasterButton Text="ดาวน์โหลดไฟล์ตัวอย่าง (Excel)" Disabled="@_busy" OnClick="DownloadSampleAsync" />
                     <MasterButton Text="กลับ" OnClick="Back" />
                     @if (_busy) { <span>กำลังทำงาน...</span> }
                 </div>
@@ -75,6 +77,14 @@
     protected override async Task OnInitializedAsync() => _allowed = await Service.CanImportAsync();
 
     private void Back() => Navigation.NavigateTo("/stock-in");
+
+    private async Task DownloadSampleAsync()
+    {
+        var bytes = UB.Web.Services.Common.XlsxWriter.Build("Import",
+            ["รหัสสินค้า", "ชื่อสินค้า", "หน่วยนับ", "ตำแหน่งเก็บ", "จำนวน", "ต้นทุน"], [], new HashSet<int> { 4, 5 });
+        await JS.InvokeVoidAsync("ubDownloadBase64File", "Import_Stock.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Convert.ToBase64String(bytes));
+    }
     private static string RowStyle(StockImportRow r) => r.Error != "" ? "color:#c00" : "";
     private int SelectedCount => _rows?.Count(x => x.IsSelect && x.Error == "") ?? 0;
     private bool AllSelected => _rows is { Count: > 0 } && _rows.Where(x => x.Error == "").All(x => x.IsSelect);
