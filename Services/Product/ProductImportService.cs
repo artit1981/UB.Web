@@ -282,7 +282,6 @@ public sealed class ProductImportService : IProductImportService
         await db.Database.ExecuteSqlRawAsync(sql, cols.Select(c => c.Value ?? DBNull.Value).ToArray(), ct);
 
         await SaveLocationsAsync(db, id, r, ct);
-        if (r.UnitId > 0) await AddUnitsAsync(db, id, r.UnitId, ct);
     }
 
     /// <summary>Update only the cells that were filled in (legacy: empty cells keep the existing value).</summary>
@@ -308,11 +307,7 @@ public sealed class ProductImportService : IProductImportService
             await db.Database.ExecuteSqlRawAsync("UPDATE Product_LocationS SET IsDelete = 1 WHERE RefID = {0} AND IsDelete = 0", new object[] { r.ProductId }, ct);
             await SaveLocationsAsync(db, r.ProductId, r, ct);
         }
-        if (r.UnitId > 0)
-        {
-            var has = (await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM Product_UOM WHERE RefID = {0} AND IsDelete = 0", r.ProductId).ToListAsync(ct)).First();
-            if (has == 0) await AddUnitsAsync(db, r.ProductId, r.UnitId, ct);
-        }
+    }
     }
 
     /// <summary>Legacy GetLocationDTL: SEQ 1 = main location (IsMain 'Y'), SEQ 2 = sub location (IsMain '1').</summary>
@@ -329,18 +324,6 @@ public sealed class ProductImportService : IProductImportService
         }
         await One(r.LocationMainId, 1, "Y");
         await One(r.LocationSubId, 2, "1");
-    }
-
-    /// <summary>Legacy GetUnitDAOs: one buy row (B) and one sell row (S) with rate 1.</summary>
-    private static async Task AddUnitsAsync(UBDbContext db, long productId, long unitId, CancellationToken ct)
-    {
-        foreach (var kind in new[] { "B", "S" })
-        {
-            var id = (await db.Database.SqlQueryRaw<long>("SELECT CAST(ISNULL(MAX(UOMID), 0) + 1 AS bigint) AS Value FROM Product_UOM WITH (UPDLOCK, HOLDLOCK)").ToListAsync(ct)).First();
-            await db.Database.ExecuteSqlRawAsync(
-                "INSERT INTO Product_UOM (UOMID, SEQ, RefID, BuyOrSell, UnitID, Rate, Remark, IsDelete, IsInActive) VALUES ({0}, 1, {1}, {2}, {3}, 1, '', 0, 0)",
-                new object[] { id, productId, kind, unitId }, ct);
-        }
     }
 
     // ---------------------------------------------------------------- export (template)
