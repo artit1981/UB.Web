@@ -100,10 +100,8 @@ public sealed class ProductImportService : IProductImportService
     public async Task<IReadOnlyList<ProductImportRow>> ParseAsync(Stream file, string fileName, CancellationToken ct = default)
     {
         await RequireAsync();
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         DataTable table;
-        using (var reader = fileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)
-                   ? ExcelReaderFactory.CreateCsvReader(file) : ExcelReaderFactory.CreateReader(file))
+        using (var reader = ImportFile.OpenReader(file, fileName))
         {
             var ds = reader.AsDataSet();
             if (ds.Tables.Count == 0) return [];
