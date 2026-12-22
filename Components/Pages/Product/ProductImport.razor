@@ -17,7 +17,7 @@
             <MasterCard Title="1. เลือกไฟล์">
                 <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
                     <InputFile OnChange="OnFile" accept=".xls,.xlsx,.csv" disabled="@_busy" />
-                    <MasterButton Text="ดาวน์โหลดข้อมูลสินค้า (ใช้เป็นไฟล์ตัวอย่าง)" Disabled="@_busy" OnClick="ExportAsync" />
+                    <MasterButton Text="ดาวน์โหลดไฟล์ตัวอย่าง (Excel)" Disabled="@_busy" OnClick="ExportAsync" />
                     @if (_busy) { <span>กำลังทำงาน...</span> }
                 </div>
                 <div style="margin-top:8px;font-size:12px;color:#666">
@@ -114,8 +114,10 @@
         try
         {
             var (headers, rows) = await Service.GetExportAsync();
-            var csv = "\uFEFF" + UB.Web.Services.Common.CsvExport.Build(headers, rows.Select(r => (IEnumerable<string>)r));
-            await JS.InvokeVoidAsync("ubDownloadTextFile", "Product_" + DateTime.Now.ToString("yyyyMMdd") + ".csv", "text/csv;charset=utf-8", csv);
+            var bytes = UB.Web.Services.Common.XlsxWriter.Build("Product", headers, rows,
+                new HashSet<int> { 3, 22, 23, 24, 25, 26, 27 });   // Price, Price1-6 are numbers
+            await JS.InvokeVoidAsync("ubDownloadBase64File", "Product_" + DateTime.Now.ToString("yyyyMMdd") + ".xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Convert.ToBase64String(bytes));
         }
         catch (Exception ex) { _error = ex.Message; }
         _busy = false;
