@@ -21,6 +21,10 @@
                 PageSizeChanged="ChangePageSize">
     <Actions>
         <MasterButton Text="รีเฟรช" Disabled="@_loading" OnClick="LoadAsync" />
+        @if (_canImport)
+        {
+            <MasterButton Text="Import" Disabled="@_loading" OnClick="ImportPage" />
+        }
         @if (_canAdd)
         {
             <MasterButton Text="+ เพิ่มสินค้า" Variant="Primary" OnClick="Add" />
@@ -115,6 +119,7 @@
     private bool _loading;
     private bool _deleting;
     private bool _canAdd;
+    private bool _canImport;
     private bool _canEdit;
     private bool _canDelete;
     private string? _error;
@@ -130,6 +135,7 @@
         }
 
         _canAdd = permission.CanAdd;
+        _canImport = permission.CanImport && permission.IsVisible && permission.IsEnable;
         _canEdit = permission.CanEdit;
         _canDelete = permission.CanDelete;
         await LoadAsync();
@@ -175,6 +181,8 @@
     }
 
     private void Add() => Navigation.NavigateTo("/product/edit");
+
+    private void ImportPage() => Navigation.NavigateTo("/product/import");
 
     private void Edit(long id) => Navigation.NavigateTo($"/product/edit/{id}");
 

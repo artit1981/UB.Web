@@ -202,6 +202,7 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IProductService,
     ProductService>();
+builder.Services.AddScoped<UB.Web.Services.Product.IProductImportService, UB.Web.Services.Product.ProductImportService>();
 
 builder.Services.AddScoped<
     IRunningFormatService,
