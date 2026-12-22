@@ -189,7 +189,7 @@ public sealed class CustomerImportService : ICustomerImportService
         {
             try
             {
-                var c = r.IsNew == "Y" ? new CustomerEntity { CustomerType = type, Address = new Address(), History = new History() }
+                var c = r.IsNew == "Y" ? new CustomerEntity { CustomerType = type, IsInActive = 0, IsMainCompany = 0, IsCorporation = 0, IsHoldButget = 0, Address = new Address(), ShippingAddress = new Address(), History = new History(), Notes = [] }
                                        : await _customers.GetByIdAsync(r.CustomerId, type, ct) ?? throw new InvalidOperationException("ไม่พบรหัส : " + r.Code);
                 c.Address ??= new Address(); c.History ??= new History();
                 c.CustomerCode = r.Code == "อัตโนมัติ" ? await _customers.GetNextCodeAsync(type, ct) : r.Code;
