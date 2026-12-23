@@ -200,8 +200,8 @@ public sealed class CustomerImportService : ICustomerImportService
                 c.IsCorporation = r.IsCorporation == "Y" ? 1 : 0;
                 c.CustomerGroupId = r.GroupId; c.CustomerZoneId = r.ZoneId; c.EmpId = r.EmpId; c.CriterionPriceId = r.CriterionPriceId; c.ContactPersonId = r.ContactPersonId;
                 c.CreditAmount = r.CreditAmount; if (r.CreditRuleId > 0) c.CreditRuleId = r.CreditRuleId; if (r.VatTypeId > 0) c.VatTypeId = r.VatTypeId;
-                if (c.CreditRuleId.GetValueOrDefault() <= 0) c.CreditRuleId = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(CreditRoleID AS bigint) AS Value FROM CreditRole ORDER BY CreditRoleID").ToListAsync(ct)).FirstOrDefault();
-                if (c.VatTypeId.GetValueOrDefault() <= 0) c.VatTypeId = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(VatTypeID AS bigint) AS Value FROM VatType ORDER BY VatTypeID").ToListAsync(ct)).FirstOrDefault(); c.Branch = r.Branch;
+                if (c.CreditRuleId.GetValueOrDefault() <= 0) c.CreditRuleId = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(CreditRoleID AS bigint) AS Value FROM CreditRole WHERE ISNULL(IsDelete, 0) = 0 ORDER BY CreditRoleID").ToListAsync(ct)).FirstOrDefault();
+                if (c.VatTypeId.GetValueOrDefault() <= 0) c.VatTypeId = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(VatTypeID AS bigint) AS Value FROM VatType WHERE ISNULL(IsDelete, 0) = 0 ORDER BY VatTypeID").ToListAsync(ct)).FirstOrDefault(); c.Branch = r.Branch;
                 c.History.TaxId = r.TaxId;
                 c.CurrencyId = 1; c.Rating = "Nomal"; c.ImportTxId = importId;
                 await _customers.SaveAsync(c, ct);
