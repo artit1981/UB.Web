@@ -78,6 +78,7 @@ public sealed class CustomerService : ICustomerService
     public async Task<string?> GetNextCodeAsync(string customerType = "Accounts", CancellationToken cancellationToken = default)
     {
         var type = Norm(customerType);
+        if (type == ContactsType) type = AccountsType;   // people and companies share the Accounts code format and sequence
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
         // Legacy keys RunningFormat by MenuID (MasterType); fall back to the menu display name.
         var menuId = MenuIdOf(type);
@@ -88,7 +89,7 @@ public sealed class CustomerService : ICustomerService
                 : (x.MenuDisplay ?? "").Contains("Account") || (x.MenuDisplay ?? "").Contains("ลูกค้า"), cancellationToken);
         if (format is null) return await NextNumericCodeAsync(db, type, cancellationToken);
         var width = Math.Clamp(format.RunningCount.GetValueOrDefault(), 1, 10);
-        var codes = await db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && x.CustomerType == type && x.CustomerCode != null).Select(x => x.CustomerCode!).ToListAsync(cancellationToken);
+        var codes = await db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && (type == AccountsType ? (x.CustomerType == AccountsType || x.CustomerType == ContactsType) : x.CustomerType == type) && x.CustomerCode != null).Select(x => x.CustomerCode!).ToListAsync(cancellationToken);
         long last = 0;
         if (format.IsReset != 1) foreach (var code in codes) if (code.Length >= width && long.TryParse(code[^width..], NumberStyles.None, CultureInfo.InvariantCulture, out var n)) last = Math.Max(last, n);
         var prefix = string.Equals(format.FormatFront, "None", StringComparison.OrdinalIgnoreCase) ? "" : format.FormatFront ?? "";
@@ -98,7 +99,7 @@ public sealed class CustomerService : ICustomerService
     }
     private static async Task<string> NextNumericCodeAsync(UBDbContext db, string type, CancellationToken ct)
     {
-        var codes = await db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && x.CustomerType == type && x.CustomerCode != null).Select(x => x.CustomerCode!).ToListAsync(ct);
+        var codes = await db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && (type == AccountsType ? (x.CustomerType == AccountsType || x.CustomerType == ContactsType) : x.CustomerType == type) && x.CustomerCode != null).Select(x => x.CustomerCode!).ToListAsync(ct);
         long last = 0; foreach (var code in codes) if (long.TryParse(code, out var n)) last = Math.Max(last, n); return (last + 1).ToString("000000", CultureInfo.InvariantCulture);
     }
 
@@ -223,7 +224,7 @@ public sealed class CustomerService : ICustomerService
             if (c.CreditRuleId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุกฎเครดิต");
             if (c.VatTypeId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุรูปแบบภาษี");
             if (c.CurrencyId.GetValueOrDefault() <= 0) throw new InvalidOperationException("กรุณาระบุสกุลเงิน");
-            var duplicate = await db.Set<CustomerEntity>().AnyAsync(x => (x.IsDelete ?? 0) == 0 && x.CustomerType == type && x.CustomerCode == c.CustomerCode && x.CustomerId != c.CustomerId, cancellationToken); if (duplicate) throw new InvalidOperationException("มีรหัสลูกค้านี้อยู่แล้ว");
+            var duplicate = await db.Set<CustomerEntity>().AnyAsync(x => (x.IsDelete ?? 0) == 0 && (type == AgencyType ? x.CustomerType == AgencyType : x.CustomerType != AgencyType) && x.CustomerCode == c.CustomerCode && x.CustomerId != c.CustomerId, cancellationToken); if (duplicate) throw new InvalidOperationException("มีรหัสลูกค้านี้อยู่แล้ว");
             c.IsQuick = "No"; c.IsDelete = c.IsDelete ?? 0; c.EmpId = c.EmpId.GetValueOrDefault() > 0 ? c.EmpId : uid; c.LeadStatus = c.LeadStatus ?? "New"; c.EsttablishedDate ??= DateTime.Now;
             c.AddressId = await SaveAddressAsync(db, c.Address, c.AddressId, cancellationToken); c.AddressIdShip = await SaveAddressAsync(db, c.ShippingAddress, c.AddressIdShip, cancellationToken);
             c.HistoryId = await SaveHistoryAsync(db, c.History, c.HistoryId, cancellationToken);
