@@ -49,8 +49,9 @@ FROM RunningFormatSN")
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
 
+        // a member created before this table was seeded has no row yet: show the defaults (saving creates the row)
         if (item is null)
-            return null;
+            return new RunningFormatSNEntity { FormatFront = "", FormatDate = "None", FormatMidle = "None", RunningCount = 5, FormatYear = "EN" };
 
         await LoadAuditNamesAsync(db, item, cancellationToken);
         return item;
@@ -125,7 +126,24 @@ UPDATE RunningFormatSN SET
             AddParameter(command, "@ModifiedBy", userId);
             AddParameter(command, "@ModifiedTime", DateTime.Now);
 
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            var updated = await command.ExecuteNonQueryAsync(cancellationToken);
+            if (updated == 0)
+            {
+                await using var insert = connection.CreateCommand();
+                insert.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+                insert.CommandText = @"
+INSERT INTO RunningFormatSN (FormatFront, FormatDate, FormatMidle, RunningCount, FormatYear, CreateBy, CreateTime, ModifiedBy, ModifiedTime)
+VALUES (@FormatFront, @FormatDate, @FormatMidle, @RunningCount, @FormatYear, @ModifiedBy, @ModifiedTime, @ModifiedBy, @ModifiedTime)";
+                insert.TenantScope(db);
+                AddParameter(insert, "@FormatFront", "");
+                AddParameter(insert, "@FormatDate", format.FormatDate);
+                AddParameter(insert, "@FormatMidle", format.FormatMidle);
+                AddParameter(insert, "@RunningCount", format.RunningCount);
+                AddParameter(insert, "@FormatYear", format.FormatYear);
+                AddParameter(insert, "@ModifiedBy", userId);
+                AddParameter(insert, "@ModifiedTime", DateTime.Now);
+                await insert.ExecuteNonQueryAsync(cancellationToken);
+            }
 
             // Legacy SaveData calls SnDAO.ResetRunningNo when IsReset is checked.
             // SnDAO.ResetRunningNo marks the latest New/Close SerialNumber of each

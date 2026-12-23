@@ -28,7 +28,7 @@ public sealed class SignupService : ISignupService
     /// <summary>Masters every member needs before the first document (numbering formats, units, credit terms ...) are copied from tenant 1.</summary>
     private static readonly string[] SeedTables =
     [
-        "RunningFormat", "Product_Unit", "Prefix", "CreditRule", "CreditRole", "CreditGroup", "CashItem", "EmpGroup", "Position", "Department"
+        "RunningFormat", "RunningFormatSN", "Product_Unit", "Prefix", "CreditRule", "CreditRole", "CreditGroup", "CashItem", "EmpGroup", "Position", "Department"
     ];
 
     private static async Task SeedMastersAsync(UBDbContext db, int tenantId, CancellationToken ct)
