@@ -3,10 +3,16 @@
 @rendermode InteractiveServer
 @using UB.Web.Services.Subscription
 @inject ISubscriptionService Service
+@inject IPaymentService Payments
+@inject IConfiguration Configuration
 
 <PageTitle>Sellflow - แพ็กเกจและการใช้งาน</PageTitle>
 <MasterPage Wide="true" Title="แพ็กเกจและการใช้งาน" Subtitle="โควตาลูกค้าและสินค้าตามแพ็กเกจที่ใช้อยู่" Error="@_error">
     <ChildContent>
+        @if (!string.IsNullOrEmpty(_message))
+        {
+            <div class="ub-master-alert">@_message</div>
+        }
         @if (_info is not null)
         {
             <MasterCard Title="แพ็กเกจปัจจุบัน">
@@ -39,8 +45,84 @@
                     }
                     </tbody>
                 </table></div>
-                <div style="margin-top:8px;font-size:12px;color:#666">ราคาคิดตามแพ็กเกจที่รองรับทั้งจำนวนลูกค้าและจำนวนสินค้า การสมัครและชำระเงินออนไลน์จะเปิดใช้ในระยะถัดไป</div>
             </MasterCard>
+
+            <MasterCard Title="ซื้อ / ต่ออายุ / อัปเกรดแพ็กเกจ">
+                @if (_pending is not null)
+                {
+                    <div>มีรายการที่รออนุมัติ: @_pending.PlanName @_pending.Months เดือน ยอด @_pending.Amount.ToString("N2") บาท (ส่งเมื่อ @_pending.CreateTime.ToString("dd/MM/yyyy HH:mm")) — ทีมงานจะตรวจสอบและเปิดใช้งานให้</div>
+                }
+                else
+                {
+                    <div style="display:grid;gap:10px;max-width:520px">
+                        <label>แพ็กเกจ
+                            <select class="ub-input" @bind="_planId" @bind:after="Recalc">
+                                <option value="0">-- เลือกแพ็กเกจ --</option>
+                                @foreach (var p in _plans.Where(x => x.PriceMonth > 0))
+                                {
+                                    <option value="@p.PlanId">@p.PlanName (@p.PriceMonth.ToString("N0") บาท/เดือน)</option>
+                                }
+                            </select>
+                        </label>
+                        <label>ระยะเวลา
+                            <select class="ub-input" @bind="_months" @bind:after="Recalc">
+                                @foreach (var m in IPaymentService.MonthOptions)
+                                {
+                                    <option value="@m">@m เดือน</option>
+                                }
+                            </select>
+                        </label>
+                        <div style="font-size:18px">ยอดที่ต้องชำระ: <strong>@_amount.ToString("N2") บาท</strong></div>
+
+                        <div style="background:#f6f8fb;border-radius:6px;padding:10px">
+                            <div><strong>โอนเงินมาที่</strong></div>
+                            @if (PayLine("BankName") != "" || PayLine("AccountNo") != "")
+                            {
+                                <div>ธนาคาร @PayLine("BankName") เลขที่บัญชี @PayLine("AccountNo") ชื่อบัญชี @PayLine("AccountName")</div>
+                            }
+                            @if (PayLine("PromptPayId") != "")
+                            {
+                                <div>PromptPay: @PayLine("PromptPayId")</div>
+                            }
+                            @if (PayLine("BankName") == "" && PayLine("AccountNo") == "" && PayLine("PromptPayId") == "")
+                            {
+                                <div style="color:#c00">ยังไม่ได้ตั้งค่าบัญชีรับเงิน (Subscription:Payment ใน appsettings.json)</div>
+                            }
+                            @if (PayLine("Note") != "") { <div>@PayLine("Note")</div> }
+                        </div>
+
+                        <label>แนบสลิปการโอน (JPG, PNG หรือ PDF ไม่เกิน 2 MB)
+                            <InputFile OnChange="OnSlip" accept=".jpg,.jpeg,.png,.pdf" disabled="@_busy" />
+                        </label>
+                        @if (_slipName != "") { <div>ไฟล์: @_slipName</div> }
+                        <label>หมายเหตุ (ไม่บังคับ)
+                            <input class="ub-input" @bind="_note" maxlength="500" />
+                        </label>
+                        <div><MasterButton Variant="Primary" Disabled="@(_busy || _planId == 0 || _slip.Length == 0)" OnClick="SubmitAsync">ส่งหลักฐานการชำระเงิน</MasterButton></div>
+                    </div>
+                }
+            </MasterCard>
+
+            <MasterCard Title="ประวัติการชำระเงิน">
+                @if (_mine.Count == 0) { <div>ยังไม่มีรายการ</div> }
+                else
+                {
+                    <div class="ub-master-table-wrap"><table class="ub-master-table">
+                        <thead><tr><th>วันที่</th><th>แพ็กเกจ</th><th style="text-align:right">เดือน</th><th style="text-align:right">ยอด (บาท)</th><th>สถานะ</th><th>หมายเหตุจากทีมงาน</th></tr></thead>
+                        <tbody>
+                        @foreach (var r in _mine)
+                        {
+                            <tr><td>@r.CreateTime.ToString("dd/MM/yyyy HH:mm")</td><td>@r.PlanName</td><td style="text-align:right">@r.Months</td><td style="text-align:right">@r.Amount.ToString("N2")</td><td>@StatusText(r.Status)</td><td>@r.AdminNote</td></tr>
+                        }
+                        </tbody>
+                    </table></div>
+                }
+            </MasterCard>
+
+            @if (Payments.IsPlatformAdmin)
+            {
+                <div><a href="/subscription/admin">ไปหน้าอนุมัติการชำระเงิน (ผู้ดูแลระบบ)</a></div>
+            }
         }
     </ChildContent>
 </MasterPage>
@@ -48,13 +130,64 @@
 @code {
     private SubscriptionInfo? _info;
     private IReadOnlyList<PlanInfo> _plans = [];
+    private IReadOnlyList<PaymentRequestItem> _mine = [];
+    private PaymentRequestItem? _pending;
     private string? _error;
+    private string? _message;
+    private int _planId;
+    private int _months = 1;
+    private decimal _amount;
+    private string _note = "";
+    private string _slipName = "";
+    private string _slipType = "";
+    private byte[] _slip = [];
+    private bool _busy;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
     {
-        try { _info = await Service.GetCurrentAsync(); _plans = await Service.GetPlansAsync(); }
+        try
+        {
+            _info = await Service.GetCurrentAsync();
+            _plans = await Service.GetPlansAsync();
+            _mine = await Payments.GetMineAsync();
+            _pending = _mine.FirstOrDefault(x => x.Status == "Pending");
+        }
         catch (Exception ex) { _error = ex.Message; }
     }
+
+    private void Recalc() => _amount = (_plans.FirstOrDefault(x => x.PlanId == _planId)?.PriceMonth ?? 0) * _months;
+
+    private string PayLine(string key) => Configuration["Subscription:Payment:" + key] ?? "";
+
+    private async Task OnSlip(InputFileChangeEventArgs e)
+    {
+        _error = null; _slip = []; _slipName = "";
+        try
+        {
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(2 * 1024 * 1024).CopyToAsync(ms);
+            _slip = ms.ToArray(); _slipName = e.File.Name; _slipType = e.File.ContentType;
+        }
+        catch (Exception ex) { _error = ex.Message.Contains("exceeds") ? "ไฟล์สลิปต้องไม่เกิน 2 MB" : ex.Message; }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _busy = true; _error = null; _message = null;
+        try
+        {
+            await Payments.SubmitAsync(_planId, _months, _note, _slipName, _slipType, _slip);
+            _message = "ส่งหลักฐานเรียบร้อย รอทีมงานตรวจสอบและอนุมัติ";
+            _planId = 0; _amount = 0; _slip = []; _slipName = ""; _note = "";
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private static string StatusText(string s) => s switch { "Pending" => "รออนุมัติ", "Approved" => "อนุมัติแล้ว", "Rejected" => "ไม่อนุมัติ", _ => s };
 
     private static string Limit(int? v) => v is null ? "ไม่จำกัด" : v.Value.ToString("N0");
 

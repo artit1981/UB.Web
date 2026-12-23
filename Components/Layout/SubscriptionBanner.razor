@@ -1,0 +1,34 @@
+@using UB.Web.Services.Subscription
+@inject ISubscriptionService Service
+
+@if (_text is not null)
+{
+    <div style="@_style"><a href="/subscription" style="color:inherit;font-weight:600">@_text</a></div>
+}
+
+@code {
+    private string? _text;
+    private string _style = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var i = await Service.GetCurrentAsync();
+            var days = i.EndDate is null ? int.MaxValue : (int)(i.EndDate.Value.Date - DateTime.Today).TotalDays;
+            if (i.Expired)
+                Show("แพ็กเกจหมดอายุแล้ว ระบบจำกัดโควตาเหมือนช่วงทดลองใช้ — คลิกเพื่อต่ออายุ", "#fee2e2", "#991b1b");
+            else if (days <= 7)
+                Show($"แพ็กเกจจะหมดอายุในอีก {Math.Max(days, 0)} วัน — คลิกเพื่อต่ออายุ", "#fef3c7", "#92400e");
+            else if (i.IsTrial)
+                Show($"ทดลองใช้: ลูกค้า {i.CustomerCount}/{i.Plan.MaxCustomers} สินค้า {i.ProductCount}/{i.Plan.MaxProducts} — คลิกเพื่ออัปเกรด", "#e0f2fe", "#075985");
+        }
+        catch { /* the banner is only a hint */ }
+    }
+
+    private void Show(string text, string bg, string fg)
+    {
+        _text = text;
+        _style = $"background:{bg};color:{fg};padding:6px 14px;font-size:13px;text-align:center";
+    }
+}

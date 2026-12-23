@@ -1,0 +1,120 @@
+@page "/subscription/admin"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode InteractiveServer
+@using UB.Web.Services.Subscription
+@inject IPaymentService Payments
+
+<PageTitle>Sellflow - อนุมัติการชำระเงิน</PageTitle>
+<MasterPage Wide="true" Title="อนุมัติการชำระเงิน" Subtitle="ตรวจสลิปและเปิดใช้งานแพ็กเกจให้สมาชิก" Error="@_error">
+    <ChildContent>
+        @if (!_allowed)
+        {
+            <div>เฉพาะผู้ดูแลระบบหลักเท่านั้น</div>
+        }
+        else
+        {
+            <MasterCard Title="รายการ">
+                <div style="margin-bottom:8px">
+                    <select class="ub-input" style="max-width:200px" @bind="_status" @bind:after="LoadAsync">
+                        <option value="Pending">รออนุมัติ</option>
+                        <option value="Approved">อนุมัติแล้ว</option>
+                        <option value="Rejected">ไม่อนุมัติ</option>
+                        <option value="">ทั้งหมด</option>
+                    </select>
+                </div>
+                <div class="ub-master-table-wrap"><table class="ub-master-table">
+                    <thead><tr><th>วันที่</th><th>สมาชิก</th><th>แพ็กเกจ</th><th style="text-align:right">เดือน</th><th style="text-align:right">ยอด (บาท)</th><th>สถานะ</th><th>หมายเหตุ</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td>@r.CreateTime.ToString("dd/MM/yyyy HH:mm")</td><td>@r.TenantName (#@r.TenantId)</td><td>@r.PlanName</td>
+                            <td style="text-align:right">@r.Months</td><td style="text-align:right">@r.Amount.ToString("N2")</td><td>@r.Status</td><td>@r.Note @r.AdminNote</td>
+                            <td>
+                                <MasterButton Small="true" OnClick="() => ShowSlipAsync(r.RequestId)">ดูสลิป</MasterButton>
+                                @if (r.Status == "Pending")
+                                {
+                                    <MasterButton Small="true" Variant="Primary" Disabled="@_busy" OnClick="() => ApproveAsync(r.RequestId)">อนุมัติ</MasterButton>
+                                    <MasterButton Small="true" Disabled="@_busy" OnClick="() => StartReject(r.RequestId)">ไม่อนุมัติ</MasterButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            </MasterCard>
+
+            @if (_rejectId != 0)
+            {
+                <MasterCard Title="เหตุผลที่ไม่อนุมัติ">
+                    <input class="ub-input" style="max-width:480px" @bind="_reason" maxlength="500" />
+                    <MasterButton Variant="Primary" Disabled="@_busy" OnClick="RejectAsync">ยืนยันไม่อนุมัติ</MasterButton>
+                    <MasterButton OnClick="CancelReject">ยกเลิก</MasterButton>
+                </MasterCard>
+            }
+
+            @if (_slipSrc is not null)
+            {
+                <MasterCard Title="สลิป">
+                    @if (_slipIsPdf) { <a href="@_slipSrc" target="_blank" download="slip.pdf">ดาวน์โหลดสลิป (PDF)</a> }
+                    else { <img src="@_slipSrc" alt="slip" style="max-width:420px;max-height:620px" /> }
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private IReadOnlyList<PaymentRequestItem> _rows = [];
+    private string _status = "Pending";
+    private string? _error;
+    private bool _allowed;
+    private bool _busy;
+    private int _rejectId;
+    private string _reason = "";
+    private string? _slipSrc;
+    private bool _slipIsPdf;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allowed = Payments.IsPlatformAdmin;
+        if (_allowed) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _rows = await Payments.GetAllAsync(_status); _slipSrc = null; }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task ShowSlipAsync(int id)
+    {
+        try
+        {
+            var slip = await Payments.GetSlipAsync(id);
+            if (slip is null) { _slipSrc = null; _error = "ไม่พบไฟล์สลิป"; return; }
+            _slipIsPdf = slip.Value.Type == "application/pdf";
+            _slipSrc = "data:" + slip.Value.Type + ";base64," + Convert.ToBase64String(slip.Value.Data);
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task ApproveAsync(int id)
+    {
+        _busy = true; _error = null;
+        try { await Payments.ApproveAsync(id); await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private void StartReject(int id) { _rejectId = id; _reason = ""; }
+    private void CancelReject() => _rejectId = 0;
+
+    private async Task RejectAsync()
+    {
+        _busy = true; _error = null;
+        try { await Payments.RejectAsync(_rejectId, _reason); _rejectId = 0; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

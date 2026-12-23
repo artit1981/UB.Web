@@ -27,7 +27,7 @@ public static class TenantSql
     private static readonly HashSet<string> Shared = new(StringComparer.OrdinalIgnoreCase)
     {
         "Menu", "Province", "Currency", "Bank", "VatType", "TaxType", "OpportunityStage", "UserMenuPreference",
-        "Tenant", "TenantUser", "TenantCompany", "TenantSubscription", "SubscriptionPlan"
+        "Tenant", "TenantUser", "TenantCompany", "TenantSubscription", "SubscriptionPlan", "PaymentRequest"
     };
 
     /// <summary>Tables that carry a TenantID column (Database/Subscription_Phase3.sql adds it).</summary>
