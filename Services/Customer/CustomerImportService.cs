@@ -166,9 +166,7 @@ public sealed class CustomerImportService : ICustomerImportService
         r.CreditRuleId = await Opt(r.CreditRule, "SELECT TOP 1 CAST(CreditRoleID AS bigint) AS Value FROM CreditRole WHERE CreditRoleCode LIKE {0}", "%" + r.CreditRule + "%", "ไม่พบเงื่อนไขการชำระเงินในระบบ");
         r.VatTypeId = await Opt(r.VatType, "SELECT TOP 1 CAST(VatTypeID AS bigint) AS Value FROM VatType WHERE VatTypeCode LIKE {0}", "%" + r.VatType + "%", "ไม่พบรูปแบบภาษีในระบบ");
 
-        // the web customer save needs these two (legacy import allowed them empty)
-        if (isNew && r.CreditRule == "") err.Add("กรุณาระบุเงื่อนไขการชำระเงิน");
-        if (isNew && r.VatType == "") err.Add("กรุณาระบุรูปแบบภาษี");
+        // credit rule / VAT type may be left empty: the first one is used (same default as the customer form)
         return string.Join(" | ", err);
     }
 
@@ -201,7 +199,9 @@ public sealed class CustomerImportService : ICustomerImportService
                 c.Address.Country = r.Country; c.Address.Phone1 = r.Phone1; c.Address.Fax = r.Fax; c.Address.Email1 = r.Email1; c.Address.Website = r.Website;
                 c.IsCorporation = r.IsCorporation == "Y" ? 1 : 0;
                 c.CustomerGroupId = r.GroupId; c.CustomerZoneId = r.ZoneId; c.EmpId = r.EmpId; c.CriterionPriceId = r.CriterionPriceId; c.ContactPersonId = r.ContactPersonId;
-                c.CreditAmount = r.CreditAmount; c.CreditRuleId = r.CreditRuleId; c.VatTypeId = r.VatTypeId; c.Branch = r.Branch;
+                c.CreditAmount = r.CreditAmount; if (r.CreditRuleId > 0) c.CreditRuleId = r.CreditRuleId; if (r.VatTypeId > 0) c.VatTypeId = r.VatTypeId;
+                if (c.CreditRuleId.GetValueOrDefault() <= 0) c.CreditRuleId = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(CreditRoleID AS bigint) AS Value FROM CreditRole ORDER BY CreditRoleID").ToListAsync(ct)).FirstOrDefault();
+                if (c.VatTypeId.GetValueOrDefault() <= 0) c.VatTypeId = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(VatTypeID AS bigint) AS Value FROM VatType ORDER BY VatTypeID").ToListAsync(ct)).FirstOrDefault(); c.Branch = r.Branch;
                 c.History.TaxId = r.TaxId;
                 c.CurrencyId = 1; c.Rating = "Nomal"; c.ImportTxId = importId;
                 await _customers.SaveAsync(c, ct);
