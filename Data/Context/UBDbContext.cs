@@ -11,6 +11,9 @@ public sealed class UBDbContext : DbContext
     {
     }
 
+    /// <summary>Member (tenant) this context works for; 0 = unscoped. Set by TenantDbContextFactory, used by TenantCommandInterceptor.</summary>
+    public int TenantId { get; set; }
+
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<Employee> Employees => Set<Employee>();

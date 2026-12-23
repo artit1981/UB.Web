@@ -1,3 +1,4 @@
+using UB.Web.Services.Tenancy;
 using System.Data.Common;
 using System.Globalization;
 using System.Security.Claims;
@@ -114,6 +115,7 @@ UPDATE RunningFormatSN SET
     FormatYear = @FormatYear,
     ModifiedBy = @ModifiedBy,
     ModifiedTime = @ModifiedTime";
+            command.TenantScope(db);
 
             AddParameter(command, "@FormatFront", "");
             AddParameter(command, "@FormatDate", format.FormatDate);

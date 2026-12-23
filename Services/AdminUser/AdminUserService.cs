@@ -84,7 +84,10 @@ public sealed class AdminUserService : IAdminUserService
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken); await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
-            if (await db.AdminUsers.AsNoTracking().AnyAsync(x => (x.IsDelete ?? 0) == 0 && x.UserName == userName && x.UserId != user.UserId, cancellationToken)) throw new InvalidOperationException("ชื่อเข้าระบบนี้มีอยู่แล้วในระบบ");
+            var scopedTenant = db.TenantId; db.TenantId = 0;   // login names are unique across ALL members (login looks them up globally)
+            var nameTaken = await db.AdminUsers.AsNoTracking().AnyAsync(x => (x.IsDelete ?? 0) == 0 && x.UserName == userName && x.UserId != user.UserId, cancellationToken);
+            db.TenantId = scopedTenant;
+            if (nameTaken) throw new InvalidOperationException("ชื่อเข้าระบบนี้มีอยู่แล้วในระบบ");
             if (!await db.Employees.AsNoTracking().AnyAsync(x => x.EmpId == user.EmpId && (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0, cancellationToken)) throw new InvalidOperationException("ไม่พบพนักงานที่เลือกหรือพนักงานถูกระงับการใช้งาน");
             if (!await db.Privileges.AsNoTracking().AnyAsync(x => x.PrivilegeId == user.PrivilegeId && (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0, cancellationToken)) throw new InvalidOperationException("ไม่พบกลุ่มสิทธิที่เลือกหรือกลุ่มสิทธิถูกระงับการใช้งาน");
             var now = DateTime.Now; var id = user.UserId;

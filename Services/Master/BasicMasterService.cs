@@ -1,3 +1,4 @@
+using UB.Web.Services.Tenancy;
 using System.Collections.Concurrent;
 using System.Data;
 using System.Text.RegularExpressions;
@@ -35,6 +36,7 @@ public sealed class BasicMasterService : IBasicMasterService
         command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, ModifiedTime FROM {await QuotedTableAsync(db, definition, cancellationToken)} WHERE IsDelete = 0" +
                               (onlyActive ? " AND IsInActive = 0" : "") +
                               " ORDER BY CodeThai";
+        command.TenantScope(db);
 
         var result = new List<BasicMasterItem>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -79,6 +81,7 @@ public sealed class BasicMasterService : IBasicMasterService
         await using (var countCommand = connection.CreateCommand())
         {
             countCommand.CommandText = $"SELECT COUNT(1) FROM {table}{where}";
+            countCommand.TenantScope(db);
             if (!string.IsNullOrWhiteSpace(keyword)) AddParameter(countCommand, "@search", $"%{keyword}%");
             totalCount = Convert.ToInt32(await countCommand.ExecuteScalarAsync(cancellationToken) ?? 0);
         }
@@ -88,10 +91,12 @@ public sealed class BasicMasterService : IBasicMasterService
         if (db.Database.ProviderName?.Contains("MySql", StringComparison.OrdinalIgnoreCase) == true)
         {
             command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, ModifiedTime FROM {table}{where} ORDER BY CodeThai, MasterID LIMIT @pageSize OFFSET @offset";
+            command.TenantScope(db);
         }
         else
         {
             command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, ModifiedTime FROM {table}{where} ORDER BY CodeThai, MasterID OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY";
+            command.TenantScope(db);
         }
         if (!string.IsNullOrWhiteSpace(keyword)) AddParameter(command, "@search", $"%{keyword}%");
         AddParameter(command, "@offset", offset);
@@ -130,6 +135,7 @@ public sealed class BasicMasterService : IBasicMasterService
 
         await using var command = connection.CreateCommand();
         command.CommandText = $"SELECT MasterID AS ID, CodeThai, CodeEng, Remark, IsInActive, CreateBy, CreateTime, ModifiedBy, ModifiedTime FROM {await QuotedTableAsync(db, definition, cancellationToken)} WHERE MasterID = @id AND IsDelete = 0";
+        command.TenantScope(db);
         AddParameter(command, "@id", id);
 
         BasicMasterItem item;
@@ -179,6 +185,7 @@ public sealed class BasicMasterService : IBasicMasterService
                     "SELECT Admin_User.UserID AS ID, Admin_User.UserName " +
                     "FROM Admin_User " +
                     "WHERE Admin_User.IsDelete = 0 AND Admin_User.UserID = @userId";
+                userCommand.TenantScope(db);
                 AddParameter(userCommand, "@userId", userId);
 
                 await using var userReader = await userCommand.ExecuteReaderAsync(cancellationToken);
@@ -231,6 +238,7 @@ public sealed class BasicMasterService : IBasicMasterService
         await using var command = connection.CreateCommand();
         command.CommandText = $"SELECT COUNT(1) FROM {await QuotedTableAsync(db, definition, cancellationToken)} WHERE CodeThai = @codeThai AND IsDelete = 0" +
                               (excludeId > 0 ? " AND MasterID <> @excludeId" : "");
+        command.TenantScope(db);
         AddParameter(command, "@codeThai", codeThai.Trim());
         if (excludeId > 0)
             AddParameter(command, "@excludeId", excludeId);
@@ -260,11 +268,13 @@ public sealed class BasicMasterService : IBasicMasterService
             // Same strategy used by the existing Company/legacy GenNewID conversion:
             // SELECT MAX(MasterID) + 1.
             command.CommandText = $"SELECT COALESCE(MAX(MasterID), 0) + 1 FROM {table}";
+            command.TenantScope(db);
             item.Id = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
             await command.DisposeAsync();
 
             await using var insert = connection.CreateCommand();
             insert.CommandText = $"INSERT INTO {table} (MasterID, CodeThai, CodeEng, Remark, CreateBy, CreateTime, IsInActive, IsDelete) VALUES (@id, @codeThai, @codeEng, @remark, @createBy, @createTime, @isInactive, 0)";
+            insert.TenantScope(db);
             AddParameter(insert, "@id", item.Id);
             AddParameter(insert, "@codeThai", item.CodeThai.Trim());
             AddParameter(insert, "@codeEng", item.CodeEng.Trim());
@@ -282,6 +292,7 @@ public sealed class BasicMasterService : IBasicMasterService
                 throw new ArgumentException("Master ID is required for edit.", nameof(item));
 
             command.CommandText = $"UPDATE {table} SET CodeThai = @codeThai, CodeEng = @codeEng, Remark = @remark, ModifiedBy = @modifiedBy, ModifiedTime = @modifiedTime, IsInActive = @isInactive WHERE MasterID = @id AND IsDelete = 0";
+            command.TenantScope(db);
             AddParameter(command, "@codeThai", item.CodeThai.Trim());
             AddParameter(command, "@codeEng", item.CodeEng.Trim());
             // Keep the same effective limit as the legacy generic Master form.
@@ -312,6 +323,7 @@ public sealed class BasicMasterService : IBasicMasterService
 
         await using var command = connection.CreateCommand();
         command.CommandText = $"UPDATE {await QuotedTableAsync(db, definition, cancellationToken)} SET IsDelete = 1, ModifiedBy = @modifiedBy, ModifiedTime = @modifiedTime WHERE MasterID = @id AND IsDelete = 0";
+        command.TenantScope(db);
         AddParameter(command, "@modifiedBy", userId);
         AddParameter(command, "@modifiedTime", DateTime.Now);
         AddParameter(command, "@id", id);

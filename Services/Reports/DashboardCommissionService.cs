@@ -1,3 +1,4 @@
+using UB.Web.Services.Tenancy;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
@@ -129,6 +130,7 @@ public sealed class DashboardCommissionService : IDashboardCommissionService
         await conn.OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = "SET ARITHABORT OFF; EXEC [dbo].[" + proc + "] @FromDate = @f, @ToDate = @t" + (empList is null ? "" : ", @EmpID = @e") + " WITH RECOMPILE";
+        cmd.TenantScope(db);
         Add(cmd, "@f", from.Date); Add(cmd, "@t", to.Date);
         if (empList is not null) Add(cmd, "@e", empList);
         cmd.CommandTimeout = 180;

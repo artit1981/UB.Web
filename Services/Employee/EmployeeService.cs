@@ -1,3 +1,4 @@
+using UB.Web.Services.Tenancy;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -183,6 +184,7 @@ public sealed class EmployeeService : IEmployeeService
             "SELECT TerritoryID AS ID, TerritoryCode, NameThai " +
             "FROM Territory WHERE IsDelete = 0 AND IsInActive = 0 " +
             "ORDER BY TerritoryCode, NameThai";
+        command.TenantScope(db);
 
         var result = new List<UB.Web.Models.Employee.EmployeeLookupOption>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);

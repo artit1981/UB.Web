@@ -1,3 +1,4 @@
+using UB.Web.Services.Tenancy;
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -135,6 +136,7 @@ public sealed class CustomerService : ICustomerService
         {
             await using var cmd = cn.CreateCommand();
             cmd.CommandText = "SELECT CreditRoleID, CreditRoleCode, NameThai, CreditDay FROM CreditRole WHERE IsDelete = 0 AND IsInActive = 0 ORDER BY CreditRoleCode";
+            cmd.TenantScope(db);
             var result = new List<CustomerLookupOption>();
             await using var rd = await cmd.ExecuteReaderAsync(cancellationToken);
             while (await rd.ReadAsync(cancellationToken))
@@ -151,6 +153,7 @@ public sealed class CustomerService : ICustomerService
         {
             await using var cmd = cn.CreateCommand();
             cmd.CommandText = "SELECT CreditGroupID, CreditGroupCode, NameThai, CreditAmount FROM CreditGroup WHERE IsDelete = 0 AND IsInActive = 0 ORDER BY CreditGroupCode";
+            cmd.TenantScope(db);
             var result = new List<CustomerLookupOption>();
             await using var rd = await cmd.ExecuteReaderAsync(cancellationToken);
             while (await rd.ReadAsync(cancellationToken))
@@ -173,6 +176,7 @@ public sealed class CustomerService : ICustomerService
 
         await using var cmdGeneric = cn.CreateCommand();
         cmdGeneric.CommandText = $"SELECT MasterID, CodeThai, CodeEng FROM {definition.TableName} WHERE IsDelete = 0 AND IsInActive = 0 ORDER BY CodeThai";
+        cmdGeneric.TenantScope(db);
         var genericResult = new List<CustomerLookupOption>();
         await using var genericReader = await cmdGeneric.ExecuteReaderAsync(cancellationToken);
         while (await genericReader.ReadAsync(cancellationToken))
@@ -254,6 +258,7 @@ public sealed class CustomerService : ICustomerService
         cmd.CommandText = isNew
             ? "INSERT INTO History (HistoryID,ImageID,IdentityCard,IdentityCardIssueAt,IdentityCardDate,IdentityCardExpire,Gender,BirthDate,Height,Weight,BloodGroups,Race,Nationality,Religion,TaxID,MaritalStatus,MaritalName,MilitaryStatus,IsDelete) VALUES (@ID,@ImageID,@IdentityCard,@Issue,@Date,@Expire,@Gender,@Birth,@Height,@Weight,@Blood,@Race,@Nationality,@Religion,@TaxID,@MaritalStatus,@MaritalName,@MilitaryStatus,0)"
             : "UPDATE History SET ImageID=@ImageID,IdentityCard=@IdentityCard,IdentityCardIssueAt=@Issue,IdentityCardDate=@Date,IdentityCardExpire=@Expire,Gender=@Gender,BirthDate=@Birth,Height=@Height,Weight=@Weight,BloodGroups=@Blood,Race=@Race,Nationality=@Nationality,Religion=@Religion,TaxID=@TaxID,MaritalStatus=@MaritalStatus,MaritalName=@MaritalName,MilitaryStatus=@MilitaryStatus,IsDelete=0 WHERE HistoryID=@ID";
+        cmd.TenantScope(db);
         void P(string n, object? v) { var p=cmd.CreateParameter(); p.ParameterName=n; p.Value=v ?? DBNull.Value; cmd.Parameters.Add(p); }
         P("@ID",id); P("@ImageID",h.ImageId); P("@IdentityCard",h.IdentityCard); P("@Issue",h.IdentityCardIssueAt); P("@Date",h.IdentityCardDate); P("@Expire",h.IdentityCardExpire); P("@Gender",h.Gender); P("@Birth",h.BirthDate); P("@Height",h.Height); P("@Weight",h.Weight); P("@Blood",h.BloodGroups); P("@Race",h.Race); P("@Nationality",h.Nationality); P("@Religion",h.Religion); P("@TaxID",h.TaxId); P("@MaritalStatus",h.MaritalStatus); P("@MaritalName",h.MaritalName); P("@MilitaryStatus",h.MilitaryStatus); await cmd.ExecuteNonQueryAsync(ct); return id.Value;
     }

@@ -148,7 +148,14 @@ builder.Services.AddDbContextFactory<UBDbContext>(
                 connectionString,
                 sql => sql.UseCompatibilityLevel(110));
         }
+
+        options.AddInterceptors(new UB.Web.Services.Tenancy.TenantCommandInterceptor());
     });
+
+// one database, many members: SQL is scoped by TenantID (see Services/Tenancy). Off until Database/Subscription_Phase3.sql has been run.
+UB.Web.Services.Tenancy.TenantSql.Enabled = builder.Configuration.GetValue<bool>("Subscription:IsolationEnabled");
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IDbContextFactory<UBDbContext>, UB.Web.Services.Tenancy.TenantDbContextFactory>();
 
 // ============================================================
 // Application Services
@@ -409,7 +416,7 @@ app.MapPost(
         UB.Web.Services.Subscription.ISignupService signupService,
         AuthenticationCookieService cookieService) =>
     {
-        if (!configuration.GetValue<bool>("Subscription:AllowSignup"))
+        if (!configuration.GetValue<bool>("Subscription:AllowSignup") || !UB.Web.Services.Tenancy.TenantSql.Enabled)
             return Results.Redirect("/signup");
 
         try

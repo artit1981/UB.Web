@@ -70,5 +70,5 @@
 
     private bool _open;
 
-    protected override void OnInitialized() => _open = Configuration.GetValue<bool>("Subscription:AllowSignup");
+    protected override void OnInitialized() => _open = Configuration.GetValue<bool>("Subscription:AllowSignup") && Configuration.GetValue<bool>("Subscription:IsolationEnabled");
 }

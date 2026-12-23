@@ -1,3 +1,4 @@
+using UB.Web.Services.Tenancy;
 using System.Data.Common;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -57,6 +58,7 @@ public sealed class CommissionReportService : ICommissionReportService
         await conn.OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = "SET ARITHABORT OFF; EXEC " + (byTeam ? "[dbo].[spCommissionGroup]" : "[dbo].[spCommission]") + " @FromDate = @f, @ToDate = @t";
+        cmd.TenantScope(db);
         Add(cmd, "@f", from.Date); Add(cmd, "@t", to.Date);
         cmd.CommandTimeout = 180;
         var rows = new List<CommissionReportRow>();

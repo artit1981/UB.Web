@@ -1,3 +1,4 @@
+using UB.Web.Services.Tenancy;
 using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +39,7 @@ public sealed class OverdueService : IOverdueService
         await conn.OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = "SET ARITHABORT OFF; EXEC dbo.spOverdueTX @FromDate = @f, @ToDate = @t";
+        cmd.TenantScope(db);
         AddParam(cmd, "@f", DateTime.Today.AddYears(-2));
         AddParam(cmd, "@t", DateTime.Today);
         cmd.CommandTimeout = 120;

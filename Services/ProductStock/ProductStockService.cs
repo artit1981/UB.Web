@@ -1,3 +1,4 @@
+using UB.Web.Services.Tenancy;
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using UB.Web.Data.Context;
@@ -32,6 +33,7 @@ SELECT DISTINCT ProductCategoryID
 FROM Product
 WHERE ProductCategoryID IS NOT NULL
 ORDER BY ProductCategoryID";
+        command.TenantScope(db);
 
         var result = new List<ProductStockLookupItem>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -100,6 +102,7 @@ ORDER BY pb.IDCode, pb.NameThai, pb.ProductBrandID", categoryId, cancellationTok
         await using var command = connection.CreateCommand();
         command.CommandText = "dbo.spCheckStock";
         command.CommandType = CommandType.StoredProcedure;
+        command.TenantScope(db);
         AddParameter(command, "@pProductCategoryID", categoryId);
         AddParameter(command, "@pProductTypeID", typeId);
         AddParameter(command, "@pProductGroupID", groupId);
@@ -178,6 +181,7 @@ ORDER BY pb.IDCode, pb.NameThai, pb.ProductBrandID", categoryId, cancellationTok
         await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
+        command.TenantScope(db);
         AddParameter(command, "@categoryId", categoryId);
 
         var result = new List<ProductStockLookupItem>();
