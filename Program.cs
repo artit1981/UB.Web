@@ -202,6 +202,7 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IProductService,
     ProductService>();
+builder.Services.AddScoped<UB.Web.Services.Subscription.ISignupService, UB.Web.Services.Subscription.SignupService>();
 builder.Services.AddScoped<UB.Web.Services.Subscription.ISubscriptionService, UB.Web.Services.Subscription.SubscriptionService>();
 builder.Services.AddScoped<UB.Web.Services.Product.IProductImportService, UB.Web.Services.Product.ProductImportService>();
 builder.Services.AddScoped<UB.Web.Services.Customer.ICustomerImportService, UB.Web.Services.Customer.CustomerImportService>();
@@ -376,7 +377,7 @@ app.MapPost(
             request.RememberMe);
 
         var companies = await companySelectionService
-            .GetSelectableCompaniesAsync();
+            .GetSelectableCompaniesAsync(user.TenantId);
 
         if (companies.Count == 1)
         {
@@ -398,6 +399,31 @@ app.MapPost(
             "/select-company?error=no-company");
     });
 
+// Member sign-up: creates the tenant (trial plan), its company, admin employee / user and privilege group, then signs the new user in.
+app.MapPost(
+    "/account/signup",
+    async (
+        HttpContext httpContext,
+        [FromForm] SignupRequest request,
+        IConfiguration configuration,
+        UB.Web.Services.Subscription.ISignupService signupService,
+        AuthenticationCookieService cookieService) =>
+    {
+        if (!configuration.GetValue<bool>("Subscription:AllowSignup"))
+            return Results.Redirect("/signup");
+
+        try
+        {
+            var (user, company) = await signupService.SignupAsync(request);
+            await cookieService.SignInAsync(httpContext, user, false, company);
+            return Results.Redirect("/subscription");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Redirect("/signup?error=" + Uri.EscapeDataString(ex.Message));
+        }
+    });
+
 app.MapPost(
     "/account/select-company",
     async (
@@ -413,7 +439,9 @@ app.MapPost(
         }
 
         var company =
-            await companySelectionService.GetByIdAsync(companyId);
+            await companySelectionService.GetByIdAsync(
+                companyId,
+                int.TryParse(httpContext.User.FindFirst("TenantId")?.Value, out var tid) ? tid : 1);
 
         if (company is null)
         {
@@ -530,6 +558,7 @@ static LoginUser? BuildLoginUserFromClaims(
         PrivilegeCode = privilegeCode,
         TerritoryId = territoryId,
         ViewLevel = viewLevel,
+        TenantId = GetIntClaim(principal, "TenantId", 1),
         IsAuthenticated = true
     };
 }

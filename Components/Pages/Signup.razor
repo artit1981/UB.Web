@@ -1,0 +1,74 @@
+@page "/signup"
+@layout LoginLayout
+@inject IConfiguration Configuration
+
+<PageTitle>Sellflow - สมัครสมาชิก</PageTitle>
+
+<div class="ub-login-page">
+    <div class="ub-login-shell">
+        <section class="ub-login-brand">
+            <div class="ub-login-logo">SF</div>
+            <div class="ub-login-brand-title">Sellflow</div>
+            <div class="ub-login-brand-subtitle">ระบบจัดการซื้อ-ขายสินค้า</div>
+            <div class="ub-login-feature-list">
+                <div>ทดลองใช้ฟรี ลูกค้า 10 ราย สินค้า 10 รายการ</div>
+                <div>อัปเกรดแพ็กเกจได้ตามจำนวนลูกค้าและสินค้า</div>
+            </div>
+        </section>
+
+        <section class="ub-login-card">
+            <div class="ub-login-heading">
+                <h1>สมัครสมาชิก</h1>
+                <p>เริ่มใช้งานแบบทดลองได้ทันที</p>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Error))
+            {
+                <div class="ub-login-error" role="alert">@Error</div>
+            }
+
+            @if (!_open)
+            {
+                <div class="ub-login-error" role="alert">ขณะนี้ยังไม่เปิดรับสมัครสมาชิก</div>
+                <div class="ub-login-footer"><a href="/login">กลับไปเข้าสู่ระบบ</a></div>
+            }
+            else
+            {
+                <form method="post" action="/account/signup" class="ub-login-form">
+                    <AntiforgeryToken />
+                    <div class="ub-login-field">
+                        <label for="CompanyName">ชื่อบริษัท / ร้านค้า</label>
+                        <input id="CompanyName" type="text" name="CompanyName" class="ub-login-input" autofocus />
+                    </div>
+                    <div class="ub-login-field">
+                        <label for="FullName">ชื่อ-นามสกุลผู้ใช้งาน</label>
+                        <input id="FullName" type="text" name="FullName" class="ub-login-input" autocomplete="name" />
+                    </div>
+                    <div class="ub-login-field">
+                        <label for="Email">อีเมล (ใช้เป็นชื่อเข้าระบบ)</label>
+                        <input id="Email" type="email" name="Email" class="ub-login-input" autocomplete="username" />
+                    </div>
+                    <div class="ub-login-field">
+                        <label for="Password">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label>
+                        <input id="Password" type="password" name="Password" class="ub-login-input" autocomplete="new-password" />
+                    </div>
+                    <div class="ub-login-field">
+                        <label for="ConfirmPassword">ยืนยันรหัสผ่าน</label>
+                        <input id="ConfirmPassword" type="password" name="ConfirmPassword" class="ub-login-input" autocomplete="new-password" />
+                    </div>
+                    <button type="submit" class="ub-login-submit">สมัครสมาชิก</button>
+                </form>
+                <div class="ub-login-footer">มีบัญชีแล้ว? <a href="/login">เข้าสู่ระบบ</a></div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    private bool _open;
+
+    protected override void OnInitialized() => _open = Configuration.GetValue<bool>("Subscription:AllowSignup");
+}

@@ -1,4 +1,4 @@
-﻿namespace UB.Web.Models.Authentication;
+namespace UB.Web.Models.Authentication;
 
 public sealed class LoginUser
 {
@@ -17,6 +17,8 @@ public sealed class LoginUser
     public long? TerritoryId { get; set; }
 
     public int ViewLevel { get; set; }
+
+    public int TenantId { get; set; } = 1;
 
     public bool IsAuthenticated { get; set; }
 }

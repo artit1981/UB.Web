@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using UB.Web.Models.Authentication;
@@ -50,7 +50,11 @@ public sealed class AuthenticationCookieService
 
             new(
                 "ViewLevel",
-                user.ViewLevel.ToString())
+                user.ViewLevel.ToString()),
+
+            new(
+                "TenantId",
+                (user.TenantId > 0 ? user.TenantId : 1).ToString())
         };
 
         if (selectedCompany is not null)

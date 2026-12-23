@@ -51,7 +51,20 @@ public sealed class AuthenticationService : IAuthenticationService
                 .FirstOrDefaultAsync() ?? string.Empty;
         }
 
-        return BuildLoginUser(user, privilegeCode);
+        var login = BuildLoginUser(user, privilegeCode);
+        login.TenantId = await GetTenantIdAsync(db, user.UserId);
+        return login;
+    }
+
+    /// <summary>Member (tenant) of the user; users that are not mapped belong to tenant 1. Before the TenantUser table exists everyone is tenant 1.</summary>
+    private static async Task<int> GetTenantIdAsync(UBDbContext db, long userId)
+    {
+        try
+        {
+            var rows = await db.Database.SqlQueryRaw<int>("SELECT CAST(TenantID AS int) AS Value FROM TenantUser WHERE UserID = {0}", userId).ToListAsync();
+            return rows.Count > 0 ? rows[0] : 1;
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 208) { return 1; }
     }
 
     private static LoginUser BuildLoginUser(AdminUserEntity user, string privilegeCode)
