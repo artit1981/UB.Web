@@ -7,6 +7,9 @@ namespace UB.Web.Services.Common;
 public sealed class MenuService : IMenuService
 {
     /// <summary>The program owner: manages the shared data and the members.</summary>
+    // 59 Asset (other expenses), 67 Claim, 68 ClaimOut, 101 ClaimResult, 102 ClaimReturn, 73 Borrow, 83 Expose, 118 ShippingRecord, 122 ShippingRec2
+    private static readonly HashSet<long> HiddenMenuIds = new() { 59, 67, 68, 73, 83, 101, 102, 118, 122 };
+
     public const long OwnerUserId = 1;
     public const string OwnerSystem = "ผู้ดูแลระบบ";
 
@@ -97,6 +100,9 @@ public sealed class MenuService : IMenuService
             }).ToList();
 
         list.RemoveAll(m => m.MenuId == 26);   // Contacts menu: companies and people share the customer screen now
+
+        // Simplified Sellflow: modules that are rarely used are hidden (code and data stay; the page is also closed because permission comes from the menu list)
+        list.RemoveAll(m => HiddenMenuIds.Contains(m.MenuId));
 
         // data without TenantID is not a member's to edit: it moves to the owner's tab and disappears for everybody else
         var shared = list.Where(m => !string.IsNullOrEmpty(m.TableName) && SharedDataTables.Contains(m.TableName!)).ToList();
