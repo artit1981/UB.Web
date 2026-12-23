@@ -68,9 +68,10 @@ public sealed class CustomerImportService : ICustomerImportService
     private readonly ICurrentMenuPermissionService _permission;
     private readonly AuthenticationStateProvider _auth;
     private readonly ICustomerService _customers;
+    private readonly UB.Web.Services.Subscription.ISubscriptionService _subscription;
 
-    public CustomerImportService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission, AuthenticationStateProvider auth, ICustomerService customers)
-    { _dbFactory = dbFactory; _permission = permission; _auth = auth; _customers = customers; }
+    public CustomerImportService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission, AuthenticationStateProvider auth, ICustomerService customers, UB.Web.Services.Subscription.ISubscriptionService subscription)
+    { _dbFactory = dbFactory; _permission = permission; _auth = auth; _customers = customers; _subscription = subscription; }
 
     private static string Norm(string? t) => t == "Contacts" ? "Contacts" : t == "Agency" ? "Agency" : "Accounts";
     private static string RouteOf(string t) => t == "Contacts" ? "/contact" : t == "Agency" ? "/agency" : "/customer";
@@ -178,6 +179,7 @@ public sealed class CustomerImportService : ICustomerImportService
         var uid = await UserIdAsync();
         var picked = rows.Where(x => x.IsSelect && x.Error == "").ToList();
         if (picked.Count == 0) return (rows.Count, 0);
+        if (type == "Accounts") await _subscription.EnsureCanAddAsync("Customer", picked.Count(x => x.IsNew == "Y"), ct);   // plan limit for the whole file
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var menuId = MenuIdOf(type);

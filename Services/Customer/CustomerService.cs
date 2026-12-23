@@ -28,8 +28,10 @@ public sealed class CustomerService : ICustomerService
     private readonly AuthenticationStateProvider _auth;
     private readonly ICurrentMenuPermissionService _permission;
 
-    public CustomerService(IDbContextFactory<UBDbContext> dbFactory, AuthenticationStateProvider auth, ICurrentMenuPermissionService permission)
-    { _dbFactory = dbFactory; _auth = auth; _permission = permission; }
+    private readonly UB.Web.Services.Subscription.ISubscriptionService _subscription;
+
+    public CustomerService(IDbContextFactory<UBDbContext> dbFactory, AuthenticationStateProvider auth, ICurrentMenuPermissionService permission, UB.Web.Services.Subscription.ISubscriptionService subscription)
+    { _dbFactory = dbFactory; _auth = auth; _permission = permission; _subscription = subscription; }
 
     public async Task<(IReadOnlyList<CustomerEntity> Items, int TotalCount)> GetPageAsync(string? searchText, int page, int pageSize, string customerType = "Accounts", CancellationToken cancellationToken = default)
     {
@@ -188,6 +190,7 @@ public sealed class CustomerService : ICustomerService
         var p = await _permission.GetAsync(RouteOf(type)); if (p is null) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์เข้าใช้งานหน้า{label}");
         if (c.CustomerId == 0 && !p.CanAdd) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์เพิ่ม{label}");
         if (c.CustomerId != 0 && !p.CanEdit) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์แก้ไข{label}");
+        if (c.CustomerId == 0 && type == AccountsType) await _subscription.EnsureCanAddAsync("Customer", 1, cancellationToken);   // plan limit (trial = 10 customers)
         var uid = await CurrentUserIdAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken); await using var tr = await db.Database.BeginTransactionAsync(cancellationToken);
         try

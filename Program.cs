@@ -202,6 +202,7 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IProductService,
     ProductService>();
+builder.Services.AddScoped<UB.Web.Services.Subscription.ISubscriptionService, UB.Web.Services.Subscription.SubscriptionService>();
 builder.Services.AddScoped<UB.Web.Services.Product.IProductImportService, UB.Web.Services.Product.ProductImportService>();
 builder.Services.AddScoped<UB.Web.Services.Customer.ICustomerImportService, UB.Web.Services.Customer.CustomerImportService>();
 builder.Services.AddScoped<UB.Web.Services.Stock.IStockImportService, UB.Web.Services.Stock.StockImportService>();

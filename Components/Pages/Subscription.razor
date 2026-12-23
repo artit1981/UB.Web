@@ -1,0 +1,66 @@
+@page "/subscription"
+@rendermode InteractiveServer
+@using UB.Web.Services.Subscription
+@inject ISubscriptionService Service
+
+<PageTitle>Sellflow - แพ็กเกจและการใช้งาน</PageTitle>
+<MasterPage Wide="true" Title="แพ็กเกจและการใช้งาน" Subtitle="โควตาลูกค้าและสินค้าตามแพ็กเกจที่ใช้อยู่" Error="@_error">
+    <ChildContent>
+        @if (_info is not null)
+        {
+            <MasterCard Title="แพ็กเกจปัจจุบัน">
+                <div style="font-size:20px;font-weight:600">@_info.Plan.PlanName @(_info.IsTrial ? "(ทดลองใช้)" : "")</div>
+                @if (_info.Expired) { <div style="color:#c00">แพ็กเกจหมดอายุเมื่อ @_info.EndDate?.ToString("dd/MM/yyyy") ขณะนี้ใช้โควตาทดลองใช้ (ข้อมูลเดิมยังอยู่ แต่เพิ่มรายการใหม่ไม่ได้เมื่อเต็มโควตา)</div> }
+                else if (_info.EndDate is not null) { <div>ใช้งานได้ถึง @_info.EndDate.Value.ToString("dd/MM/yyyy")</div> }
+                <div style="margin-top:16px;display:grid;gap:12px;max-width:520px">
+                    <div>
+                        <div>ลูกค้า: @_info.CustomerCount.ToString("N0") / @Limit(_info.Plan.MaxCustomers)</div>
+                        <div style="background:#e5e7eb;border-radius:4px;height:10px"><div style="@Bar(_info.CustomerCount, _info.Plan.MaxCustomers)"></div></div>
+                    </div>
+                    <div>
+                        <div>สินค้า: @_info.ProductCount.ToString("N0") / @Limit(_info.Plan.MaxProducts)</div>
+                        <div style="background:#e5e7eb;border-radius:4px;height:10px"><div style="@Bar(_info.ProductCount, _info.Plan.MaxProducts)"></div></div>
+                    </div>
+                </div>
+            </MasterCard>
+
+            <MasterCard Title="แพ็กเกจทั้งหมด">
+                <div class="ub-master-table-wrap"><table class="ub-master-table">
+                    <thead><tr><th>แพ็กเกจ</th><th style="text-align:right">ลูกค้าได้สูงสุด</th><th style="text-align:right">สินค้าได้สูงสุด</th><th style="text-align:right">ราคา/เดือน (บาท)</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var p in _plans)
+                    {
+                        <tr style="@(p.PlanId == _info.Plan.PlanId ? "background:#eef6ff" : "")">
+                            <td>@p.PlanName</td><td style="text-align:right">@Limit(p.MaxCustomers)</td><td style="text-align:right">@Limit(p.MaxProducts)</td>
+                            <td style="text-align:right">@(p.PriceMonth == 0 ? "ฟรี" : p.PriceMonth.ToString("N0"))</td>
+                            <td>@(p.PlanId == _info.Plan.PlanId ? "แพ็กเกจปัจจุบัน" : "")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+                <div style="margin-top:8px;font-size:12px;color:#666">ราคาคิดตามแพ็กเกจที่รองรับทั้งจำนวนลูกค้าและจำนวนสินค้า การสมัครและชำระเงินออนไลน์จะเปิดใช้ในระยะถัดไป</div>
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private SubscriptionInfo? _info;
+    private IReadOnlyList<PlanInfo> _plans = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _info = await Service.GetCurrentAsync(); _plans = await Service.GetPlansAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private static string Limit(int? v) => v is null ? "ไม่จำกัด" : v.Value.ToString("N0");
+
+    private static string Bar(int used, int? max)
+    {
+        var pct = max is null or 0 ? 0 : Math.Min(100, used * 100.0 / max.Value);
+        var color = pct >= 100 ? "#dc2626" : pct >= 80 ? "#f59e0b" : "#2563eb";
+        return $"height:10px;border-radius:4px;width:{pct.ToString("0", System.Globalization.CultureInfo.InvariantCulture)}%;background:{color}";
+    }
+}

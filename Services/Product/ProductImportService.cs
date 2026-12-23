@@ -74,9 +74,10 @@ public sealed class ProductImportService : IProductImportService
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
     private readonly ICurrentMenuPermissionService _permission;
     private readonly AuthenticationStateProvider _auth;
+    private readonly UB.Web.Services.Subscription.ISubscriptionService _subscription;
 
-    public ProductImportService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission, AuthenticationStateProvider auth)
-    { _dbFactory = dbFactory; _permission = permission; _auth = auth; }
+    public ProductImportService(IDbContextFactory<UBDbContext> dbFactory, ICurrentMenuPermissionService permission, AuthenticationStateProvider auth, UB.Web.Services.Subscription.ISubscriptionService subscription)
+    { _dbFactory = dbFactory; _permission = permission; _auth = auth; _subscription = subscription; }
 
     public async Task<bool> CanImportAsync(CancellationToken ct = default)
     {
@@ -226,6 +227,7 @@ public sealed class ProductImportService : IProductImportService
         var uid = await UserIdAsync();
         if (uid <= 0) throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
         if (rows.Count == 0) return (0, 0);
+        await _subscription.EnsureCanAddAsync("Product", rows.Count(x => x.IsSelect && x.Error == "" && x.IsNew == "Y"), ct);   // plan limit for the whole file
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         await using var tr = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);

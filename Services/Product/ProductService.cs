@@ -21,12 +21,15 @@ public sealed class ProductService : IProductService
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
     private readonly ICurrentMenuPermissionService _permissionService;
     private readonly AuthenticationStateProvider _authStateProvider;
+    private readonly UB.Web.Services.Subscription.ISubscriptionService _subscription;
 
     public ProductService(
         IDbContextFactory<UBDbContext> dbFactory,
         ICurrentMenuPermissionService permissionService,
-        AuthenticationStateProvider authStateProvider)
+        AuthenticationStateProvider authStateProvider,
+        UB.Web.Services.Subscription.ISubscriptionService subscription)
     {
+        _subscription = subscription;
         _dbFactory = dbFactory;
         _permissionService = permissionService;
         _authStateProvider = authStateProvider;
@@ -280,6 +283,9 @@ public sealed class ProductService : IProductService
         var userId = await GetCurrentUserIdAsync();
         if (userId <= 0)
             throw new UnauthorizedAccessException("ไม่พบข้อมูลผู้ใช้งานปัจจุบัน");
+
+        if (item.ProductId == 0)
+            await _subscription.EnsureCanAddAsync("Product", 1, cancellationToken);   // plan limit (trial = 10 products)
 
         item.ProductCode = item.ProductCode?.Trim();
         item.ProductName = item.ProductName?.Trim();
