@@ -40,8 +40,17 @@ public static class TenantSql
         "Position", "Prefix", "Privilege", "Product", "Product_CostAVG", "Product_Location", "Product_LocationDTL", "Product_LocationS",
         "Product_Stock", "Product_Stock_Log", "Product_Stock_Process", "Product_UOM", "Product_Unit", "ProductBrand", "ProductCategory",
         "ProductDimension", "ProductGroup", "ProductList", "ProductType", "RunningFormat", "RunningFormatSN", "SerialNumber", "ShippingRec2",
-        "Source", "TaxOrder", "Territory"
+        "Source", "TaxOrder", "Territory", "ProductGuarantee", "Campaign", "CustomerList"
     ];
+
+    /// <summary>Views and stored procedures rewritten to filter by dbo.fnTenantID() themselves (Database/Subscription_Phase3b_ViewsProcs.sql).</summary>
+    private static readonly HashSet<string> TenantAware = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "vChequeBalance", "vInformPricePro", "vOrderTotal", "vOrderTotalWithCost1",
+        "spBankBalance", "spCheckStock", "spCommission", "spCommissionGroup", "spOverdueTX", "spSellGrowth", "spSellTargetMonthly",
+        "spTotalSellByBrand", "spTotalSellByCatalog", "spTotalSellByCusGroup", "spTotalSellByProduct", "spTotalSellByYear",
+        "spTotalSellProfitByYear", "spTotalTeamSell"
+    };
 
     private static readonly HashSet<string> Scoped = new(ScopedTables, StringComparer.OrdinalIgnoreCase);
 
@@ -104,13 +113,13 @@ public static class TenantSql
 
             if (kw.StartsWith("EXEC"))
             {
-                if (bare.StartsWith("sp_", StringComparison.OrdinalIgnoreCase)) continue;      // system procedures
+                if (bare.StartsWith("sp_", StringComparison.OrdinalIgnoreCase) || TenantAware.Contains(bare)) continue;      // system / tenant-aware procedures
                 if (tenantId != 1) throw new TenantIsolationException($"ฟังก์ชันนี้ ({bare}) ยังไม่รองรับสมาชิกใหม่");
                 continue;
             }
             if (m.Groups["fn"].Success && (kw == "FROM" || kw == "JOIN")) continue;                                                // function call, not a table
 
-            if (Shared.Contains(bare)) continue;
+            if (Shared.Contains(bare) || TenantAware.Contains(bare)) continue;
             if (!Scoped.Contains(bare))
             {
                 if (tenantId != 1) throw new TenantIsolationException($"ตาราง/มุมมอง {bare} ยังไม่รองรับการแยกข้อมูลสมาชิก");
@@ -151,7 +160,7 @@ public static class TenantSql
                 if (!cm.Success) break;
                 var nextName = cm.Groups["name"].Value;
                 var nextBare = Bare(nextName);
-                if (OtherSchema(nextName) || ctes.Contains(nextBare) || Shared.Contains(nextBare)) break;
+                if (OtherSchema(nextName) || ctes.Contains(nextBare) || Shared.Contains(nextBare) || TenantAware.Contains(nextBare)) break;
                 if (!Scoped.Contains(nextBare))
                 {
                     if (tenantId != 1) throw new TenantIsolationException($"ตาราง/มุมมอง {nextBare} ยังไม่รองรับการแยกข้อมูลสมาชิก");

@@ -100,8 +100,7 @@ ORDER BY pb.IDCode, pb.NameThai, pb.ProductBrandID", categoryId, cancellationTok
         var connection = db.Database.GetDbConnection();
         await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = "dbo.spCheckStock";
-        command.CommandType = CommandType.StoredProcedure;
+        command.CommandText = "EXEC dbo.spCheckStock @pProductCategoryID, @pProductTypeID, @pProductGroupID, @pProductBrandID";
         command.TenantScope(db);
         AddParameter(command, "@pProductCategoryID", categoryId);
         AddParameter(command, "@pProductTypeID", typeId);

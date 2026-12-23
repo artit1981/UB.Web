@@ -85,7 +85,10 @@ INSERT INTO @t (Name) VALUES
 ('ShippingRec2'),
 ('Source'),
 ('TaxOrder'),
-('Territory');
+('Territory'),
+('ProductGuarantee'),
+('Campaign'),
+('CustomerList');
 
 DECLARE @name SYSNAME, @sql NVARCHAR(MAX);
 DECLARE c CURSOR LOCAL FAST_FORWARD FOR SELECT Name FROM @t ORDER BY Name;
