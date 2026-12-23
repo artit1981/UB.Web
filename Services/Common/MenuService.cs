@@ -7,8 +7,9 @@ namespace UB.Web.Services.Common;
 public sealed class MenuService : IMenuService
 {
     /// <summary>The program owner: manages the shared data and the members.</summary>
+    // 95/96 sell history (+export; the order history report has the same data with a document-type filter), 119/120 shipping notifications (need the shipping records)
     // 59 Asset (other expenses), 67 Claim, 68 ClaimOut, 101 ClaimResult, 102 ClaimReturn, 73 Borrow, 83 Expose, 118 ShippingRecord, 122 ShippingRec2
-    private static readonly HashSet<long> HiddenMenuIds = new() { 59, 67, 68, 73, 83, 101, 102, 118, 122 };
+    private static readonly HashSet<long> HiddenMenuIds = new() { 59, 67, 68, 73, 83, 101, 102, 118, 122, 95, 96, 119, 120 };
 
     public const long OwnerUserId = 1;
     public const string OwnerSystem = "ผู้ดูแลระบบ";
