@@ -88,6 +88,14 @@ public sealed class SignupService : ISignupService
 
             var templateRows = await db.Privileges.AsNoTracking().Where(x => x.PrivilegeId == template && (x.IsDelete ?? 0) == 0).ToListAsync(ct);
 
+            // a member's group gets no rows for menus that are hidden in Sellflow, the old Contacts menu (26),
+            // or the shared master data that only the owner manages (currency, VAT type, bank ...)
+            var skip = new HashSet<long>(UB.Web.Services.Common.MenuService.HiddenMenuIds) { 26 };
+            foreach (var table in UB.Web.Services.Common.MenuService.SharedDataTables)
+                foreach (var id in await db.Database.SqlQueryRaw<long>("SELECT CAST(MenuID AS bigint) AS Value FROM Menu WHERE TableName = {0}", table).ToListAsync(ct))
+                    skip.Add(id);
+            templateRows = templateRows.Where(x => !skip.Contains(x.MenuId)).ToList();
+
             var tenantId = (await db.Database.SqlQueryRaw<int>("SELECT CAST(ISNULL(MAX(TenantID), 0) + 1 AS int) AS Value FROM Tenant WITH (UPDLOCK, HOLDLOCK)").ToListAsync(ct)).First();
             await db.Database.ExecuteSqlRawAsync("INSERT INTO Tenant (TenantID, TenantName, OwnerEmail) VALUES ({0}, {1}, {2})", new object[] { tenantId, company, email }, ct);
             await db.Database.ExecuteSqlRawAsync(
