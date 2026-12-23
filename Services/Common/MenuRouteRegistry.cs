@@ -157,11 +157,11 @@ public static class MenuRouteRegistry
             ["เจ้าหนี้"] = "/agency",
 
             // Contacts
-            ["Contact"] = "/contact",
-            ["Contacts"] = "/contact",
-            ["ContactControl"] = "/contact",
-            ["ContactsBar"] = "/contact",
-            ["ผู้ติดต่อ"] = "/contact",
+            ["Contact"] = "/customer",
+            ["Contacts"] = "/customer",
+            ["ContactControl"] = "/customer",
+            ["ContactsBar"] = "/customer",
+            ["ผู้ติดต่อ"] = "/customer",
 
             // Company
             ["Company"] = "/company",

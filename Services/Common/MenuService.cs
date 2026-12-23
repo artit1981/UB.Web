@@ -96,6 +96,8 @@ public sealed class MenuService : IMenuService
                 CanConvert = x.IsConvert == true && Has(x.PrivilegeData, PrivilegeFlags.Convert)
             }).ToList();
 
+        list.RemoveAll(m => m.MenuId == 26);   // Contacts menu: companies and people share the customer screen now
+
         // data without TenantID is not a member's to edit: it moves to the owner's tab and disappears for everybody else
         var shared = list.Where(m => !string.IsNullOrEmpty(m.TableName) && SharedDataTables.Contains(m.TableName!)).ToList();
         foreach (var m in shared)

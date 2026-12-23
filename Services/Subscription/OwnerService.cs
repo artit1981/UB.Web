@@ -85,7 +85,7 @@ public sealed class OwnerService : IOwnerService
             "LEFT JOIN SubscriptionPlan p ON p.PlanID = cur.PlanID ORDER BY t.TenantID").ToListAsync(ct);
         try
         {
-            var customers = await db.Database.SqlQueryRaw<CountRow>("SELECT CAST(TenantID AS int) AS TenantId, CAST(COUNT(*) AS int) AS N FROM Customer WHERE IsDelete = 0 AND CustomerType = 'Accounts' GROUP BY TenantID").ToListAsync(ct);
+            var customers = await db.Database.SqlQueryRaw<CountRow>("SELECT CAST(TenantID AS int) AS TenantId, CAST(COUNT(*) AS int) AS N FROM Customer WHERE IsDelete = 0 AND CustomerType IN ('Accounts', 'Contacts') GROUP BY TenantID").ToListAsync(ct);
             var products = await db.Database.SqlQueryRaw<CountRow>("SELECT CAST(TenantID AS int) AS TenantId, CAST(COUNT(*) AS int) AS N FROM Product WHERE IsDelete = 0 GROUP BY TenantID").ToListAsync(ct);
             foreach (var r in rows)
             {

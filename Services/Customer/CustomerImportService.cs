@@ -74,7 +74,7 @@ public sealed class CustomerImportService : ICustomerImportService
     { _dbFactory = dbFactory; _permission = permission; _auth = auth; _customers = customers; _subscription = subscription; }
 
     private static string Norm(string? t) => t == "Contacts" ? "Contacts" : t == "Agency" ? "Agency" : "Accounts";
-    private static string RouteOf(string t) => t == "Contacts" ? "/contact" : t == "Agency" ? "/agency" : "/customer";
+    private static string RouteOf(string t) => t == "Agency" ? "/agency" : "/customer";
     private static long MenuIdOf(string t) => t == "Contacts" ? 26 : t == "Agency" ? 47 : 27;
 
     public async Task<bool> CanImportAsync(string type, CancellationToken ct = default)
@@ -179,7 +179,7 @@ public sealed class CustomerImportService : ICustomerImportService
         var uid = await UserIdAsync();
         var picked = rows.Where(x => x.IsSelect && x.Error == "").ToList();
         if (picked.Count == 0) return (rows.Count, 0);
-        if (type == "Accounts") await _subscription.EnsureCanAddAsync("Customer", picked.Count(x => x.IsNew == "Y"), ct);   // plan limit for the whole file
+        if (type != "Agency") await _subscription.EnsureCanAddAsync("Customer", picked.Count(x => x.IsNew == "Y"), ct);   // plan limit for the whole file
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var menuId = MenuIdOf(type);

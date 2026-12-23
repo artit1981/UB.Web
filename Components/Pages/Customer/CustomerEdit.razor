@@ -36,6 +36,17 @@
         {
             <MasterCard Title="ข้อมูลทั่วไป">
                 <div class="ub-master-form-grid">
+                    @if (_id == 0)
+                    {
+                        <div class="ub-master-field">
+                            <label>ประเภท</label>
+                            <select class="ub-input" value="@_customer.CustomerType" @onchange="OnTypeChanged" disabled="@_saving">
+                                <option value="Accounts">บริษัท / ร้านค้า</option>
+                                <option value="Contacts">บุคคล (ผู้ติดต่อ)</option>
+                            </select>
+                        </div>
+                    }
+
                     <div class="ub-master-field ub-master-field-wide">
                         <label>รหัสลูกค้า <span class="required">*</span></label>
                         <div class="ub-master-inline-fields">
@@ -44,117 +55,68 @@
                         </div>
                     </div>
 
-                    <div class="ub-master-field ub-master-field-wide">
-                        <label>ชื่อลูกค้า <span class="required">*</span></label>
-                        <input class="ub-input" @bind="_customer.CompanyName" maxlength="200" disabled="@_saving" />
-                    </div>
+                    @if (IsPerson)
+                    {
+                        <div class="ub-master-field">
+                            <label>คำนำหน้า</label>
+                            <select class="ub-input" @bind="_customer.Title" disabled="@_saving">
+                                <option value="">-- เลือก --</option>
+                                @foreach (var x in _prefix)
+                                {
+                                    <option value="@x.Text">@x.Text</option>
+                                }
+                            </select>
+                        </div>
 
-                    <div class="ub-master-field">
-                        <label>Rating</label>
-                        <select class="ub-input" @bind="_customer.Rating" disabled="@_saving">
-                            <option value="">-- เลือก --</option>
-                            <option value="A">A</option>
-                            <option value="B">B</option>
-                            <option value="C">C</option>
-                        </select>
-                    </div>
+                        <div class="ub-master-field">
+                            <label>ชื่อ <span class="required">*</span></label>
+                            <input class="ub-input" @bind="_customer.Firstname" maxlength="100" disabled="@_saving" />
+                        </div>
 
-                    <div class="ub-master-field">
-                        <label>ผู้ติดต่อ</label>
-                        <select class="ub-input" @bind="_customer.ContactPersonId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _contacts)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
+                        <div class="ub-master-field">
+                            <label>นามสกุล</label>
+                            <input class="ub-input" @bind="_customer.LastName" maxlength="100" disabled="@_saving" />
+                        </div>
 
-                    <div class="ub-master-field">
-                        <label>ผู้ตัดสินใจ</label>
-                        <select class="ub-input" @bind="_customer.DecisionMakerId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _contacts)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
+                        <div class="ub-master-field">
+                            <label>สังกัดบริษัท</label>
+                            <select class="ub-input" @bind="_customer.CompanyRelateId" disabled="@_saving">
+                                <option value="0">-- ไม่มี --</option>
+                                @foreach (var x in _companies)
+                                {
+                                    <option value="@x.Id">@x.Text</option>
+                                }
+                            </select>
+                        </div>
 
-                    <div class="ub-master-field">
-                        <label>บทบาทผู้ติดต่อ</label>
-                        <input class="ub-input" @bind="_customer.ContactRole" maxlength="100" disabled="@_saving" />
-                    </div>
+                        <div class="ub-master-field">
+                            <label>ชื่อบริษัท (กรณีไม่มีในรายการ)</label>
+                            <input class="ub-input" @bind="_customer.CompanyName" maxlength="200" disabled="@_saving" />
+                        </div>
 
-                    <div class="ub-master-field">
-                        <label>จำนวนพนักงาน</label>
-                        <input class="ub-input" type="number" @bind="_customer.NoOfEmployee" disabled="@_saving" />
-                    </div>
+                        <div class="ub-master-field">
+                            <label>ตำแหน่ง</label>
+                            <input class="ub-input" @bind="_customer.Position" maxlength="100" disabled="@_saving" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="ub-master-field ub-master-field-wide">
+                            <label>ชื่อลูกค้า <span class="required">*</span></label>
+                            <input class="ub-input" @bind="_customer.CompanyName" maxlength="200" disabled="@_saving" />
+                        </div>
 
-                    <div class="ub-master-field">
-                        <label>รายได้ต่อปี</label>
-                        <input class="ub-input" type="number" step="0.01" @bind="_customer.AnnualRevenue" disabled="@_saving" />
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>งบประมาณโดยประมาณ</label>
-                        <input class="ub-input" type="number" step="0.01" @bind="_customer.EstimatedBudjet" disabled="@_saving" />
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>แหล่งที่มา</label>
-                        <select class="ub-input" @bind="_customer.SourceId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _source)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>ประเภทอุตสาหกรรม</label>
-                        <select class="ub-input" @bind="_customer.IndustryTypeId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _industry)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>ประเภทธุรกิจ</label>
-                        <select class="ub-input" @bind="_customer.BusinessTypeId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _business)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>ประเภทบริษัท</label>
-                        <select class="ub-input" @bind="_customer.CompanyTypeId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _companyType)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>บริษัทที่เกี่ยวข้อง</label>
-                        <select class="ub-input" @bind="_customer.CompanyRelateId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _accounts)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
+                        <div class="ub-master-field">
+                            <label>ผู้ติดต่อหลัก</label>
+                            <select class="ub-input" @bind="_customer.ContactPersonId" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var x in _contacts)
+                                {
+                                    <option value="@x.Id">@x.Text</option>
+                                }
+                            </select>
+                        </div>
+                    }
 
                     <div class="ub-master-field ub-master-field-wide">
                         <label>หมายเหตุ</label>
@@ -176,7 +138,7 @@
         }
         else if (_tab == "Credit Info")
         {
-            <MasterCard Title="ข้อมูลเครดิต">
+            <MasterCard Title="ข้อมูลเครดิตและการขาย">
                 <div class="ub-master-form-grid">
                     <div class="ub-master-field">
                         <label>กฎเครดิต <span class="required">*</span></label>
@@ -192,7 +154,7 @@
                     <div class="ub-master-field">
                         <label>กลุ่มเครดิต</label>
                         <select class="ub-input" @bind="_customer.CreditGroupId" disabled="@_saving">
-                            <option value="0">-- ไม่ใช้ --</option>
+                            <option value="0">-- เลือก --</option>
                             @foreach (var x in _creditGroup)
                             {
                                 <option value="@x.Id">@x.Text</option>
@@ -217,12 +179,12 @@
                     </div>
 
                     <div class="ub-master-field">
-                        <label>เขตการขาย</label>
-                        <select class="ub-input" @bind="_customer.TerritoryId" disabled="@_saving">
+                        <label>รูปแบบภาษี <span class="required">*</span></label>
+                        <select class="ub-input" @bind="_customer.VatTypeId" disabled="@_saving">
                             <option value="0">-- เลือก --</option>
-                            @foreach (var x in _territory)
+                            @foreach (var x in _vat)
                             {
-                                <option value="@x.TerritoryId">@x.Code - @x.NameThai</option>
+                                <option value="@x.VatTypeId">@x.VatTypeCode - @x.NameThai</option>
                             }
                         </select>
                     </div>
@@ -239,12 +201,23 @@
                     </div>
 
                     <div class="ub-master-field">
-                        <label>รูปแบบภาษี <span class="required">*</span></label>
-                        <select class="ub-input" @bind="_customer.VatTypeId" disabled="@_saving">
+                        <label>พนักงานขาย</label>
+                        <select class="ub-input" @bind="_customer.EmpId" disabled="@_saving">
                             <option value="0">-- เลือก --</option>
-                            @foreach (var x in _vat)
+                            @foreach (var x in _employees)
                             {
-                                <option value="@x.VatTypeId">@x.VatTypeCode - @x.NameThai</option>
+                                <option value="@x.EmpId">@x.EmpCode - @x.Firstname @x.LastName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="ub-master-field">
+                        <label>กลุ่มลูกค้า</label>
+                        <select class="ub-input" @bind="_customer.CustomerGroupId" disabled="@_saving">
+                            <option value="0">-- เลือก --</option>
+                            @foreach (var x in _group)
+                            {
+                                <option value="@x.Id">@x.Text</option>
                             }
                         </select>
                     </div>
@@ -279,111 +252,97 @@
                         </div>
                     </div>
 
-                    <div class="ub-master-field">
-                        <label>พนักงานขาย</label>
-                        <select class="ub-input" @bind="_customer.EmpId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _employees)
-                            {
-                                <option value="@x.EmpId">@x.EmpCode - @x.Firstname @x.LastName</option>
-                            }
-                        </select>
-                    </div>
+                    @if (!IsPerson)
+                    {
+                        <div class="ub-master-field">
+                            <label>นิติบุคคล</label>
+                            <select class="ub-input" @bind="_customer.IsCorporation" disabled="@_saving">
+                                <option value="0">ไม่ใช่</option>
+                                <option value="1">ใช่</option>
+                            </select>
+                        </div>
 
-                    <div class="ub-master-field">
-                        <label>เขตลูกค้า</label>
-                        <select class="ub-input" @bind="_customer.CustomerZoneId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _zone)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
+                        <div class="ub-master-field">
+                            <label>สำนักงานใหญ่</label>
+                            <select class="ub-input" @bind="_customer.IsMainCompany" disabled="@_saving">
+                                <option value="0">ไม่ใช่</option>
+                                <option value="1">ใช่</option>
+                            </select>
+                        </div>
 
-                    <div class="ub-master-field">
-                        <label>กลุ่มลูกค้า</label>
-                        <select class="ub-input" @bind="_customer.CustomerGroupId" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _group)
-                            {
-                                <option value="@x.Id">@x.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>เวลาตัดสินใจซื้อ</label>
-                        <input class="ub-input" type="number" @bind="_customer.BuyingTimeFrame" disabled="@_saving" />
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>วิธีส่งเอกสาร</label>
-                        <input class="ub-input" @bind="_customer.SendBy" disabled="@_saving" />
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>สำนักงานใหญ่</label>
-                        <select class="ub-input" @bind="_customer.IsMainCompany" disabled="@_saving">
-                            <option value="0">ไม่ใช่</option>
-                            <option value="1">ใช่</option>
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>นิติบุคคล</label>
-                        <select class="ub-input" @bind="_customer.IsCorporation" disabled="@_saving">
-                            <option value="0">ไม่ใช่</option>
-                            <option value="1">ใช่</option>
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>สาขา</label>
-                        <input class="ub-input" @bind="_customer.Branch" disabled="@(_saving || _customer.IsMainCompany == 1)" />
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>ระงับงบประมาณ</label>
-                        <select class="ub-input" @bind="_customer.IsHoldButget" disabled="@_saving">
-                            <option value="0">ไม่ใช่</option>
-                            <option value="1">ใช่</option>
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>บัญชีธนาคาร 1</label>
-                        <select class="ub-input" @bind="_customer.BankAccountId1" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _bankAccounts)
-                            {
-                                <option value="@x.BankAccountId">@x.BankAccountCode - @x.BankAccountNo</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>บัญชีธนาคาร 2</label>
-                        <select class="ub-input" @bind="_customer.BankAccountId2" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _bankAccounts)
-                            {
-                                <option value="@x.BankAccountId">@x.BankAccountCode - @x.BankAccountNo</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="ub-master-field">
-                        <label>บัญชีธนาคาร 3</label>
-                        <select class="ub-input" @bind="_customer.BankAccountId3" disabled="@_saving">
-                            <option value="0">-- เลือก --</option>
-                            @foreach (var x in _bankAccounts)
-                            {
-                                <option value="@x.BankAccountId">@x.BankAccountCode - @x.BankAccountNo</option>
-                            }
-                        </select>
-                    </div>
+                        <div class="ub-master-field">
+                            <label>สาขา</label>
+                            <input class="ub-input" @bind="_customer.Branch" disabled="@(_saving || _customer.IsMainCompany == 1)" />
+                        </div>
+                    }
                 </div>
+            </MasterCard>
+
+            <MasterCard Title="ข้อมูลเพิ่มเติม">
+                <details>
+                    <summary style="cursor:pointer;margin-bottom:10px">แสดง / ซ่อน (เขต บัญชีธนาคาร วิธีส่งเอกสาร)</summary>
+                    <div class="ub-master-form-grid">
+                        <div class="ub-master-field">
+                            <label>เขตการขาย</label>
+                            <select class="ub-input" @bind="_customer.TerritoryId" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var x in _territory)
+                                {
+                                    <option value="@x.TerritoryId">@x.NameThai</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="ub-master-field">
+                            <label>เขตลูกค้า</label>
+                            <select class="ub-input" @bind="_customer.CustomerZoneId" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var x in _zone)
+                                {
+                                    <option value="@x.Id">@x.Text</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="ub-master-field">
+                            <label>วิธีส่งเอกสาร</label>
+                            <input class="ub-input" @bind="_customer.SendBy" disabled="@_saving" />
+                        </div>
+
+                        <div class="ub-master-field">
+                            <label>บัญชีธนาคาร 1</label>
+                            <select class="ub-input" @bind="_customer.BankAccountId1" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var x in _bankAccounts)
+                                {
+                                    <option value="@x.BankAccountId">@x.BankAccountCode - @x.BankAccountNo</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="ub-master-field">
+                            <label>บัญชีธนาคาร 2</label>
+                            <select class="ub-input" @bind="_customer.BankAccountId2" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var x in _bankAccounts)
+                                {
+                                    <option value="@x.BankAccountId">@x.BankAccountCode - @x.BankAccountNo</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="ub-master-field">
+                            <label>บัญชีธนาคาร 3</label>
+                            <select class="ub-input" @bind="_customer.BankAccountId3" disabled="@_saving">
+                                <option value="0">-- เลือก --</option>
+                                @foreach (var x in _bankAccounts)
+                                {
+                                    <option value="@x.BankAccountId">@x.BankAccountCode - @x.BankAccountNo</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </details>
             </MasterCard>
         }
         else if (_tab == "ที่อยู่")
@@ -398,22 +357,50 @@
                 <AddressEditor Value="@_customer.ShippingAddress" ProvinceOptions="@_provinces" />
             </MasterCard>
         }
-        else if (_tab == "Note")
+        else if (_tab == "ผู้ติดต่อ")
         {
-            <MasterCard Title="หมายเหตุ">
-                <NoteEditor Notes="@_customer.Notes" RefId="@_customer.CustomerId" RefTable="Accounts" />
+            <MasterCard Title="ผู้ติดต่อของบริษัทนี้">
+                @if (_id == 0)
+                {
+                    <div class="ub-master-empty">บันทึกข้อมูลบริษัทก่อน จึงเพิ่มผู้ติดต่อได้</div>
+                }
+                else
+                {
+                    <div style="margin-bottom:8px"><MasterButton Variant="Primary" OnClick="AddPerson">+ เพิ่มผู้ติดต่อ</MasterButton></div>
+                    @if (_people.Count == 0)
+                    {
+                        <div class="ub-master-empty">ยังไม่มีผู้ติดต่อ</div>
+                    }
+                    else
+                    {
+                        <div class="ub-master-table-wrap"><table class="ub-master-table">
+                            <thead><tr><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach (var p in _people)
+                            {
+                                <tr>
+                                    <td>@p.CustomerCode</td>
+                                    <td>@p.Title@p.Firstname @p.LastName</td>
+                                    <td>@p.Position</td>
+                                    <td><MasterButton Text="แก้ไข" Small="true" OnClick="() => EditPerson(p.CustomerId)" /></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table></div>
+                    }
+                }
             </MasterCard>
         }
-        else if (_tab == "FileAttach")
-        {
-            <MasterCard Title="ไฟล์แนบ">
-                <FileAttachmentEditor RefId="@_customer.CustomerId" RefTable="Accounts" />
-            </MasterCard>
-        }
-        else if (_tab == "ข้อมูลส่วนตัว")
+        else if (_tab == "เพิ่มเติม")
         {
             <MasterCard Title="ข้อมูลส่วนตัว">
                 <HistoryEditor Value="@_customer.History" />
+            </MasterCard>
+            <MasterCard Title="หมายเหตุ (Note)">
+                <NoteEditor Notes="@_customer.Notes" RefId="@_customer.CustomerId" RefTable="@_customer.CustomerType" />
+            </MasterCard>
+            <MasterCard Title="ไฟล์แนบ">
+                <FileAttachmentEditor RefId="@_customer.CustomerId" RefTable="@_customer.CustomerType" />
             </MasterCard>
         }
     }
@@ -422,6 +409,12 @@
 @code {
     [Parameter] public long CustomerId { get; set; }
 
+    /// <summary>"person" opens the form for a new person (Contacts); anything else a company (Accounts).</summary>
+    [SupplyParameterFromQuery(Name = "type")] public string? TypeQuery { get; set; }
+
+    /// <summary>New person of this company (from the company's contacts tab).</summary>
+    [SupplyParameterFromQuery(Name = "company")] public long? CompanyQuery { get; set; }
+
     private long _id;
     private CustomerEntity? _customer;
     private string _tab = "ข้อมูลทั่วไป";
@@ -429,16 +422,17 @@
     private bool _canSave;
     private string? _error;
 
-    private readonly string[] Tabs = ["ข้อมูลทั่วไป", "Credit Info", "ข้อมูลส่วนตัว", "ที่อยู่", "ที่อยู่จัดส่ง", "Note", "FileAttach"];
+    private string[] Tabs => _id > 0 && !IsPerson
+        ? ["ข้อมูลทั่วไป", "Credit Info", "ที่อยู่", "ที่อยู่จัดส่ง", "ผู้ติดต่อ", "เพิ่มเติม"]
+        : ["ข้อมูลทั่วไป", "Credit Info", "ที่อยู่", "ที่อยู่จัดส่ง", "เพิ่มเติม"];
 
     private static readonly int[] _days = Enumerable.Range(1, 31).ToArray();
 
+    private bool IsPerson => _customer?.CustomerType == "Contacts";
+
     private List<CustomerLookupOption> _contacts = [];
-    private List<CustomerLookupOption> _accounts = [];
-    private List<CustomerLookupOption> _source = [];
-    private List<CustomerLookupOption> _industry = [];
-    private List<CustomerLookupOption> _business = [];
-    private List<CustomerLookupOption> _companyType = [];
+    private List<CustomerLookupOption> _companies = [];
+    private List<CustomerLookupOption> _prefix = [];
     private List<CustomerLookupOption> _creditRule = [];
     private List<CustomerLookupOption> _creditGroup = [];
     private List<CustomerLookupOption> _criterionPrice = [];
@@ -450,8 +444,9 @@
     private List<VatType> _vat = [];
     private List<BankAccount> _bankAccounts = [];
     private List<Province> _provinces = [];
+    private IReadOnlyList<CustomerEntity> _people = [];
 
-    private string SubtitleText => _id > 0 ? $"Accounts · ID: {_id}" : "Accounts";
+    private string SubtitleText => (IsPerson ? "บุคคล" : "บริษัท / ร้านค้า") + (_id > 0 ? $" · ID: {_id}" : "");
 
     private RenderFragment ToolbarActions => @<text>
         @if (_canSave)
@@ -477,26 +472,35 @@
         {
             await LoadLookupsAsync();
 
+            var person = string.Equals(TypeQuery, "person", StringComparison.OrdinalIgnoreCase);
             _customer = _id == 0
                 ? new CustomerEntity
                 {
-                    CustomerType = "Accounts",
+                    CustomerType = person ? "Contacts" : "Accounts",
                     IsInActive = 0,
                     IsMainCompany = 0,
                     IsCorporation = 0,
                     IsHoldButget = 0,
+                    CompanyRelateId = CompanyQuery,
                     Address = new(),
                     ShippingAddress = new(),
                     History = new(),
                     Notes = []
                 }
-                : await CustomerService.GetByIdAsync(_id);
+                : await CustomerService.GetByIdAsync(_id, "Both");
 
             if (_customer is null)
                 throw new InvalidOperationException("ไม่พบข้อมูลลูกค้า");
 
             if (_id == 0)
-                _customer.CustomerCode = await CustomerService.GetNextCodeAsync();
+            {
+                _customer.CustomerCode = await CustomerService.GetNextCodeAsync(_customer.CustomerType);
+                ApplyDefaults();
+            }
+            else if (!IsPerson)
+            {
+                _people = await CustomerService.GetPeopleOfAsync(_id);
+            }
         }
         catch (Exception ex)
         {
@@ -504,14 +508,21 @@
         }
     }
 
+    /// <summary>New record: pre-select the required choices (credit rule, currency, VAT) so the user does not have to fill them every time.</summary>
+    private void ApplyDefaults()
+    {
+        if (_customer is null) return;
+        if (_customer.CreditRuleId.GetValueOrDefault() <= 0 && _creditRule.Count > 0) _customer.CreditRuleId = _creditRule[0].Id;
+        if (_customer.CurrencyId.GetValueOrDefault() <= 0 && _currency.Count > 0)
+            _customer.CurrencyId = (_currency.FirstOrDefault(x => x.CurrencyCode == "THB") ?? _currency[0]).CurrencyId;
+        if (_customer.VatTypeId.GetValueOrDefault() <= 0 && _vat.Count > 0) _customer.VatTypeId = _vat[0].VatTypeId;
+    }
+
     private async Task LoadLookupsAsync()
     {
         _contacts = (await CustomerService.GetContactOptionsAsync()).ToList();
-        _accounts = (await CustomerService.GetCustomerOptionsAsync()).ToList();
-        _source = (await CustomerService.GetGenericOptionsAsync("Source")).ToList();
-        _industry = (await CustomerService.GetGenericOptionsAsync("IndustryType")).ToList();
-        _business = (await CustomerService.GetGenericOptionsAsync("BusinessType")).ToList();
-        _companyType = (await CustomerService.GetGenericOptionsAsync("CompanyType")).ToList();
+        _companies = (await CustomerService.GetCompanyOptionsAsync()).ToList();
+        _prefix = (await CustomerService.GetGenericOptionsAsync("Prefix")).ToList();
         _creditRule = (await CustomerService.GetGenericOptionsAsync("CreditRule")).ToList();
         _creditGroup = (await CustomerService.GetGenericOptionsAsync("CreditGroup")).ToList();
         _criterionPrice = (await CustomerService.GetGenericOptionsAsync("CriterionPrice")).ToList();
@@ -529,10 +540,17 @@
         _provinces = (await CustomerService.GetProvincesAsync()).ToList();
     }
 
+    private async Task OnTypeChanged(ChangeEventArgs e)
+    {
+        if (_customer is null || _id != 0) return;
+        _customer.CustomerType = e.Value?.ToString() == "Contacts" ? "Contacts" : "Accounts";
+        _customer.CustomerCode = await CustomerService.GetNextCodeAsync(_customer.CustomerType);
+    }
+
     private async Task GenerateCodeAsync()
     {
         if (_customer is null || _id != 0) return;
-        _customer.CustomerCode = await CustomerService.GetNextCodeAsync();
+        _customer.CustomerCode = await CustomerService.GetNextCodeAsync(_customer.CustomerType);
     }
 
     private void SetActive(ChangeEventArgs e)
@@ -540,6 +558,10 @@
         if (_customer is null) return;
         _customer.IsInActive = e.Value is bool active && active ? 0 : 1;
     }
+
+    private void AddPerson() => Navigation.NavigateTo($"/customer/edit?type=person&company={_id}");
+
+    private void EditPerson(long id) => Navigation.NavigateTo($"/customer/edit/{id}");
 
     private async Task SaveAsync()
     {

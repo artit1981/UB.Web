@@ -99,7 +99,7 @@ public sealed class SubscriptionService : ISubscriptionService
         {
             info.Plan = new PlanInfo { PlanCode = "UNLIMITED", PlanName = "ไม่จำกัด (ยังไม่ได้สร้างตารางแพ็กเกจ)" };
         }
-        info.CustomerCount = (await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM Customer WHERE IsDelete = 0 AND CustomerType = 'Accounts'").ToListAsync(ct)).First();
+        info.CustomerCount = (await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM Customer WHERE IsDelete = 0 AND CustomerType IN ('Accounts', 'Contacts')").ToListAsync(ct)).First();
         info.ProductCount = (await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM Product WHERE IsDelete = 0").ToListAsync(ct)).First();
         return info;
     }

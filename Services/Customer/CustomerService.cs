@@ -22,7 +22,7 @@ public sealed class CustomerService : ICustomerService
 
     // Legacy MasterType / RunningFormat MenuID: Contacts = 26, Accounts = 27
     private static string Norm(string? type) => string.Equals(type, ContactsType, StringComparison.OrdinalIgnoreCase) ? ContactsType : string.Equals(type, AgencyType, StringComparison.OrdinalIgnoreCase) ? AgencyType : AccountsType;
-    private static string RouteOf(string type) => type == ContactsType ? "/contact" : type == AgencyType ? "/agency" : "/customer";
+    private static string RouteOf(string type) => type == AgencyType ? "/agency" : "/customer";   // companies and people are one screen now
     private static long MenuIdOf(string type) => type == ContactsType ? 26 : type == AgencyType ? 47 : 27;
     private static string TypeLabel(string type) => type == ContactsType ? "ผู้ติดต่อ" : type == AgencyType ? "เจ้าหนี้" : "ลูกค้า";
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
@@ -36,15 +36,16 @@ public sealed class CustomerService : ICustomerService
 
     public async Task<(IReadOnlyList<CustomerEntity> Items, int TotalCount)> GetPageAsync(string? searchText, int page, int pageSize, string customerType = "Accounts", CancellationToken cancellationToken = default)
     {
-        var type = Norm(customerType);
+        var both = string.Equals(customerType, "Both", StringComparison.OrdinalIgnoreCase);   // companies + people on one list
+        var type = both ? AccountsType : Norm(customerType);
         page = Math.Max(1, page); pageSize = pageSize is 25 or 50 or 100 or 200 ? pageSize : 50;
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var q = db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && x.CustomerType == type);
+        var q = db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && (both ? (x.CustomerType == AccountsType || x.CustomerType == ContactsType) : x.CustomerType == type));
         if (!string.IsNullOrWhiteSpace(searchText))
         {
             var s = searchText.Trim();
-            q = type == ContactsType
-                ? q.Where(x => (x.CustomerCode ?? "").Contains(s) || (x.Firstname ?? "").Contains(s) || (x.LastName ?? "").Contains(s) || (x.CompanyName ?? "").Contains(s))
+            q = both || type == ContactsType
+                ? q.Where(x => (x.CustomerCode ?? "").Contains(s) || (x.Firstname ?? "").Contains(s) || (x.LastName ?? "").Contains(s) || (x.CompanyName ?? "").Contains(s) || (x.Branch ?? "").Contains(s))
                 : q.Where(x => (x.CustomerCode ?? "").Contains(s) || (x.CompanyName ?? "").Contains(s) || (x.Branch ?? "").Contains(s));
         }
         var total = await q.CountAsync(cancellationToken);
@@ -54,10 +55,12 @@ public sealed class CustomerService : ICustomerService
 
     public async Task<CustomerEntity?> GetByIdAsync(long customerId, string customerType = "Accounts", CancellationToken cancellationToken = default)
     {
-        var type = Norm(customerType);
+        var both = string.Equals(customerType, "Both", StringComparison.OrdinalIgnoreCase);
+        var type = both ? AccountsType : Norm(customerType);
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var c = await db.Set<CustomerEntity>().AsNoTracking().FirstOrDefaultAsync(x => x.CustomerId == customerId && (x.IsDelete ?? 0) == 0 && x.CustomerType == type, cancellationToken);
+        var c = await db.Set<CustomerEntity>().AsNoTracking().FirstOrDefaultAsync(x => x.CustomerId == customerId && (x.IsDelete ?? 0) == 0 && (both ? (x.CustomerType == AccountsType || x.CustomerType == ContactsType) : x.CustomerType == type), cancellationToken);
         if (c is null) return null;
+        type = Norm(c.CustomerType);
         c.Address = c.AddressId.GetValueOrDefault() > 0 ? await db.Addresses.AsNoTracking().FirstOrDefaultAsync(x => x.AddressId == c.AddressId, cancellationToken) : new Address();
         c.ShippingAddress = c.AddressIdShip.GetValueOrDefault() > 0 ? await db.Addresses.AsNoTracking().FirstOrDefaultAsync(x => x.AddressId == c.AddressIdShip, cancellationToken) : new Address();
         c.History = c.HistoryId.GetValueOrDefault() > 0 ? await db.Set<History>().AsNoTracking().FirstOrDefaultAsync(x => x.HistoryId == c.HistoryId, cancellationToken) : new History();
@@ -114,6 +117,20 @@ public sealed class CustomerService : ICustomerService
         var q = db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && (contactsOnly ? x.CustomerType == "Contacts" : (x.CustomerType == "Accounts" || x.CustomerType == "Contacts")));
         return await q.OrderBy(x => x.CustomerCode).Select(x => new CustomerLookupOption { Id = x.CustomerId, Text = (x.CustomerCode ?? "") + " - " + ((x.CompanyName ?? "") == "" ? ((x.Title ?? "") + (x.Firstname ?? "") + " " + (x.LastName ?? "")) : x.CompanyName) }).ToListAsync(cancellationToken);
     }
+    public async Task<IReadOnlyList<CustomerLookupOption>> GetCompanyOptionsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && x.CustomerType == AccountsType)
+            .OrderBy(x => x.CustomerCode).Select(x => new CustomerLookupOption { Id = x.CustomerId, Text = (x.CustomerCode ?? "") + " - " + (x.CompanyName ?? "") }).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<CustomerEntity>> GetPeopleOfAsync(long companyId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Set<CustomerEntity>().AsNoTracking().Where(x => (x.IsDelete ?? 0) == 0 && x.CustomerType == ContactsType && x.CompanyRelateId == companyId)
+            .OrderBy(x => x.CustomerCode).ToListAsync(cancellationToken);
+    }
+
     public Task<IReadOnlyList<CustomerLookupOption>> GetContactOptionsAsync(CancellationToken cancellationToken = default) => GetCustomerOptionsAsync(true, cancellationToken);
 
     public async Task<IReadOnlyList<Province>> GetProvincesAsync(CancellationToken cancellationToken = default)
@@ -194,7 +211,7 @@ public sealed class CustomerService : ICustomerService
         var p = await _permission.GetAsync(RouteOf(type)); if (p is null) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์เข้าใช้งานหน้า{label}");
         if (c.CustomerId == 0 && !p.CanAdd) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์เพิ่ม{label}");
         if (c.CustomerId != 0 && !p.CanEdit) throw new UnauthorizedAccessException($"คุณไม่มีสิทธิ์แก้ไข{label}");
-        if (c.CustomerId == 0 && type == AccountsType) await _subscription.EnsureCanAddAsync("Customer", 1, cancellationToken);   // plan limit (trial = 10 customers)
+        if (c.CustomerId == 0 && type != AgencyType) await _subscription.EnsureCanAddAsync("Customer", 1, cancellationToken);   // plan limit (trial = 10 customers)
         var uid = await CurrentUserIdAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken); await using var tr = await db.Database.BeginTransactionAsync(cancellationToken);
         try

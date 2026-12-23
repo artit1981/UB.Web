@@ -85,7 +85,7 @@
     protected override async Task OnInitializedAsync()
     {
         var path = new Uri(Navigation.Uri).AbsolutePath;
-        if (path.StartsWith("/contact", StringComparison.OrdinalIgnoreCase)) { _type = "Contacts"; _label = "ผู้ติดต่อ"; _listRoute = "/contact"; }
+        if (path.StartsWith("/contact", StringComparison.OrdinalIgnoreCase)) { _type = "Contacts"; _label = "บุคคล"; _listRoute = "/customer"; }
         else if (path.StartsWith("/agency", StringComparison.OrdinalIgnoreCase)) { _type = "Agency"; _label = "เจ้าหนี้"; _listRoute = "/agency"; }
         _allowed = await Service.CanImportAsync(_type);
     }
