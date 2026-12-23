@@ -140,7 +140,7 @@ public sealed class CustomerImportService : ICustomerImportService
         if (r.Code == "") err.Add("กรุณาระบุข้อมูลรหัส");
         else if (r.Code != "อัตโนมัติ")
         {
-            var id = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(CustomerID AS bigint) AS Value FROM Customer WHERE IsDelete = 0 AND CustomerCode = {0} AND CustomerType = {1}", r.Code, type).ToListAsync(ct)).FirstOrDefault();
+            var id = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(CustomerID AS bigint) AS Value FROM Customer WHERE IsDelete = 0 AND CustomerCode = {0} AND ((CustomerType = 'Agency' AND {1} = 'Agency') OR (CustomerType <> 'Agency' AND {1} <> 'Agency'))", r.Code, type).ToListAsync(ct)).FirstOrDefault();
             if (isNew && id > 0) err.Add("รหัสซ้ำ");
             if (!isNew && id == 0) err.Add("ไม่พบรหัส : " + r.Code);
             r.CustomerId = id;   // legacy found the record to update by first name; the code is used here
