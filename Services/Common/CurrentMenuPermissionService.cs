@@ -12,6 +12,11 @@ public interface ICurrentMenuPermissionService
 public sealed class CurrentMenuPermissionService
     : ICurrentMenuPermissionService
 {
+    private static readonly HashSet<string> SharedReadRoutes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "/master/currency", "/master/vat-type", "/master/tax-type", "/master/bank", "/master/province", "/master/opportunity-stage"
+    };
+
     private readonly AuthenticationStateProvider _authenticationStateProvider;
     private readonly IMenuService _menuService;
 
@@ -58,7 +63,13 @@ public sealed class CurrentMenuPermissionService
             .ToList();
 
         if (matches.Count == 0)
+        {
+            // Shared data (no TenantID) is managed by the owner only, but every member's screens read it
+            // (currency, VAT type, bank, province ... drop-downs): read-only access for everybody else.
+            if (SharedReadRoutes.Contains(route))
+                return new MenuItemModel { MenuId = 0, MenuDisplay = route, IsVisible = true, IsEnable = true };
             return null;
+        }
 
         // A legacy screen may have more than one Menu row mapped to the
         // same web route, such as Bank and BankControl. The effective
