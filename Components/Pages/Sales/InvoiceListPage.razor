@@ -1,6 +1,46 @@
 @page "/invoice"
 @rendermode InteractiveServer
 @using UB.Web.Models.Quotation
-@inject UB.Web.Services.Quotation.IInvoiceService Service
+@inject UB.Web.Services.Quotation.IInvoiceService FullService
+@inject UB.Web.Services.Quotation.IInvoiceAbbService AbbService
+@inject UB.Web.Services.Quotation.IInvoiceOnlineService OnlineService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
 
-<OrderList Kind="OrderDocKind.Invoice" Service="Service" ConvertTargets="new[] { OrderDocKind.AddCredit, OrderDocKind.ReduceCredit, OrderDocKind.Claim }" />
+@* One tax invoice screen: full / abbreviated (shop) / online. Each type keeps its own document table and numbering. *@
+@if (_types.Count > 1)
+{
+    <div style="display:flex;gap:8px;margin:0 0 12px 0;flex-wrap:wrap">
+        @foreach (var t in _types)
+        {
+            var key = t;
+            <button type="button" class="ub-btn @(_current == key ? "ub-btn-primary" : "")" @onclick="() => _current = key">@Label(key)</button>
+        }
+    </div>
+}
+@if (_current == "full")
+{
+    <OrderList @key="@("full")" Kind="OrderDocKind.Invoice" Service="FullService" ConvertTargets="Targets" />
+}
+else if (_current == "abb")
+{
+    <OrderList @key="@("abb")" Kind="OrderDocKind.InvoiceAbb" Service="AbbService" ConvertTargets="Targets" />
+}
+else if (_current == "online")
+{
+    <OrderList @key="@("online")" Kind="OrderDocKind.InvoiceOnline" Service="OnlineService" ConvertTargets="Targets" />
+}
+
+@code {
+    private readonly List<string> _types = [];
+    private string _current = "full";
+    private static readonly OrderDocKind[] Targets = [OrderDocKind.AddCredit, OrderDocKind.ReduceCredit, OrderDocKind.Claim];
+
+    private static string Label(string key) => key switch { "abb" => "ใบกำกับภาษีอย่างย่อ (หน้าร้าน)", "online" => "ใบกำกับภาษีออนไลน์", _ => "ใบกำกับภาษีเต็มรูป" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _types.Add("full");
+        if ((await PermissionService.GetAsync("/invoice-abb")) is not null) _types.Add("abb");
+        if ((await PermissionService.GetAsync("/invoice-online")) is not null) _types.Add("online");
+    }
+}

@@ -8,9 +8,9 @@ public sealed class MenuService : IMenuService
 {
     /// <summary>The program owner: manages the shared data and the members.</summary>
     // 95/96 sell history (+export; the order history report has the same data with a document-type filter), 119/120 shipping notifications (need the shipping records)
-    // 103 comparative quotation, 111 online tax invoice, 116 abbreviated tax invoice
+    // 103 comparative quotation.  (111 online / 116 abbreviated tax invoice are not hidden: they stay reachable from the one tax invoice list, only their sidebar entries are hidden below)
     // 59 Asset (other expenses), 67 Claim, 68 ClaimOut, 101 ClaimResult, 102 ClaimReturn, 73 Borrow, 83 Expose, 118 ShippingRecord, 122 ShippingRec2
-    private static readonly HashSet<long> HiddenMenuIds = new() { 59, 67, 68, 73, 83, 101, 102, 118, 122, 95, 96, 119, 120, 103, 111, 116 };
+    private static readonly HashSet<long> HiddenMenuIds = new() { 59, 67, 68, 73, 83, 101, 102, 118, 122, 95, 96, 119, 120, 103 };
 
     public const long OwnerUserId = 1;
     public const string OwnerSystem = "ผู้ดูแลระบบ";
@@ -105,6 +105,7 @@ public sealed class MenuService : IMenuService
 
         // Simplified Sellflow: modules that are rarely used are hidden (code and data stay; the page is also closed because permission comes from the menu list)
         list.RemoveAll(m => HiddenMenuIds.Contains(m.MenuId));
+        foreach (var m in list.Where(m => m.MenuId == 111 || m.MenuId == 116)) m.IsVisible = false;   // one tax invoice list (menu 39) covers full / abbreviated / online
 
         // data without TenantID is not a member's to edit: it moves to the owner's tab and disappears for everybody else
         var shared = list.Where(m => !string.IsNullOrEmpty(m.TableName) && SharedDataTables.Contains(m.TableName!)).ToList();

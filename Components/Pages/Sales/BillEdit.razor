@@ -179,10 +179,6 @@
                 <textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.Remark" disabled="@_saving"></textarea></div>
         </div>
     }
-    else if (_tab == "การยื่นภาษี")
-    {
-        <TaxLinesEditor Order="@_o" Types="@_taxTypes" Disabled="@_saving" ShowCertificate="true" Recalculate="@(() => { Recalc(); StateHasChanged(); })" />
-    }
     else if (_tab == "รายการรับ")
     {
         <div class="ub-form-scope qt-card">
@@ -224,19 +220,19 @@
             <div class="qt-count">รวมรับ @PaymentTotal.ToString("N2") / ยอดรวมทั้งสิ้น @Fmt(_o.GrandTotal)</div>
         </div>
     }
-    else if (_tab == "Note")
+    else if (_tab == "เพิ่มเติม")
     {
-        <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="@Kind.RefTable" />
-    }
-    else if (_tab == "ผู้บันทึก")
-    {
+        @if (!IsCut)
+        {
+            <TaxLinesEditor Order="@_o" Types="@_taxTypes" Disabled="@_saving" ShowCertificate="true" Recalculate="@(() => { Recalc(); StateHasChanged(); })" />
+        }
+        <MasterCard Title="หมายเหตุ (Note)">
+            <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="@Kind.RefTable" />
+        </MasterCard>
         <MasterCard Title="ผู้บันทึก">
             <AuditPanel CreateById="@_o.CreateBy" CreateByUserName="@_o.CreateByUserName" CreateTime="@_o.CreateTime"
                         ModifiedById="@_o.ModifiedBy" ModifiedByUserName="@_o.ModifiedByUserName" ModifiedTime="@_o.ModifiedTime" />
         </MasterCard>
-    }
-    else if (_tab == "FileAttach")
-    {
         @if (_id == 0) { <MasterCard Title="ไฟล์แนบ"><div class="ub-master-empty">กรุณาบันทึกเอกสารก่อนแนบไฟล์</div></MasterCard> }
         else { <FileAttachmentEditor RefId="@_o.OrderId" RefTable="@Kind.RefTable" /> }
     }
@@ -256,7 +252,7 @@
     private bool IsBuy => Kind.TableId == 70;
     private string PartyLabel => IsBuy ? "เจ้าหนี้" : "ลูกค้า";
     private bool IsCut => Kind.TableId == 77;
-    private string[] Tabs => IsCut ? ["ข้อมูลทั่วไป", "รายการรับ", "Note", "FileAttach", "ผู้บันทึก"] : IsReceipt ? ["ข้อมูลทั่วไป", "รายการรับ", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"] : ["ข้อมูลทั่วไป", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"];
+    private string[] Tabs => IsCut || IsReceipt ? ["ข้อมูลทั่วไป", "รายการรับ", "เพิ่มเติม"] : ["ข้อมูลทั่วไป", "เพิ่มเติม"];
     private IReadOnlyList<CustomerLookupOption> _taxTypes = [];
     private List<CustomerLookupOption> _banks = [];
     // legacy SetLookUpBankDocType (receiving side)

@@ -339,23 +339,19 @@
                 <textarea class="ub-input ub-textarea" maxlength="500" @bind="_o.Remark" disabled="@_saving"></textarea></div>
         </div>
     }
-    else if (_tab == "การยื่นภาษี")
+    else if (_tab == "เพิ่มเติม")
     {
-        <TaxLinesEditor Order="@_o" Types="@_taxTypes" Disabled="@_saving" Recalculate="@(() => { Recalc(); StateHasChanged(); })" />
-    }
-    else if (_tab == "Note")
-    {
-        <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="@Kind.RefTable" />
-    }
-    else if (_tab == "ผู้บันทึก")
-    {
+        @if (Kind.HasTax)
+        {
+            <TaxLinesEditor Order="@_o" Types="@_taxTypes" Disabled="@_saving" Recalculate="@(() => { Recalc(); StateHasChanged(); })" />
+        }
+        <MasterCard Title="หมายเหตุ (Note)">
+            <NoteEditor Notes="@_o.Notes" RefId="@_o.OrderId" RefTable="@Kind.RefTable" />
+        </MasterCard>
         <MasterCard Title="ผู้บันทึก">
             <AuditPanel CreateById="@_o.CreateBy" CreateByUserName="@_o.CreateByUserName" CreateTime="@_o.CreateTime"
                         ModifiedById="@_o.ModifiedBy" ModifiedByUserName="@_o.ModifiedByUserName" ModifiedTime="@_o.ModifiedTime" />
         </MasterCard>
-    }
-    else if (_tab == "FileAttach")
-    {
         @if (_id == 0) { <MasterCard Title="ไฟล์แนบ"><div class="ub-master-empty">กรุณาบันทึกเอกสารก่อนแนบไฟล์</div></MasterCard> }
         else { <FileAttachmentEditor RefId="@_o.OrderId" RefTable="@Kind.RefTable" /> }
     }
@@ -375,7 +371,7 @@
     private long _id;
     private OrderHeader? _o;
     private string _tab = "ข้อมูลทั่วไป";
-    private string[] Tabs => Kind.HasTax ? ["ข้อมูลทั่วไป", "การยื่นภาษี", "Note", "FileAttach", "ผู้บันทึก"] : ["ข้อมูลทั่วไป", "Note", "FileAttach", "ผู้บันทึก"];
+    private string[] Tabs => ["ข้อมูลทั่วไป", "เพิ่มเติม"];
     private IReadOnlyList<CustomerLookupOption> _taxTypes = [];
     private bool _saving, _canSave;
     private string? _error;
