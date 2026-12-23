@@ -236,6 +236,19 @@
                             </select>
                         </MasterField>
 
+                        <MasterField Label="รายละเอียด" Wide="true">
+                            <textarea class="ub-input ub-textarea" maxlength="500"
+                                      @bind="_product.Remark"
+                                      disabled="@_saving"></textarea>
+                        </MasterField>
+                    </div>
+                </MasterCard>
+
+                <MasterCard Title="รายละเอียดเพิ่มเติม">
+                    <details>
+                        <summary style="cursor:pointer;margin-bottom:10px">แสดง / ซ่อน (น้ำหนัก ขนาด รุ่น สี)</summary>
+                        <div class="ub-master-form-grid">
+
                         <MasterField Label="น้ำหนัก">
                             <input class="ub-input" maxlength="50"
                                    @bind="_product.Weight"
@@ -259,13 +272,8 @@
                                    @bind="_product.Color"
                                    disabled="@_saving" />
                         </MasterField>
-
-                        <MasterField Label="รายละเอียด" Wide="true">
-                            <textarea class="ub-input ub-textarea" maxlength="500"
-                                      @bind="_product.Remark"
-                                      disabled="@_saving"></textarea>
-                        </MasterField>
-                    </div>
+                        </div>
+                    </details>
                 </MasterCard>
             }
             else if (_activeTab == "ราคาขาย")
@@ -285,7 +293,7 @@
                     </div>
                 </MasterCard>
             }
-            else if (_activeTab == "SKU")
+            else if (_activeTab == "เพิ่มเติม")
             {
                 <MasterCard Title="SKU">
                     <div class="ub-master-form-grid">
@@ -296,6 +304,24 @@
                         <MasterField Label="SKU 5"><input class="ub-input" maxlength="100" @bind="_product.Sku5" disabled="@_saving" /></MasterField>
                     </div>
                 </MasterCard>
+
+                <MasterCard Title="บันทึกข้อความ">
+                        <NoteEditor Notes="_notes"
+                                    RefId="_productId"
+                                    RefTable="Product"
+                                    HelpText="บันทึกข้อความเพิ่มเติมของสินค้า" />
+                    </MasterCard>
+                <MasterCard Title="ไฟล์แนบ">
+                        <FileAttachmentEditor RefId="_productId" RefTable="Product" />
+                    </MasterCard>
+                <MasterCard Title="ข้อมูลการบันทึก">
+                        <AuditPanel CreateById="@_product.CreateBy"
+                                    CreateByUserName="@_product.CreateByUserName"
+                                    CreateTime="@_product.CreateTime"
+                                    ModifiedById="@_product.ModifiedBy"
+                                    ModifiedByUserName="@_product.ModifiedByUserName"
+                                    ModifiedTime="@_product.ModifiedTime" />
+                    </MasterCard>
             }
             else if (_activeTab == "คลังสินค้า")
             {
@@ -415,32 +441,6 @@
                     }
                 </MasterCard>
             }
-            else if (_activeTab == "บันทึกข้อความ")
-            {
-                <MasterCard Title="บันทึกข้อความ">
-                    <NoteEditor Notes="_notes"
-                                RefId="_productId"
-                                RefTable="Product"
-                                HelpText="บันทึกข้อความเพิ่มเติมของสินค้า" />
-                </MasterCard>
-            }
-            else if (_activeTab == "ไฟล์แนบ")
-            {
-                <MasterCard Title="ไฟล์แนบ">
-                    <FileAttachmentEditor RefId="_productId" RefTable="Product" />
-                </MasterCard>
-            }
-            else if (_activeTab == "Audit")
-            {
-                <MasterCard Title="ข้อมูลการบันทึก">
-                    <AuditPanel CreateById="@_product.CreateBy"
-                                CreateByUserName="@_product.CreateByUserName"
-                                CreateTime="@_product.CreateTime"
-                                ModifiedById="@_product.ModifiedBy"
-                                ModifiedByUserName="@_product.ModifiedByUserName"
-                                ModifiedTime="@_product.ModifiedTime" />
-                </MasterCard>
-            }
         }
     </ChildContent>
 </MasterPage>
@@ -452,11 +452,8 @@
     [
         "ข้อมูลทั่วไป",
         "ราคาขาย",
-        "SKU",
         "คลังสินค้า",
-        "บันทึกข้อความ",
-        "ไฟล์แนบ",
-        "Audit"
+        "เพิ่มเติม"
     ];
 
     private long _productId;
