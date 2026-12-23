@@ -211,6 +211,7 @@ builder.Services.AddScoped<
     ProductService>();
 builder.Services.AddScoped<UB.Web.Services.Subscription.ISignupService, UB.Web.Services.Subscription.SignupService>();
 builder.Services.AddScoped<UB.Web.Services.Subscription.IPaymentService, UB.Web.Services.Subscription.PaymentService>();
+builder.Services.AddScoped<UB.Web.Services.Subscription.IOwnerService, UB.Web.Services.Subscription.OwnerService>();
 builder.Services.AddScoped<UB.Web.Services.Subscription.ISubscriptionService, UB.Web.Services.Subscription.SubscriptionService>();
 builder.Services.AddScoped<UB.Web.Services.Product.IProductImportService, UB.Web.Services.Product.ProductImportService>();
 builder.Services.AddScoped<UB.Web.Services.Customer.ICustomerImportService, UB.Web.Services.Customer.CustomerImportService>();

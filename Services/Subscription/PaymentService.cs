@@ -62,12 +62,7 @@ public sealed class PaymentService : IPaymentService
         {
             var u = _auth.GetAuthenticationStateAsync().GetAwaiter().GetResult().User;
             if (u.Identity?.IsAuthenticated != true) return false;
-            var tenant = int.TryParse(u.FindFirst("TenantId")?.Value, out var t) && t > 0 ? t : 1;
-            if (tenant != 1) return false;
-            var admins = _config.GetSection("Subscription:PlatformAdmins").Get<string[]>() ?? [];
-            if (admins.Length == 0) return true;   // not configured: every user of the first company
-            var name = u.FindFirst("Username")?.Value ?? "";
-            return admins.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+            return long.TryParse(u.FindFirst("UserId")?.Value, out var uid) && uid == UB.Web.Services.Common.MenuService.OwnerUserId;   // UserID 1 = program owner
         }
     }
 

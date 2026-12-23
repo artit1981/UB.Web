@@ -54,6 +54,12 @@ public static class TenantSql
 
     private static readonly HashSet<string> Scoped = new(ScopedTables, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Shared master data (no TenantID): written by the program owner (tenant 1) only.</summary>
+    private static readonly HashSet<string> SharedMasters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Bank", "Currency", "VatType", "TaxType", "Province", "OpportunityStage", "Menu"
+    };
+
     private static readonly HashSet<string> NotAlias = new(StringComparer.OrdinalIgnoreCase)
     {
         "WHERE", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "OUTER", "JOIN", "ON", "GROUP", "ORDER", "HAVING", "UNION", "WITH", "SET", "VALUES",
@@ -119,6 +125,9 @@ public static class TenantSql
             }
             if (m.Groups["fn"].Success && (kw == "FROM" || kw == "JOIN")) continue;                                                // function call, not a table
 
+            if (tenantId != 1 && SharedMasters.Contains(bare) && (kw == "INTO" || kw == "UPDATE" ||
+                (kw == "FROM" && masked[..m.Index].TrimEnd().EndsWith("DELETE", StringComparison.OrdinalIgnoreCase))))
+                throw new TenantIsolationException($"ข้อมูลกลาง ({bare}) แก้ไขได้เฉพาะผู้ดูแลระบบ");
             if (Shared.Contains(bare) || TenantAware.Contains(bare)) continue;
             if (!Scoped.Contains(bare))
             {

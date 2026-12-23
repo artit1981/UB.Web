@@ -1,0 +1,70 @@
+@page "/owner/plans"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode InteractiveServer
+@using UB.Web.Services.Subscription
+@inject IOwnerService Owner
+
+<PageTitle>Sellflow - แพ็กเกจและราคา</PageTitle>
+<MasterPage Wide="true" Title="แพ็กเกจและราคา" Subtitle="กำหนดโควตาลูกค้า/สินค้าและราคาต่อเดือน (ช่องโควตาเว้นว่าง = ไม่จำกัด)" Error="@_error">
+    <ChildContent>
+        @if (!_allowed)
+        {
+            <div>เฉพาะผู้ดูแลระบบ (เจ้าของโปรแกรม) เท่านั้น</div>
+        }
+        else
+        {
+            @if (!string.IsNullOrEmpty(_message)) { <div class="ub-master-alert">@_message</div> }
+            <MasterCard Title="แพ็กเกจ">
+                <div class="ub-master-table-wrap"><table class="ub-master-table">
+                    <thead><tr><th>รหัส</th><th>ชื่อ</th><th>ลูกค้าสูงสุด</th><th>สินค้าสูงสุด</th><th>ราคา/เดือน</th><th>เปิดขาย</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var p in _plans)
+                    {
+                        <tr>
+                            <td>@(p.PlanId == 0 ? "" : p.PlanCode)@if (p.PlanId == 0) { <input class="ub-input" style="width:110px" @bind="p.PlanCode" maxlength="20" /> }</td>
+                            <td><input class="ub-input" @bind="p.PlanName" maxlength="100" /></td>
+                            <td><input type="number" class="ub-input" style="width:110px" @bind="p.MaxCustomers" /></td>
+                            <td><input type="number" class="ub-input" style="width:110px" @bind="p.MaxProducts" /></td>
+                            <td><input type="number" step="0.01" class="ub-input" style="width:120px" @bind="p.PriceMonth" /></td>
+                            <td><input type="checkbox" @bind="p.IsActive" /></td>
+                            <td><MasterButton Small="true" Variant="Primary" Disabled="@_busy" OnClick="() => SaveAsync(p)">บันทึก</MasterButton></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+                <div style="margin-top:8px"><MasterButton OnClick="AddRow">เพิ่มแพ็กเกจ</MasterButton></div>
+                <div style="margin-top:8px;font-size:12px;color:#666">แพ็กเกจรหัส TRIAL คือโควตาของผู้ทดลองใช้และของสมาชิกที่แพ็กเกจหมดอายุ</div>
+            </MasterCard>
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private List<PlanAdminRow> _plans = [];
+    private string? _error;
+    private string? _message;
+    private bool _allowed;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allowed = Owner.IsOwner;
+        if (_allowed) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _plans = (await Owner.GetPlansAsync()).ToList(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void AddRow() => _plans.Add(new PlanAdminRow { PlanName = "", MaxCustomers = 100, MaxProducts = 100 });
+
+    private async Task SaveAsync(PlanAdminRow p)
+    {
+        _busy = true; _error = null; _message = null;
+        try { await Owner.SavePlanAsync(p); _message = "บันทึกแล้ว"; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

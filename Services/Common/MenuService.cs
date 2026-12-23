@@ -6,12 +6,30 @@ namespace UB.Web.Services.Common;
 
 public sealed class MenuService : IMenuService
 {
-    private readonly IDbContextFactory<UBDbContext> _dbFactory;
+    /// <summary>The program owner: manages the shared data and the members.</summary>
+    public const long OwnerUserId = 1;
+    public const string OwnerSystem = "ผู้ดูแลระบบ";
 
-    public MenuService(IDbContextFactory<UBDbContext> dbFactory)
+    /// <summary>Menus whose data has no TenantID (shared by every member): only the owner manages them.</summary>
+    private static readonly HashSet<string> SharedDataTables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Currency", "OpportunityStage", "VatType", "TaxType", "Bank", "Province"
+    };
+
+    private readonly IDbContextFactory<UBDbContext> _dbFactory;
+    private readonly Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider _auth;
+
+    public MenuService(IDbContextFactory<UBDbContext> dbFactory, Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider auth)
     {
         _dbFactory = dbFactory;
+        _auth = auth;
     }
+
+    private static MenuItemModel Virtual(long id, string name, string display, string system, string module) => new()
+    {
+        MenuId = id, System = system, Module = module, MenuName = name, MenuDisplay = display, IsVisible = true, IsEnable = true,
+        CanAdd = true, CanEdit = true, CanDelete = true, CanPrint = true
+    };
 
     public async Task<IReadOnlyList<MenuItemModel>> GetUserMenusAsync(long privilegeId)
     {
@@ -51,7 +69,10 @@ public sealed class MenuService : IMenuService
                 privilege.PrivilegeData
             }).ToListAsync();
 
-        return rows
+        var uidText = (await _auth.GetAuthenticationStateAsync()).User.FindFirst("UserId")?.Value;
+        var isOwner = long.TryParse(uidText, out var uid) && uid == OwnerUserId;
+
+        var list = rows
             .Where(x => x.IsVisible == true && Has(x.PrivilegeData, PrivilegeFlags.Visible))
             .Select(x => new MenuItemModel
             {
@@ -74,6 +95,26 @@ public sealed class MenuService : IMenuService
                 CanAssign = x.IsAssign == true && Has(x.PrivilegeData, PrivilegeFlags.Assign),
                 CanConvert = x.IsConvert == true && Has(x.PrivilegeData, PrivilegeFlags.Convert)
             }).ToList();
+
+        // data without TenantID is not a member's to edit: it moves to the owner's tab and disappears for everybody else
+        var shared = list.Where(m => !string.IsNullOrEmpty(m.TableName) && SharedDataTables.Contains(m.TableName!)).ToList();
+        foreach (var m in shared)
+        {
+            if (isOwner) { m.System = OwnerSystem; m.Module = "ข้อมูลกลาง"; }
+            else list.Remove(m);
+        }
+
+        if (isOwner)
+        {
+            list.Add(Virtual(-1, "OwnerMembers", "จัดการสมาชิก", OwnerSystem, "สมาชิก"));
+            list.Add(Virtual(-2, "OwnerPayments", "อนุมัติการชำระเงิน", OwnerSystem, "สมาชิก"));
+            list.Add(Virtual(-3, "OwnerPlans", "แพ็กเกจและราคา", OwnerSystem, "สมาชิก"));
+        }
+        else
+        {
+            list.Add(Virtual(-10, "MemberSubscription", "แพ็กเกจและการชำระเงิน", "Admin", "Admin"));
+        }
+        return list;
     }
 
     private static bool Has(int data, PrivilegeFlags permission)

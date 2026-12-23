@@ -581,7 +581,7 @@
         if (text.Contains("product") || text.Contains("สินค้า") || text.Contains("stock")) return 2;
         if (text.Contains("เช็ค") || text.Contains("check") || text.Contains("ธนาคาร") || text.Contains("bank")) return 3;
         if (text.Contains("report") || text.Contains("รายงาน")) return 4;
-        if (text.Contains("admin") || text.Contains("จัดการ")) return 5;
+        if (text.Contains("admin") || text.Contains("จัดการ") || text.Contains("ผู้ดูแล")) return 5;
         if (text.Contains("อนุมัติ") || text.Contains("approve")) return 6;
 
         unchecked
@@ -920,7 +920,7 @@
     {
         var text = systemName.ToLowerInvariant();
 
-        if (text.Contains("admin") || text.Contains("จัดการ"))
+        if (text.Contains("admin") || text.Contains("จัดการ") || text.Contains("ผู้ดูแล"))
             return "⚙";
 
         if (text.Contains("ขาย") || text.Contains("sale"))
@@ -978,7 +978,7 @@
         if (text.Contains("purchase") || text.Contains("ซื้อ")) return "↙";
         if (text.Contains("check") || text.Contains("เช็ค") || text.Contains("ธนาคาร")) return "▣";
         if (text.Contains("report") || text.Contains("รายงาน")) return "▤";
-        if (text.Contains("admin") || text.Contains("จัดการ")) return "⚙";
+        if (text.Contains("admin") || text.Contains("จัดการ") || text.Contains("ผู้ดูแล")) return "⚙";
 
         return "●";
     }

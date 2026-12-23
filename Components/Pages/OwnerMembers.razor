@@ -1,0 +1,110 @@
+@page "/owner/members"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode InteractiveServer
+@using UB.Web.Services.Subscription
+@inject IOwnerService Owner
+
+<PageTitle>Sellflow - จัดการสมาชิก</PageTitle>
+<MasterPage Wide="true" Title="จัดการสมาชิก" Subtitle="สมาชิกที่สมัครใช้งาน แพ็กเกจ และการใช้งาน" Error="@_error">
+    <ChildContent>
+        @if (!_allowed)
+        {
+            <div>เฉพาะผู้ดูแลระบบ (เจ้าของโปรแกรม) เท่านั้น</div>
+        }
+        else
+        {
+            <MasterCard Title="สมาชิกทั้งหมด">
+                <div class="ub-master-table-wrap"><table class="ub-master-table">
+                    <thead><tr><th>#</th><th>ชื่อ</th><th>อีเมลเจ้าของ</th><th>สมัครเมื่อ</th><th>แพ็กเกจ</th><th>หมดอายุ</th><th style="text-align:right">ลูกค้า</th><th style="text-align:right">สินค้า</th><th>สถานะ</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var t in _rows)
+                    {
+                        <tr>
+                            <td>@t.TenantId</td><td>@t.TenantName</td><td>@t.OwnerEmail</td><td>@t.CreateTime.ToString("dd/MM/yyyy")</td>
+                            <td>@t.PlanName</td><td>@(t.EndDate?.ToString("dd/MM/yyyy") ?? "ไม่หมดอายุ")</td>
+                            <td style="text-align:right">@t.CustomerCount.ToString("N0")</td><td style="text-align:right">@t.ProductCount.ToString("N0")</td>
+                            <td>@(t.IsActive ? "ใช้งาน" : "ระงับ")</td>
+                            <td>
+                                <MasterButton Small="true" OnClick="() => StartGrant(t)">กำหนดแพ็กเกจ</MasterButton>
+                                @if (t.TenantId != 1)
+                                {
+                                    <MasterButton Small="true" Disabled="@_busy" OnClick="() => ToggleAsync(t)">@(t.IsActive ? "ระงับ" : "เปิดใช้งาน")</MasterButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+                <div style="margin-top:8px;font-size:12px;color:#666">การระงับมีผลตอนล็อกอินครั้งถัดไป (ผู้ที่ล็อกอินอยู่ใช้งานต่อได้จนกว่าจะออกจากระบบ)</div>
+            </MasterCard>
+
+            @if (_grant is not null)
+            {
+                <MasterCard Title="@("กำหนดแพ็กเกจให้ " + _grant.TenantName)">
+                    <div style="display:grid;gap:10px;max-width:420px">
+                        <label>แพ็กเกจ
+                            <select class="ub-input" @bind="_grantPlan">
+                                @foreach (var p in _plans)
+                                {
+                                    <option value="@p.PlanId">@p.PlanName</option>
+                                }
+                            </select>
+                        </label>
+                        <label>วันหมดอายุ (เว้นว่าง = ไม่หมดอายุ)
+                            <input type="date" class="ub-input" @bind="_grantEnd" />
+                        </label>
+                        <div>
+                            <MasterButton Variant="Primary" Disabled="@_busy" OnClick="GrantAsync">บันทึก</MasterButton>
+                            <MasterButton OnClick="() => _grant = null">ยกเลิก</MasterButton>
+                        </div>
+                    </div>
+                </MasterCard>
+            }
+        }
+    </ChildContent>
+</MasterPage>
+
+@code {
+    private IReadOnlyList<TenantRow> _rows = [];
+    private IReadOnlyList<PlanAdminRow> _plans = [];
+    private TenantRow? _grant;
+    private int _grantPlan;
+    private DateTime? _grantEnd;
+    private string? _error;
+    private bool _allowed;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allowed = Owner.IsOwner;
+        if (_allowed) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _rows = await Owner.GetTenantsAsync(); _plans = await Owner.GetPlansAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void StartGrant(TenantRow t)
+    {
+        _grant = t; _grantPlan = t.PlanId > 0 ? t.PlanId : _plans.FirstOrDefault()?.PlanId ?? 0; _grantEnd = t.EndDate;
+    }
+
+    private async Task GrantAsync()
+    {
+        if (_grant is null) return;
+        _busy = true; _error = null;
+        try { await Owner.GrantAsync(_grant.TenantId, _grantPlan, _grantEnd); _grant = null; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private async Task ToggleAsync(TenantRow t)
+    {
+        _busy = true; _error = null;
+        try { await Owner.SetActiveAsync(t.TenantId, !t.IsActive); await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

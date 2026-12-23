@@ -10,6 +10,10 @@ public static class MenuRouteRegistry
             // Main
             ["Main"] = "/main",
 
+            // Owner (UserID 1) tab and member subscription (virtual menus, see MenuService)
+            ["OwnerMembers"] = "/owner/members", ["OwnerPayments"] = "/subscription/admin", ["OwnerPlans"] = "/owner/plans",
+            ["MemberSubscription"] = "/subscription",
+
             // Customer / Accounts
             ["Account"] = "/customer",
             ["Accounts"] = "/customer",

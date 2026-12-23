@@ -53,6 +53,7 @@ public sealed class AuthenticationService : IAuthenticationService
 
         var login = BuildLoginUser(user, privilegeCode);
         login.TenantId = await GetTenantIdAsync(db, user.UserId);
+        if (login.TenantId != 1 && !await IsTenantActiveAsync(db, login.TenantId)) return null;   // suspended member
         return login;
     }
 
@@ -65,6 +66,16 @@ public sealed class AuthenticationService : IAuthenticationService
             return rows.Count > 0 ? rows[0] : 1;
         }
         catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 208) { return 1; }
+    }
+
+    private static async Task<bool> IsTenantActiveAsync(UBDbContext db, int tenantId)
+    {
+        try
+        {
+            var rows = await db.Database.SqlQueryRaw<int>("SELECT CAST(IsActive AS int) AS Value FROM Tenant WHERE TenantID = {0}", tenantId).ToListAsync();
+            return rows.Count == 0 || rows[0] != 0;
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 208) { return true; }
     }
 
     private static LoginUser BuildLoginUser(AdminUserEntity user, string privilegeCode)
