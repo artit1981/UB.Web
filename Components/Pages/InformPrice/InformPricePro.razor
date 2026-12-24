@@ -67,7 +67,7 @@
     {
         var p = await PermissionService.GetAsync("/inform-price-pro");
         if (p is null) { _error = "คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้"; return; }
-        _canSave = p.CanAdd || p.CanEdit;
+        _canSave = p.IsVisible && p.IsEnable;   // legacy form has no add/edit flag (menu 89 has none): whoever may open it may save
         try
         {
             _groups = (await BasicMaster.GetListAsync("ProductGroup", true))

@@ -86,7 +86,7 @@ public sealed class InformPriceProService : IInformPriceProService
     public async Task<int> SaveAsync(IReadOnlyList<ProductPriceRow> rows, CancellationToken ct = default)
     {
         var p = await _permission.GetAsync(Route) ?? throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานหน้านี้");
-        if (!p.CanAdd && !p.CanEdit) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์บันทึกข้อมูล");
+        if (!p.IsVisible || !p.IsEnable) throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์บันทึกข้อมูล");   // menu 89 carries no add/edit flags, like the legacy form
         var chosen = rows.Where(r => r.Selected && r.ProductId > 0).ToList();
         if (chosen.Count == 0) return 0;
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
