@@ -2,9 +2,15 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @rendermode InteractiveServer
 
+@using System.Security.Claims
 @using UB.Web.Services.Company
+@using UB.Web.Services.Reports
 
 @inject ICurrentCompanyContext CurrentCompanyContext
+@inject IHomeSummaryService HomeService
+@inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
 
 <PageTitle>Sellflow - หน้าหลัก</PageTitle>
 
@@ -12,20 +18,17 @@
 
     <section class="ub-welcome-panel">
         <div class="ub-welcome-user">
-            <div class="ub-welcome-avatar">U</div>
+            <div class="ub-welcome-avatar">@Initial</div>
             <div>
-                <h1>สวัสดี</h1>
+                <h1>สวัสดี @_name</h1>
                 <p>ยินดีต้อนรับเข้าสู่ Sellflow</p>
                 <em>“บริหารงานอย่างมีประสิทธิภาพ เพื่อการเติบโตของธุรกิจ”</em>
             </div>
         </div>
 
         <div class="ub-welcome-company">
-            <div><span>▣</span><strong>บริษัท</strong><span>:</span>
-                @CurrentCompanyContext.Company?.CompanyName</div>
-            <div><span>♙</span><strong>พนักงาน</strong><span>:</span> ผู้ใช้งานระบบ</div>
-            <div><span>◆</span><strong>ตำแหน่ง</strong><span>:</span> ผู้ดูแลระบบ</div>
-            <div><span>●</span><strong>เขตการขาย</strong><span>:</span> กรุงเทพฯ และปริมณฑล</div>
+            <div><span>▣</span><strong>บริษัท</strong><span>:</span> @CurrentCompanyContext.Company?.CompanyName</div>
+            <div><span>♙</span><strong>ผู้ใช้งาน</strong><span>:</span> @_name</div>
         </div>
 
         <div class="ub-welcome-date">
@@ -35,70 +38,85 @@
         </div>
     </section>
 
-    <section class="ub-metric-grid">
-        <div class="ub-metric-card sales">
-            <div class="ub-metric-icon">▥</div>
-            <div>
-                <div class="ub-metric-title">ยอดขายวันนี้ <span>↑ +12%</span></div>
-                <strong>125,430.00</strong>
-                <small>บาท</small>
-                <p>จาก 8 ใบสั่งขาย</p>
-            </div>
-        </div>
+    @if (_error is not null)
+    {
+        <div class="ub-master-error">@_error</div>
+    }
 
-        <div class="ub-metric-card quote">
-            <div class="ub-metric-icon">▤</div>
-            <div>
-                <div class="ub-metric-title">ใบเสนอราคาที่รอดำเนินการ</div>
-                <strong>12</strong>
-                <small>รายการ</small>
-                <p>มูลค่า 485,200.00 บาท</p>
+    @if (_s is not null)
+    {
+        <section class="ub-metric-grid">
+            @if (_s.CanSales)
+            {
+                <div class="ub-metric-card sales">
+                    <div class="ub-metric-icon">▥</div>
+                    <div>
+                        <div class="ub-metric-title">ยอดขายวันนี้ @Trend()</div>
+                        <strong>@_s.SalesToday.ToString("N2")</strong>
+                        <small>บาท</small>
+                        <p>จาก @_s.SalesTodayCount.ToString("N0") ใบกำกับภาษี</p>
+                    </div>
+                </div>
+            }
+            @if (_s.CanQuotation)
+            {
+                <div class="ub-metric-card quote">
+                    <div class="ub-metric-icon">▤</div>
+                    <div>
+                        <div class="ub-metric-title">ใบเสนอราคาที่รอดำเนินการ</div>
+                        <strong>@_s.QuoCount.ToString("N0")</strong>
+                        <small>รายการ</small>
+                        <p>มูลค่า @_s.QuoTotal.ToString("N2") บาท</p>
+                    </div>
+                </div>
+            }
+            @if (_s.CanSalesOrder)
+            {
+                <div class="ub-metric-card shipping">
+                    <div class="ub-metric-icon">▰</div>
+                    <div>
+                        <div class="ub-metric-title">ใบสั่งขายที่รอดำเนินการ</div>
+                        <strong>@_s.SoCount.ToString("N0")</strong>
+                        <small>รายการ</small>
+                        <p>มูลค่า @_s.SoTotal.ToString("N2") บาท</p>
+                    </div>
+                </div>
+            }
+            @if (_s.CanOverdue)
+            {
+                <div class="ub-metric-card overdue">
+                    <div class="ub-metric-icon">●</div>
+                    <div>
+                        <div class="ub-metric-title">ลูกหนี้ Overdue</div>
+                        <strong>@_s.OverdueCount.ToString("N0")</strong>
+                        <small>รายการ</small>
+                        <p>มูลค่า @_s.OverdueTotal.ToString("N2") บาท</p>
+                    </div>
+                </div>
+            }
+            <div class="ub-metric-card notify">
+                <div class="ub-metric-icon">♢</div>
+                <div>
+                    <div class="ub-metric-title">การแจ้งเตือน</div>
+                    <strong>@Notices.Count</strong>
+                    <small>รายการ</small>
+                    <p>@(Notices.Count == 0 ? "ไม่มีรายการใหม่" : "ดูรายละเอียดด้านล่าง")</p>
+                </div>
             </div>
-        </div>
-
-        <div class="ub-metric-card overdue">
-            <div class="ub-metric-icon">●</div>
-            <div>
-                <div class="ub-metric-title">ลูกหนี้ Overdue</div>
-                <strong>8</strong>
-                <small>รายการ</small>
-                <p>มูลค่า 320,750.00 บาท</p>
-            </div>
-        </div>
-
-        <div class="ub-metric-card shipping">
-            <div class="ub-metric-icon">▰</div>
-            <div>
-                <div class="ub-metric-title">งานส่งของค้าง</div>
-                <strong>5</strong>
-                <small>รายการ</small>
-                <p>มูลค่า 198,600.00 บาท</p>
-            </div>
-        </div>
-
-        <div class="ub-metric-card notify">
-            <div class="ub-metric-icon">♢</div>
-            <div>
-                <div class="ub-metric-title">การแจ้งเตือน</div>
-                <strong>6</strong>
-                <small>รายการ</small>
-                <p>รายการใหม่</p>
-            </div>
-        </div>
-    </section>
+        </section>
+    }
 
     <section class="ub-quick-panel">
         <div class="ub-section-heading">
             <h2><span>ϟ</span> เมนูด่วน</h2>
-            <button type="button">ดูทั้งหมด →</button>
         </div>
 
         <div class="ub-quick-grid">
-            <button><span>▤</span>ใบเสนอราคา</button>
-            <button><span>▰</span>ใบสั่งขาย</button>
-            <button><span>◇</span>ตรวจสอบสต็อก</button>
-            <button><span>▰</span>บันทึกส่งของ</button>
-            <button><span>▣</span>รับชำระเงิน</button>
+            @foreach (var q in _quick)
+            {
+                var route = q.Route;
+                <button type="button" @onclick="() => Navigation.NavigateTo(route)"><span>@q.Icon</span>@q.Text</button>
+            }
         </div>
     </section>
 
@@ -106,25 +124,31 @@
         <div class="ub-data-panel">
             <div class="ub-section-heading">
                 <h2><span>✓</span> รายการที่ต้องดำเนินการ</h2>
-                <button type="button">ดูทั้งหมด →</button>
             </div>
 
             <table>
                 <thead>
-                    <tr>
-                        <th>วันที่</th>
-                        <th>ประเภท</th>
-                        <th>รายละเอียด</th>
-                        <th>ลูกค้า</th>
-                        <th>สถานะ</th>
-                    </tr>
+                    <tr><th>วันที่</th><th>ประเภท</th><th>เลขที่</th><th>ลูกค้า</th><th>สถานะ</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td>07/09/2026</td><td>ใบเสนอราคา</td><td>รออนุมัติใบเสนอราคา</td><td>บริษัท ABC จำกัด</td><td><span class="ub-status wait">รออนุมัติ</span></td></tr>
-                    <tr><td>07/09/2026</td><td>ใบสั่งขาย</td><td>รอจัดส่งสินค้า</td><td>บริษัท ไทยมาร์เก็ต จำกัด</td><td><span class="ub-status process">รอดำเนินการ</span></td></tr>
-                    <tr><td>06/09/2026</td><td>รับชำระเงิน</td><td>ยอดค้างชำระเกินกำหนด</td><td>บริษัท ดีซีเอ็ม พลัส จำกัด</td><td><span class="ub-status overdue">overdue</span></td></tr>
-                    <tr><td>06/09/2026</td><td>งานคลัง</td><td>รอรับแจ้งจากลูกค้า</td><td>บริษัท สยามเทรดดิ้ง จำกัด</td><td><span class="ub-status process">รอดำเนินการ</span></td></tr>
-                    <tr><td>05/09/2026</td><td>โอกาสทางการขาย</td><td>ยังไม่ได้มอบหมาย</td><td>บริษัท พีเวลล์ จำกัด</td><td><span class="ub-status neutral">ยังไม่มอบหมาย</span></td></tr>
+                    @if (_s is null || _s.Todo.Count == 0)
+                    {
+                        <tr><td colspan="5">@(_s is null ? "กำลังโหลดข้อมูล..." : "ไม่มีรายการค้างดำเนินการ")</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var t in _s.Todo)
+                        {
+                            var row = t;
+                            <tr style="cursor:pointer" @onclick="() => Open(row)">
+                                <td>@row.OrderDate?.ToString("dd/MM/yyyy")</td>
+                                <td>@(row.TableId == 35 ? "ใบเสนอราคา" : "ใบสั่งขาย")</td>
+                                <td>@row.OrderCode</td>
+                                <td>@row.Customer</td>
+                                <td><span class="ub-status @StatusClass(row.OrderStatus)">@StatusText(row.OrderStatus)</span></td>
+                            </tr>
+                        }
+                    }
                 </tbody>
             </table>
         </div>
@@ -132,22 +156,83 @@
         <div class="ub-data-panel">
             <div class="ub-section-heading">
                 <h2><span>♢</span> ข้อความแจ้งเตือน</h2>
-                <button type="button">ดูทั้งหมด →</button>
             </div>
 
             <table>
-                <thead>
-                    <tr><th>เวลา</th><th>เรื่อง</th><th>ประเภท</th></tr>
-                </thead>
+                <thead><tr><th>เรื่อง</th><th>ประเภท</th></tr></thead>
                 <tbody>
-                    <tr><td>11:15</td><td>ลูกหนี้เกินกำหนดชำระ 3 รายการ มูลค่า 120,500.00 บาท</td><td><span class="ub-status overdue">ลูกหนี้</span></td></tr>
-                    <tr><td>10:30</td><td>มีใบสั่งขายรอจัดส่ง 2 รายการ</td><td><span class="ub-status process">จัดส่งสินค้า</span></td></tr>
-                    <tr><td>09:45</td><td>ใบเสนอราคาใกล้หมดอายุ 4 รายการ</td><td><span class="ub-status wait">ใบเสนอราคา</span></td></tr>
-                    <tr><td>09:20</td><td>มีงานเคลมใหม่ 1 รายการ</td><td><span class="ub-status info">เคลม</span></td></tr>
-                    <tr><td>08:50</td><td>ยังไม่ได้มอบหมายโอกาสทางการขาย 3 รายการ</td><td><span class="ub-status info">CRM</span></td></tr>
+                    @if (Notices.Count == 0)
+                    {
+                        <tr><td colspan="2">ไม่มีข้อความแจ้งเตือน</td></tr>
+                    }
+                    @foreach (var n in Notices)
+                    {
+                        <tr><td>@n.Text</td><td><span class="ub-status @n.Css">@n.Kind</span></td></tr>
+                    }
                 </tbody>
             </table>
         </div>
     </section>
 
 </div>
+
+@code {
+    private HomeSummary? _s;
+    private string? _error;
+    private string _name = "";
+    private string Initial => string.IsNullOrWhiteSpace(_name) ? "U" : _name.Trim()[0].ToString().ToUpperInvariant();
+
+    private sealed record Quick(string Icon, string Text, string Route);
+    private sealed record Notice(string Text, string Kind, string Css);
+    private readonly List<Quick> _quick = [];
+
+    private List<Notice> Notices
+    {
+        get
+        {
+            var list = new List<Notice>();
+            if (_s is null) return list;
+            if (_s.CanOverdue && _s.OverdueCount > 0) list.Add(new($"ลูกหนี้เกินกำหนดชำระ {_s.OverdueCount:N0} รายการ มูลค่า {_s.OverdueTotal:N2} บาท", "ลูกหนี้", "overdue"));
+            if (_s.CanQuotation && _s.QuoExpiring > 0) list.Add(new($"ใบเสนอราคาใกล้หมดอายุ (ภายใน 7 วัน) {_s.QuoExpiring:N0} รายการ", "ใบเสนอราคา", "wait"));
+            if (_s.WaitApprove > 0) list.Add(new($"เอกสารรออนุมัติ {_s.WaitApprove:N0} รายการ", "อนุมัติ", "process"));
+            return list;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+        _name = state.User.FindFirst("EmployeeName")?.Value ?? "";
+        if (string.IsNullOrWhiteSpace(_name)) _name = state.User.FindFirst("Username")?.Value ?? state.User.Identity?.Name ?? "";
+
+        foreach (var (icon, text, list, add) in new[]
+        {
+            ("▤", "ใบเสนอราคา", "/quotation", "/quotation/edit"),
+            ("▰", "ใบสั่งขาย", "/sales-order", "/sales-order/edit"),
+            ("▥", "ใบกำกับภาษี", "/invoice", "/invoice"),
+            ("▣", "รับชำระเงิน", "/receipt", "/receipt/edit"),
+            ("♙", "ลูกค้า", "/customer", "/customer/edit"),
+            ("◇", "ตรวจสอบสต๊อก", "/product-stock", "/product-stock"),
+        })
+        {
+            var p = await PermissionService.GetAsync(list);
+            if (p is null) continue;
+            _quick.Add(new Quick(icon, text, p.CanAdd ? add : list));
+        }
+
+        try { _s = await HomeService.GetAsync(); }
+        catch (Exception ex) { _error = "โหลดข้อมูลหน้าหลักไม่สำเร็จ: " + ex.Message; }
+    }
+
+    private MarkupString Trend()
+    {
+        if (_s is null || _s.SalesYesterday <= 0) return new MarkupString("");
+        var pct = (_s.SalesToday - _s.SalesYesterday) / _s.SalesYesterday * 100m;
+        return new MarkupString($"<span>{(pct >= 0 ? "↑ +" : "↓ ")}{pct:0}%</span>");
+    }
+
+    private void Open(HomeTodoRow r) => Navigation.NavigateTo((r.TableId == 35 ? "/quotation/edit/" : "/sales-order/edit/") + r.OrderId);
+
+    private static string StatusText(string s) => s switch { "WaitApprove" => "รออนุมัติ", "Approve" => "อนุมัติแล้ว", _ => "เปิด" };
+    private static string StatusClass(string s) => s switch { "WaitApprove" => "wait", "Approve" => "info", _ => "process" };
+}
