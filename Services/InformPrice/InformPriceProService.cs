@@ -30,7 +30,7 @@ public interface IInformPriceProService
 }
 
 /// <summary>
-/// กำหนดราคาสินค้า (legacy frmInformPricePro / InformPriceProDAO): sets the standard prices of products (Product.PriceStandard, Price1..6)
+/// กำหนดราคาสินค้า (legacy frmInformPricePro / InformPriceProDAO): sets the standard selling price of products (Product.PriceStandard; Price1..6 are no longer shown or changed)
 /// and the average cost (Product_CostAVG). Only ticked rows are saved, exactly like legacy.
 /// </summary>
 public sealed class InformPriceProService : IInformPriceProService
@@ -94,8 +94,8 @@ public sealed class InformPriceProService : IInformPriceProService
         foreach (var r in chosen)
         {
             await db.Database.ExecuteSqlRawAsync(
-                "UPDATE Product SET PriceStandard = {0}, Price1 = {1}, Price2 = {2}, Price3 = {3}, Price4 = {4}, Price5 = {5}, Price6 = {6} WHERE ProductID = {7}",
-                new object[] { r.PriceStandard, r.Price1, r.Price2, r.Price3, r.Price4, r.Price5, r.Price6, r.ProductId }, ct);
+                "UPDATE Product SET PriceStandard = {0} WHERE ProductID = {1}",   // price tiers 1-6 are no longer edited here; their values stay as they are
+                new object[] { r.PriceStandard, r.ProductId }, ct);
             if (r.CostId > 0)
                 await db.Database.ExecuteSqlRawAsync("UPDATE Product_CostAVG SET Cost = {0}, ProductListID = 0 WHERE CostID = {1}", new object[] { r.Cost, r.CostId }, ct);
             else
