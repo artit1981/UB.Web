@@ -11,6 +11,8 @@
 @inject UB.Web.Services.Common.ICurrentMenuPermissionService PermissionService
 @inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthProvider
 @inject NavigationManager Navigation
+@inject UB.Web.Services.Common.IMenuService MenuService
+@inject UB.Web.Services.UserMenu.IUserMenuPreferenceService MenuPreferences
 
 <PageTitle>Sellflow - หน้าหลัก</PageTitle>
 
@@ -205,6 +207,26 @@
         _name = state.User.FindFirst("EmployeeName")?.Value ?? "";
         if (string.IsNullOrWhiteSpace(_name)) _name = state.User.FindFirst("Username")?.Value ?? state.User.Identity?.Name ?? "";
 
+        // quick menu = the user's favourites (star in the main menu); users with none get the default shortcuts below
+        try
+        {
+            long.TryParse(state.User.FindFirst("UserId")?.Value, out var uid);
+            long.TryParse(state.User.FindFirst("PrivilegeId")?.Value, out var pid);
+            if (uid > 0 && pid > 0)
+            {
+                var prefs = await MenuPreferences.GetAsync(uid);
+                if (prefs.Favorites.Count > 0)
+                {
+                    var byId = (await MenuService.GetUserMenusAsync(pid)).Where(x => x.IsVisible).GroupBy(x => x.MenuId).ToDictionary(g => g.Key, g => g.First());
+                    foreach (var id in prefs.Favorites)
+                        if (byId.TryGetValue(id, out var m) && UB.Web.Services.Common.MenuRouteRegistry.TryGetRoute(m, out var fr) && !string.IsNullOrEmpty(fr))
+                            _quick.Add(new Quick("★", string.IsNullOrWhiteSpace(m.MenuDisplay) ? (m.MenuName ?? "") : m.MenuDisplay!, fr));
+                }
+            }
+        }
+        catch { /* fall back to the default shortcuts */ }
+
+        if (_quick.Count == 0)
         foreach (var (icon, text, list, add) in new[]
         {
             ("▤", "ใบเสนอราคา", "/quotation", "/quotation/edit"),
