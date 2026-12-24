@@ -31,7 +31,8 @@ public sealed class SmtpEmailService : IEmailService
         if (string.IsNullOrWhiteSpace(to)) { _log.LogWarning("Email not sent ({Subject}): no recipient", subject); return; }
         var host = _config["Email:Host"];
         var from = _config["Email:FromAddress"];
-        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(from)) { _log.LogWarning("Email not sent ({Subject}): Email:Host / Email:FromAddress are not set", subject); return; }
+        if (string.IsNullOrWhiteSpace(from)) from = _config["Email:UserName"];   // Gmail only sends as the signed-in account
+        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(from)) { _log.LogWarning("Email not sent ({Subject}): Email:Host and Email:FromAddress (or UserName) are not set", subject); return; }
 
         var port = _config.GetValue<int?>("Email:Port") ?? 587;
         var ssl = _config.GetValue<bool?>("Email:EnableSsl") ?? true;
