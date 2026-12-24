@@ -24,7 +24,7 @@ public interface IQuotationService
     /// <summary>Approver rejected the document (legacy ModeNotApprove): released like a delete, status NotApprove.</summary>
     Task NotApproveAsync(long orderId, CancellationToken ct = default);
 
-    Task<IReadOnlyList<QuotationProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default);
+    Task<IReadOnlyList<QuotationProductOption>> SearchProductsAsync(string? text, long customerId = 0, CancellationToken ct = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetLocationOptionsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<CustomerLookupOption>> GetUnitOptionsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<VatTypeEntity>> GetVatTypesAsync(CancellationToken ct = default);

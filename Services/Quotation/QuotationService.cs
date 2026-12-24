@@ -774,7 +774,7 @@ public class QuotationService : IQuotationService
     }
 
     // ---- lookups ----
-    public async Task<IReadOnlyList<QuotationProductOption>> SearchProductsAsync(string? text, CancellationToken ct = default)
+    public async Task<IReadOnlyList<QuotationProductOption>> SearchProductsAsync(string? text, long customerId = 0, CancellationToken ct = default)
     {
         await RequireAsync();
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -788,7 +788,26 @@ public class QuotationService : IQuotationService
             .Select(x => new QuotationProductOption { ProductId = x.ProductId, Code = x.ProductCode ?? "", Name = x.ProductName ?? "", UnitId = x.UnitMainId ?? 0, Price = x.PriceStandard ?? 0,
                 IsSn = x.IsSN == 1, LocationId = db.Set<ProductLocationS>().Where(l => l.RefId == x.ProductId && l.IsMain == "Y" && l.IsDelete == 0).Select(l => l.LocationDetailId).FirstOrDefault() })
             .ToListAsync(ct);
-        foreach (var f in found) f.Cost = await ProductCost.LatestAsync(db, f.ProductId, ct);
+        // price: the customer's own agreed price (ระบบแจ้งราคาขาย / ซื้อ) when there is one, otherwise the product's standard price.
+        // Legacy order was: agreed price -> price tier of the customer's price criterion -> standard price; the tiers are not used any more.
+        var party = new List<long>();
+        if (customerId > 0)
+        {
+            var parent = await db.Customers.AsNoTracking().Where(c => c.CustomerId == customerId).Select(c => c.CompanyRelateId).FirstOrDefaultAsync(ct);
+            if (parent.GetValueOrDefault() > 0) party.Add(parent!.Value);   // the company's price first, as legacy did for a person of a company
+            party.Add(customerId);
+        }
+        var table = IsBuyDoc ? "InformPriceBuy" : "InformPrice";
+        foreach (var f in found)
+        {
+            f.Cost = await ProductCost.LatestAsync(db, f.ProductId, ct);
+            foreach (var pid in party)
+            {
+                var agreed = (await db.Database.SqlQueryRaw<decimal>(
+                    "SELECT TOP 1 CAST(ISNULL(PriceInform, 0) AS decimal(18,4)) AS Value FROM " + table + " WHERE CustomerID = {0} AND ProductID = {1} AND IsDelete = 0 AND ISNULL(IsInActive, 0) = 0 ORDER BY InformPriceID DESC", pid, f.ProductId).ToListAsync(ct)).FirstOrDefault();
+                if (agreed > 0) { f.Price = agreed; break; }
+            }
+        }
         return found;
     }
 

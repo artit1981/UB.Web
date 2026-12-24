@@ -614,7 +614,7 @@
 
     private static int SnCount(OrderLine l) => UB.Web.Services.Quotation.SerialNumberStore.Parse(l.SerialText).Count;
 
-    private async Task SearchProducts() { _proResults = (await Service.SearchProductsAsync(_proSearch)).ToList(); }
+    private async Task SearchProducts() { _proResults = (await Service.SearchProductsAsync(_proSearch, _o?.CustomerId ?? 0)).ToList(); }
     private async Task ProKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Enter") await SearchProducts(); }
     private void AddProduct(QuotationProductOption p)
     {

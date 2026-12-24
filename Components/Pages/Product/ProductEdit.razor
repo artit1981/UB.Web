@@ -184,7 +184,7 @@
                             </select>
                         </MasterField>
 
-                        <MasterField Label="ต้นทุนมาตรฐาน">
+                        <MasterField Label="ราคาขายมาตรฐาน">
                             <input class="ub-input" type="number" min="0" step="0.01"
                                    @bind="_product.PriceStandard"
                                    disabled="@_saving" />
@@ -451,7 +451,6 @@
     private static readonly string[] Tabs =
     [
         "ข้อมูลทั่วไป",
-        "ราคาขาย",
         "คลังสินค้า",
         "เพิ่มเติม"
     ];
