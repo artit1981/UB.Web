@@ -209,6 +209,7 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IProductService,
     ProductService>();
+builder.Services.AddSingleton<UB.Web.Services.Email.IEmailService, UB.Web.Services.Email.SmtpEmailService>();
 builder.Services.AddScoped<UB.Web.Services.Subscription.ISignupService, UB.Web.Services.Subscription.SignupService>();
 builder.Services.AddScoped<UB.Web.Services.Subscription.IPaymentService, UB.Web.Services.Subscription.PaymentService>();
 builder.Services.AddScoped<UB.Web.Services.Subscription.IOwnerService, UB.Web.Services.Subscription.OwnerService>();

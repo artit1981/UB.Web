@@ -21,9 +21,10 @@ public sealed class SignupService : ISignupService
 {
     private readonly IDbContextFactory<UBDbContext> _dbFactory;
     private readonly LegacyPasswordService _passwords;
+    private readonly UB.Web.Services.Email.IEmailService _email;
 
-    public SignupService(IDbContextFactory<UBDbContext> dbFactory, LegacyPasswordService passwords)
-    { _dbFactory = dbFactory; _passwords = passwords; }
+    public SignupService(IDbContextFactory<UBDbContext> dbFactory, LegacyPasswordService passwords, UB.Web.Services.Email.IEmailService email)
+    { _dbFactory = dbFactory; _passwords = passwords; _email = email; }
 
     /// <summary>Masters every member needs before the first document (numbering formats, units, credit terms ...) are copied from tenant 1.</summary>
     private static readonly string[] SeedTables =
@@ -152,6 +153,11 @@ public sealed class SignupService : ISignupService
             await db.Database.ExecuteSqlRawAsync("INSERT INTO TenantUser (UserID, TenantID, IsOwner) VALUES ({0}, {1}, 1)", new object[] { userId, tenantId }, ct);
             await db.Database.ExecuteSqlRawAsync("INSERT INTO TenantCompany (CompanyID, TenantID) VALUES ({0}, {1})", new object[] { companyId, tenantId }, ct);
             await tr.CommitAsync(ct);
+
+            // tell the program owner about the new member (never blocks the sign-up)
+            var enc = System.Net.WebUtility.HtmlEncode;
+            _email.Send(_email.AdminEmail, "[Sellflow] มีผู้สมัครใหม่: " + company,
+                $"<p>มีผู้สมัครใช้งาน Sellflow ใหม่</p><ul><li>บริษัท/ร้านค้า: {enc(company)}</li><li>ชื่อผู้ใช้งาน: {enc(name)}</li><li>อีเมล: {enc(email)}</li><li>รหัสสมาชิก: {tenantId}</li><li>เวลา: {now:dd/MM/yyyy HH:mm}</li></ul><p>แพ็กเกจเริ่มต้น: ทดลองใช้ฟรี</p>");
 
             return (
                 new LoginUser { UserId = userId, Username = email, EmployeeId = empId, EmployeeName = name, PrivilegeId = privilegeId, PrivilegeCode = "Admin-" + tenantId, ViewLevel = 3, TenantId = tenantId, IsAuthenticated = true },

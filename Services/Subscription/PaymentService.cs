@@ -46,8 +46,10 @@ public sealed class PaymentService : IPaymentService
     private readonly IConfiguration _config;
     private readonly ISubscriptionService _subscription;
 
-    public PaymentService(IDbContextFactory<UBDbContext> dbFactory, AuthenticationStateProvider auth, IConfiguration config, ISubscriptionService subscription)
-    { _dbFactory = dbFactory; _auth = auth; _config = config; _subscription = subscription; }
+    private readonly UB.Web.Services.Email.IEmailService _email;
+
+    public PaymentService(IDbContextFactory<UBDbContext> dbFactory, AuthenticationStateProvider auth, IConfiguration config, ISubscriptionService subscription, UB.Web.Services.Email.IEmailService email)
+    { _dbFactory = dbFactory; _auth = auth; _config = config; _subscription = subscription; _email = email; }
 
     private async Task<(int Tenant, string User)> WhoAsync()
     {
@@ -98,6 +100,12 @@ public sealed class PaymentService : IPaymentService
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO PaymentRequest (TenantID, PlanID, Months, Amount, Status, SlipName, SlipType, SlipData, Note) VALUES ({0}, {1}, {2}, {3}, 'Pending', {4}, {5}, {6}, {7})",
             new object[] { tenant, planId, months, amount, slipName, type, slip, (note ?? "").Trim() }, ct);
+
+        // tell the program owner a slip is waiting for approval
+        var tname = (await db.Database.SqlQueryRaw<string>("SELECT TenantName AS Value FROM Tenant WHERE TenantID = {0}", tenant).ToListAsync(ct)).FirstOrDefault() ?? ("#" + tenant);
+        var e = System.Net.WebUtility.HtmlEncode;
+        _email.Send(_email.AdminEmail, "[Sellflow] แจ้งโอนเงินรออนุมัติ: " + tname,
+            $"<p>มีรายการแจ้งโอนเงินรออนุมัติ</p><ul><li>สมาชิก: {e(tname)} (#{tenant})</li><li>แพ็กเกจ: {e(plan.PlanName ?? "")} {months} เดือน</li><li>ยอดเงิน: {amount:N2} บาท</li></ul><p>ตรวจสอบสลิปได้ที่หน้าอนุมัติการชำระเงิน</p>");
     }
 
     private void RequireAdmin()
@@ -153,6 +161,12 @@ public sealed class PaymentService : IPaymentService
             await db.Database.ExecuteSqlRawAsync(
                 "UPDATE PaymentRequest SET Status = 'Approved', DecidedTime = GETDATE(), DecidedBy = {1} WHERE RequestID = {0}", new object[] { requestId, user }, ct);
             await tr.CommitAsync(ct);
+
+            // tell the applicant (the e-mail used to sign up) that the package is active
+            var owner = (await db.Database.SqlQueryRaw<string>("SELECT OwnerEmail AS Value FROM Tenant WHERE TenantID = {0}", req.TenantId).ToListAsync(ct)).FirstOrDefault();
+            var e = System.Net.WebUtility.HtmlEncode;
+            _email.Send(owner, "[Sellflow] อนุมัติแพ็กเกจเรียบร้อยแล้ว",
+                $"<p>เรียน {e(req.TenantName ?? "ลูกค้า")}</p><p>ผู้ดูแลระบบอนุมัติการชำระเงินของคุณแล้ว แพ็กเกจ <b>{e(req.PlanName ?? "")}</b> ระยะเวลา {req.Months} เดือน เปิดใช้งานแล้ว</p><ul><li>เริ่มใช้งาน: {today:dd/MM/yyyy}</li><li>หมดอายุ: {end:dd/MM/yyyy}</li></ul><p>ขอบคุณที่ใช้ Sellflow</p>");
         }
         catch { await tr.RollbackAsync(ct); throw; }
     }
