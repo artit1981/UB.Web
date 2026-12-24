@@ -252,8 +252,11 @@ public sealed class ProductService : IProductService
             throw new UnauthorizedAccessException("คุณไม่มีสิทธิ์เข้าใช้งานข้อมูลสินค้า");
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        // the "sum" warehouse (sales-order running format) only shows the sellable total; products are never kept there
+        var sumId = await SumLocationIdAsync(db, cancellationToken);
         return await db.Set<LocationDetailEntity>()
             .AsNoTracking()
+            .Where(x => x.LocationDetailId != sumId)
             .Join(
                 db.Set<LocationEntity>().AsNoTracking()
                     .Where(x => (x.IsDelete ?? 0) == 0 && (x.IsInActive ?? 0) == 0),
@@ -447,6 +450,9 @@ public sealed class ProductService : IProductService
                 existing.ModifiedTime = DateTime.Now;
             }
 
+            var sumLoc = await SumLocationIdAsync(db, cancellationToken);
+            if (sumLoc > 0 && productLocations!.Any(x => x.LocationDetailId == sumLoc))
+                throw new InvalidOperationException("ไม่สามารถเลือกคลังรวมเป็นตำแหน่งเก็บสินค้าได้ (คลังรวมใช้แสดงยอดรวมที่ขายได้) กรุณาเลือกตำแหน่งเก็บจริง");
             await SaveProductLocationsAsync(db, item.ProductId, productLocations!, cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken);
@@ -459,6 +465,10 @@ public sealed class ProductService : IProductService
             throw;
         }
     }
+
+    /// <summary>The sum warehouse = RunningFormat.LocationDTLID of the sales order (menu 34); 0 when not set.</summary>
+    public static async Task<long> SumLocationIdAsync(UBDbContext db, CancellationToken ct)
+        => (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(ISNULL(LocationDTLID, 0) AS bigint) AS Value FROM RunningFormat WHERE MenuID = 34").ToListAsync(ct)).FirstOrDefault();
 
     private static async Task SaveProductLocationsAsync(
         UBDbContext db,

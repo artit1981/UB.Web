@@ -123,6 +123,7 @@ public sealed class StockImportService : IStockImportService
             if (r.LocationId == 0)
                 r.LocationId = (await db.Database.SqlQueryRaw<long>("SELECT TOP 1 CAST(LocationDTLID AS bigint) AS Value FROM Product_LocationDTL WHERE IDCode = {0}", r.LocationDtl).ToListAsync(ct)).FirstOrDefault();
             if (r.LocationId <= 0) err.Add("ไม่พบตำแหน่งเก็บสินค้าในระบบ : " + r.LocationDtl);
+            else if (r.LocationId == await UB.Web.Services.Product.ProductService.SumLocationIdAsync(db, ct)) err.Add("ไม่สามารถใช้คลังรวมเป็นตำแหน่งเก็บได้ : " + r.LocationDtl);
         }
         return string.Join(" | ", err);
     }

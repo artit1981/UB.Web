@@ -769,7 +769,8 @@ public class QuotationService : IQuotationService
     public async Task<IReadOnlyList<CustomerLookupOption>> GetLocationOptionsAsync(CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        return await db.LocationDetails.AsNoTracking().OrderBy(x => x.IdCode)
+        var sumId = await UB.Web.Services.Product.ProductService.SumLocationIdAsync(db, ct);
+        return await db.LocationDetails.AsNoTracking().Where(x => x.LocationDetailId != sumId).OrderBy(x => x.IdCode)
             .Select(x => new CustomerLookupOption { Id = x.LocationDetailId, Text = (x.IdCode ?? "") + " - " + (x.NameThai ?? "") }).ToListAsync(ct);
     }
 

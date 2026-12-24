@@ -209,11 +209,13 @@ public sealed class ProductImportService : IProductImportService
         {
             r.LocationMainId = await FindLocationAsync(db, r.LocationMain, ct);
             if (r.LocationMainId <= 0) Add("ไม่พบตำแหน่งเก็บสินค้าในระบบ : " + r.LocationMain);
+            else if (r.LocationMainId == await UB.Web.Services.Product.ProductService.SumLocationIdAsync(db, ct)) Add("ไม่สามารถใช้คลังรวมเป็นตำแหน่งเก็บได้ : " + r.LocationMain);
         }
         if (r.LocationSub != "")
         {
             r.LocationSubId = await FindLocationAsync(db, r.LocationSub, ct);
             if (r.LocationSubId <= 0) Add("ไม่พบตำแหน่งเก็บสินค้าในระบบ : " + r.LocationSub);
+            else if (r.LocationSubId == await UB.Web.Services.Product.ProductService.SumLocationIdAsync(db, ct)) Add("ไม่สามารถใช้คลังรวมเป็นตำแหน่งเก็บได้ : " + r.LocationSub);
         }
         return err.Length == 0 ? "" : err.ToString(3, err.Length - 3);
     }
