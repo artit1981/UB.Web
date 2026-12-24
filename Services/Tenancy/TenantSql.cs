@@ -40,7 +40,8 @@ public static class TenantSql
         "Position", "Prefix", "Privilege", "Product", "Product_CostAVG", "Product_Location", "Product_LocationDTL", "Product_LocationS",
         "Product_Stock", "Product_Stock_Log", "Product_Stock_Process", "Product_UOM", "Product_Unit", "ProductBrand", "ProductCategory",
         "ProductDimension", "ProductGroup", "ProductList", "ProductType", "RunningFormat", "RunningFormatSN", "SerialNumber", "ShippingRec2",
-        "Source", "TaxOrder", "Territory", "ProductGuarantee", "Campaign", "CustomerList"
+        "Source", "TaxOrder", "Territory", "ProductGuarantee", "Campaign", "CustomerList",
+        "ShipingMethod", "ShipingBy", "ShipingRule", "BillMethod", "QuotationRemark"
     ];
 
     /// <summary>Views and stored procedures rewritten to filter by dbo.fnTenantID() themselves (Database/Subscription_Phase3b_ViewsProcs.sql).</summary>
