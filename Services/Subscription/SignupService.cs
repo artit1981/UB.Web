@@ -139,11 +139,11 @@ public sealed class SignupService : ISignupService
             // that the sales-order running format points to (RunningFormat.LocationDTLID, menu 34). Keys are global MAX+1 like legacy.
             var locId = (await db.Database.SqlQueryRaw<long>("SELECT CAST(ISNULL(MAX(LocationID), 0) AS bigint) AS Value FROM Product_Location WITH (TABLOCKX)").ToListAsync(ct)).First();
             var dtlId = (await db.Database.SqlQueryRaw<long>("SELECT CAST(ISNULL(MAX(LocationDTLID), 0) AS bigint) AS Value FROM Product_LocationDTL WITH (TABLOCKX)").ToListAsync(ct)).First();
-            foreach (var (code, nm) in new[] { ("MAIN", "คลังหลัก"), ("SUM", "คลังรวม") })
+            foreach (var (code, nm, remark) in new[] { ("MAIN", "คลังหลัก", "ตัดสต๊อกเมื่อออกใบกำกับภาษีหรือใบส่งของ"), ("SUM", "คลังรวม", "ตัดสต๊อกเมื่อทำใบสั่งขาย") })
             {
                 locId++; dtlId++;
-                await db.Database.ExecuteSqlRawAsync("INSERT INTO Product_Location (LocationID, IDCode, NameThai, NameEng, IsInActive, IsDelete, CreateTime) VALUES ({0}, {1}, {2}, {1}, 0, 0, {3})", new object[] { locId, code, nm, now }, ct);
-                await db.Database.ExecuteSqlRawAsync("INSERT INTO Product_LocationDTL (LocationDTLID, RefID, IDCode, NameThai) VALUES ({0}, {1}, {2}, {3})", new object[] { dtlId, locId, code, nm }, ct);
+                await db.Database.ExecuteSqlRawAsync("INSERT INTO Product_Location (LocationID, IDCode, NameThai, NameEng, Remark, IsInActive, IsDelete, CreateTime) VALUES ({0}, {1}, {2}, {1}, {4}, 0, 0, {3})", new object[] { locId, code, nm, now, remark }, ct);
+                await db.Database.ExecuteSqlRawAsync("INSERT INTO Product_LocationDTL (LocationDTLID, RefID, IDCode, NameThai, Remark) VALUES ({0}, {1}, {2}, {3}, {4})", new object[] { dtlId, locId, code, nm, remark }, ct);
             }
             // dtlId now = the sum warehouse; the copied format row would otherwise point at the first company's warehouse
             await db.Database.ExecuteSqlRawAsync("UPDATE RunningFormat SET LocationDTLID = {0} WHERE MenuID = 34 AND TenantID = {1}", new object[] { dtlId, tenantId }, ct);
