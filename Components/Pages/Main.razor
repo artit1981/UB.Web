@@ -219,8 +219,11 @@
                 {
                     var byId = (await MenuService.GetUserMenusAsync(pid)).Where(x => x.IsVisible).GroupBy(x => x.MenuId).ToDictionary(g => g.Key, g => g.First());
                     foreach (var id in prefs.Favorites)
+                    {
+                        if (_quick.Count >= 10) break;
                         if (byId.TryGetValue(id, out var m) && UB.Web.Services.Common.MenuRouteRegistry.TryGetRoute(m, out var fr) && !string.IsNullOrEmpty(fr))
                             _quick.Add(new Quick("★", string.IsNullOrWhiteSpace(m.MenuDisplay) ? (m.MenuName ?? "") : m.MenuDisplay!, fr));
+                    }
                 }
             }
         }
