@@ -216,28 +216,32 @@ public sealed class LocationService : ILocationService
                 existing.ModifiedTime = DateTime.Now;
             }
 
+            // keep the ids of existing positions (stock, product locations and the running format point at them):
+            // update rows that still exist, add new ones, remove only the ones taken off the list
             var oldDetails = await db.Set<LocationDetailEntity>()
                 .Where(x => x.RefId == item.LocationId)
                 .ToListAsync(cancellationToken);
+            var kept = item.Details.Where(x => !string.IsNullOrWhiteSpace(x.IdCode) || !string.IsNullOrWhiteSpace(x.NameThai)).ToList();
 
-            db.Set<LocationDetailEntity>().RemoveRange(oldDetails);
+            foreach (var old in oldDetails.Where(o => !kept.Any(k => k.LocationDetailId == o.LocationDetailId)))
+                db.Set<LocationDetailEntity>().Remove(old);
 
-            foreach (var detail in item.Details.Where(x =>
-                         !string.IsNullOrWhiteSpace(x.IdCode) ||
-                         !string.IsNullOrWhiteSpace(x.NameThai)))
+            var nextId = (await db.Set<LocationDetailEntity>().MaxAsync(x => (long?)x.LocationDetailId, cancellationToken) ?? 0) + 1;
+            foreach (var detail in kept)
             {
-                var detailId =
-                    (await db.Set<LocationDetailEntity>().MaxAsync(
-                        x => (long?)x.LocationDetailId, cancellationToken) ?? 0) + 1;
-
-                db.Set<LocationDetailEntity>().Add(new LocationDetailEntity
+                var row = detail.LocationDetailId > 0 ? oldDetails.FirstOrDefault(o => o.LocationDetailId == detail.LocationDetailId) : null;
+                if (row is null)
                 {
-                    LocationDetailId = detailId,
-                    RefId = item.LocationId,
-                    IdCode = detail.IdCode?.Trim(),
-                    NameThai = detail.NameThai?.Trim(),
-                    Remark = detail.Remark?.Trim()
-                });
+                    db.Set<LocationDetailEntity>().Add(new LocationDetailEntity
+                    {
+                        LocationDetailId = nextId++, RefId = item.LocationId,
+                        IdCode = detail.IdCode?.Trim(), NameThai = detail.NameThai?.Trim(), Remark = detail.Remark?.Trim()
+                    });
+                }
+                else
+                {
+                    row.IdCode = detail.IdCode?.Trim(); row.NameThai = detail.NameThai?.Trim(); row.Remark = detail.Remark?.Trim();
+                }
             }
 
             await db.SaveChangesAsync(cancellationToken);
