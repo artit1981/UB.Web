@@ -134,6 +134,20 @@ public sealed class SignupService : ISignupService
             });
             await db.SaveChangesAsync(ct);
 
+            // default warehouses so the member can receive stock and sell at once: a main warehouse + the "sum" warehouse
+            // that the sales-order running format points to (RunningFormat.LocationDTLID, menu 34). Keys are global MAX+1 like legacy.
+            var locId = (await db.Database.SqlQueryRaw<long>("SELECT CAST(ISNULL(MAX(LocationID), 0) AS bigint) AS Value FROM Product_Location WITH (TABLOCKX)").ToListAsync(ct)).First();
+            var dtlId = (await db.Database.SqlQueryRaw<long>("SELECT CAST(ISNULL(MAX(LocationDTLID), 0) AS bigint) AS Value FROM Product_LocationDTL WITH (TABLOCKX)").ToListAsync(ct)).First();
+            foreach (var (code, nm) in new[] { ("MAIN", "คลังหลัก"), ("SUM", "คลังรวม") })
+            {
+                locId++; dtlId++;
+                await db.Database.ExecuteSqlRawAsync("INSERT INTO Product_Location (LocationID, IDCode, NameThai, NameEng, IsInActive, IsDelete, CreateTime) VALUES ({0}, {1}, {2}, {1}, 0, 0, {3})", new object[] { locId, code, nm, now }, ct);
+                await db.Database.ExecuteSqlRawAsync("INSERT INTO Product_LocationDTL (LocationDTLID, RefID, IDCode, NameThai) VALUES ({0}, {1}, {2}, {3})", new object[] { dtlId, locId, code, nm }, ct);
+            }
+            // dtlId now = the sum warehouse; the copied format row would otherwise point at the first company's warehouse
+            await db.Database.ExecuteSqlRawAsync("UPDATE RunningFormat SET LocationDTLID = {0} WHERE MenuID = 34 AND TenantID = {1}", new object[] { dtlId, tenantId }, ct);
+            await db.Database.ExecuteSqlRawAsync("UPDATE RunningFormat SET LocationDTLID = NULL WHERE MenuID <> 34 AND TenantID = {0}", new object[] { tenantId }, ct);
+
             await db.Database.ExecuteSqlRawAsync("INSERT INTO TenantUser (UserID, TenantID, IsOwner) VALUES ({0}, {1}, 1)", new object[] { userId, tenantId }, ct);
             await db.Database.ExecuteSqlRawAsync("INSERT INTO TenantCompany (CompanyID, TenantID) VALUES ({0}, {1})", new object[] { companyId, tenantId }, ct);
             await tr.CommitAsync(ct);
