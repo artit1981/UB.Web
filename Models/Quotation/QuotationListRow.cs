@@ -22,6 +22,8 @@ public sealed class QuotationProductOption
     public string Name { get; set; } = "";
     public long UnitId { get; set; }
     public decimal Price { get; set; }
+    /// <summary>Latest average cost of the product (Product_CostAVG), 0 when none.</summary>
+    public decimal Cost { get; set; }
     public long LocationId { get; set; }
     public bool IsSn { get; set; }
 }

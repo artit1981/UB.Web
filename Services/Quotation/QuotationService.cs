@@ -31,6 +31,8 @@ public class QuotationService : IQuotationService
     protected virtual bool ClosesSource => true;
     /// <summary>False for stock-in: no customer / VAT, only product, quantity and location.</summary>
     protected virtual bool HasParty => true;
+    /// <summary>Purchase order, cancel-PO, buy invoice, buy delivery note: the line cost is the buying price.</summary>
+    private bool IsBuyDoc => TableId is 48 or 87 or 58 or 74;
     /// <summary>Buy-side invoice / delivery note: keeps the supplier's document number in InvoiceSuplierId.</summary>
     protected virtual bool HasSupplierRef => false;
     /// <summary>The document carries withholding-tax lines (table TaxOrder): Asset, Bill, Receipt, ReceiptBuy.</summary>
@@ -445,9 +447,23 @@ public class QuotationService : IQuotationService
                 row.RateUnit = l.RateUnit is > 0 ? l.RateUnit : 1; row.AdjustUnit = l.AdjustUnit; row.Units = l.Units;
                 row.Price = l.Price.GetValueOrDefault(); row.PriceMain = row.Price; row.RealPrice = row.Price;
                 row.Discount = l.Discount.GetValueOrDefault(); row.Total = l.Total; row.Remark = l.Remark?.Trim() ?? "";
+                // cost kept on the line (legacy ProductListDAO.Cost): buy documents = their price, stock-in = the entered cost,
+                // everything else = the product's latest average cost (price when the product has none yet). Existing lines keep theirs.
+                if (IsBuyDoc) row.Cost = row.Price;
+                else if (!HasParty) row.Cost = l.Cost.GetValueOrDefault();
+                else if (row.Cost.GetValueOrDefault() <= 0)
+                {
+                    var avg = row.ProductId.GetValueOrDefault() > 0 ? await ProductCost.LatestAsync(db, row.ProductId.GetValueOrDefault(), ct) : 0;
+                    row.Cost = avg > 0 ? avg : row.Price;
+                }
                 if (HasClaim) { row.ClaimRemark = l.ClaimRemark?.Trim() ?? ""; row.ClaimResult = l.ClaimResult?.Trim() ?? ""; }
             }
             await db.SaveChangesAsync(ct);
+            // average cost follows the goods received: stock-in (40), buy invoice (58), buy delivery note (74) — new documents only.
+            // Done before the stock moves so "stock on hand" is the quantity before this document.
+            if (isNew && (TableId == 40 || TableId == 58 || TableId == 74))
+                await ProductCost.ApplyReceiptAsync(db, savedRows.Where(x => x.ProductId.GetValueOrDefault() > 0)
+                    .Select(x => new ProductCost.Receipt(x.ProductId.GetValueOrDefault(), x.Units.GetValueOrDefault(), x.AdjustUnit.GetValueOrDefault(), x.Cost.GetValueOrDefault(), x.ProductListId)).ToList(), ct);
             if (StockMode > 0)
                 await ApplyStockAsync(db, e, oldSnap, oldStockType, savedRows.Select(ToStock).ToList(), e.StockType ?? "", uid, ct);
             if (SnDirection(e.StockType ?? "") != 0 || SnDirection(oldStockType) != 0)
@@ -551,7 +567,7 @@ public class QuotationService : IQuotationService
             {
                 ProductListId = 0, ProductId = l.ProductId, ProductCode = code, ProductName = l.ProductName, ProductNameExt = l.ProductNameExt,
                 UnitId = l.UnitId, UnitMainId = l.UnitMainId, RateUnit = l.RateUnit, AdjustUnit = l.AdjustUnit, Units = l.Units,
-                Price = l.Price, Discount = l.Discount, Total = l.Total, Remark = l.Remark, IsDelete = 0, ClaimRemark = l.ClaimRemark, ClaimResult = l.ClaimResult,
+                Price = l.Price, Cost = l.Cost, Discount = l.Discount, Total = l.Total, Remark = l.Remark, IsDelete = 0, ClaimRemark = l.ClaimRemark, ClaimResult = l.ClaimResult,
                 LocationDtlId = UsesLocation ? await MainLocationAsync(db, l.ProductId ?? 0, ct) : 0
             });
         }
@@ -768,10 +784,12 @@ public class QuotationService : IQuotationService
             var k = text.Trim();
             q = q.Where(x => (x.ProductCode ?? "").Contains(k) || (x.ProductName ?? "").Contains(k) || (x.BarCode ?? "").Contains(k));
         }
-        return await q.OrderBy(x => x.ProductCode).Take(20)
+        var found = await q.OrderBy(x => x.ProductCode).Take(20)
             .Select(x => new QuotationProductOption { ProductId = x.ProductId, Code = x.ProductCode ?? "", Name = x.ProductName ?? "", UnitId = x.UnitMainId ?? 0, Price = x.PriceStandard ?? 0,
                 IsSn = x.IsSN == 1, LocationId = db.Set<ProductLocationS>().Where(l => l.RefId == x.ProductId && l.IsMain == "Y" && l.IsDelete == 0).Select(l => l.LocationDetailId).FirstOrDefault() })
             .ToListAsync(ct);
+        foreach (var f in found) f.Cost = await ProductCost.LatestAsync(db, f.ProductId, ct);
+        return found;
     }
 
     public async Task<IReadOnlyList<CustomerLookupOption>> GetUnitOptionsAsync(CancellationToken ct = default)

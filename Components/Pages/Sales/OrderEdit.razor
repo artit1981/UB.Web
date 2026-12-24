@@ -218,7 +218,7 @@
             }
             <div class="qt-grid-wrap">
                 <table class="qt-table">
-                    <thead><tr><th style="width:36px">#</th><th style="width:110px">รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="width:110px">หน่วยนับ</th>@if (Kind.UsesLocation) { <th style="width:170px">คลังสินค้า</th> }<th class="num" style="width:90px">จำนวน</th>@if (!Kind.NoPricing) { <th class="num" style="width:120px">ราคา</th><th class="num" style="width:110px">ส่วนลด/หน่วย</th><th class="num" style="width:130px">จำนวนเงิน</th> }@if (Kind.ClaimLineColumn != "") { <th style="width:200px">@(Kind.ClaimLineColumn == "remark" ? "อาการ/สาเหตุ" : "ผลการเคลม")</th> }<th style="width:200px">หมายเหตุ</th><th style="width:50px"></th></tr></thead>
+                    <thead><tr><th style="width:36px">#</th><th style="width:110px">รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="width:110px">หน่วยนับ</th>@if (Kind.UsesLocation) { <th style="width:170px">คลังสินค้า</th> }<th class="num" style="width:90px">จำนวน</th>@if (Kind.NoPricing) { <th class="num" style="width:120px">ต้นทุน/หน่วย</th> }@if (!Kind.NoPricing) { <th class="num" style="width:120px">ราคา</th><th class="num" style="width:110px">ส่วนลด/หน่วย</th><th class="num" style="width:130px">จำนวนเงิน</th> }@if (Kind.ClaimLineColumn != "") { <th style="width:200px">@(Kind.ClaimLineColumn == "remark" ? "อาการ/สาเหตุ" : "ผลการเคลม")</th> }<th style="width:200px">หมายเหตุ</th><th style="width:50px"></th></tr></thead>
                     <tbody>
                     @{ var n = 0; }
                     @foreach (var l in _o.Lines.Where(x => (x.IsDelete ?? 0) == 0))
@@ -244,6 +244,10 @@
                                 </td>
                             }
                             <td><input class="ub-input num" type="number" step="1" min="1" value="@line.Units" @onchange="e => { line.Units = (long)Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
+                            @if (Kind.NoPricing)
+                            {
+                                <td><input class="ub-input num" type="number" step="0.01" min="0" value="@line.Cost" @onchange="e => { line.Cost = Dec(e.Value); }" disabled="@_saving" /></td>
+                            }
                             @if (!Kind.NoPricing)
                             {
                             <td><input class="ub-input num" type="number" step="0.01" value="@line.Price" @onchange="e => { line.Price = Dec(e.Value); Recalc(); }" disabled="@_saving" /></td>
@@ -259,7 +263,7 @@
                         {
                             <tr class="qt-sn-row">
                                 <td></td>
-                                <td colspan="@(Kind.NoPricing ? 6 : 9)">
+                                <td colspan="@(Kind.NoPricing ? 7 : 9)">
                                     <label>Serial Number (1 รายการต่อบรรทัด) — @SnCount(line) / @(line.Units * (line.RateUnit is > 0 ? line.RateUnit : 1m))</label>
                                     <textarea class="ub-input" rows="3" @bind="line.SerialText" @bind:event="oninput" disabled="@_saving"></textarea>
                                     @if (SnReceives) { <MasterButton Text="สร้าง S/N อัตโนมัติ" Small="true" Disabled="@_saving" OnClick="() => GenerateSn(line)" /> }
@@ -615,7 +619,7 @@
     private void AddProduct(QuotationProductOption p)
     {
         if (_o is null) return;
-        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, IsSn = p.IsSn, LocationDtlId = Kind.UsesLocation ? p.LocationId : 0, Units = 1, Price = Kind.NoPricing ? 0 : p.Price, Discount = 0, RateUnit = 1, IsDelete = 0 });
+        _o.Lines.Add(new OrderLine { ProductId = p.ProductId, ProductCode = p.Code, ProductName = p.Name, UnitId = p.UnitId, UnitMainId = p.UnitId, IsSn = p.IsSn, LocationDtlId = Kind.UsesLocation ? p.LocationId : 0, Units = 1, Price = Kind.NoPricing ? 0 : p.Price, Cost = p.Cost, Discount = 0, RateUnit = 1, IsDelete = 0 });
         _proResults = null; _proSearch = "";
         Recalc();
     }

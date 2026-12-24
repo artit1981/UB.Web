@@ -148,7 +148,7 @@ public sealed class StockImportService : IStockImportService
             order.Lines.Add(new OrderLine
             {
                 ProductId = r.ProductId, ProductName = r.ProductName, UnitId = r.UnitId, UnitMainId = r.UnitId, RateUnit = 1,
-                Units = (long)r.Units, AdjustUnit = (long)r.Units, LocationDtlId = r.LocationId, Price = 0, Discount = 0, Total = 0, IsDelete = 0
+                Units = (long)r.Units, AdjustUnit = (long)r.Units, LocationDtlId = r.LocationId, Cost = r.Cost, Price = 0, Discount = 0, Total = 0, IsDelete = 0
             });
 
         var orderId = await _stockIn.SaveAsync(order, ct);   // stock is added here, same as a hand-made stock-in
