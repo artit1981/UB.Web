@@ -57,10 +57,10 @@ public sealed class HomeSummaryService : IHomeSummaryService
 
         if (s.CanSales)
         {
-            // tax invoices: full (39), online (111), abbreviated (116)
-            var t = await One(head + "TableID IN (39, 111, 116) AND OrderDate >= {0} AND OrderDate < {1}", today, tomorrow);
+            // sales = tax invoices: full (39), online (111), abbreviated (116) + delivery notes (41). A sales order becomes an invoice OR a delivery note, and a delivery note is never converted into an invoice, so nothing is counted twice.
+            var t = await One(head + "TableID IN (39, 111, 116, 41) AND OrderDate >= {0} AND OrderDate < {1}", today, tomorrow);
             s.SalesToday = t.Total; s.SalesTodayCount = t.Cnt;
-            s.SalesYesterday = (await One(head + "TableID IN (39, 111, 116) AND OrderDate >= {0} AND OrderDate < {1}", today.AddDays(-1), today)).Total;
+            s.SalesYesterday = (await One(head + "TableID IN (39, 111, 116, 41) AND OrderDate >= {0} AND OrderDate < {1}", today.AddDays(-1), today)).Total;
         }
         if (s.CanQuotation)
         {
