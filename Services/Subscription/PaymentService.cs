@@ -103,7 +103,7 @@ public sealed class PaymentService : IPaymentService
 
         // tell the program owner a slip is waiting for approval
         var tname = (await db.Database.SqlQueryRaw<string>("SELECT TenantName AS Value FROM Tenant WHERE TenantID = {0}", tenant).ToListAsync(ct)).FirstOrDefault() ?? ("#" + tenant);
-        var e = System.Net.WebUtility.HtmlEncode;
+        Func<string?, string> e = s => System.Net.WebUtility.HtmlEncode(s ?? "");
         _email.Send(_email.AdminEmail, "[Sellflow] แจ้งโอนเงินรออนุมัติ: " + tname,
             $"<p>มีรายการแจ้งโอนเงินรออนุมัติ</p><ul><li>สมาชิก: {e(tname)} (#{tenant})</li><li>แพ็กเกจ: {e(plan.PlanName ?? "")} {months} เดือน</li><li>ยอดเงิน: {amount:N2} บาท</li></ul><p>ตรวจสอบสลิปได้ที่หน้าอนุมัติการชำระเงิน</p>");
     }
@@ -164,7 +164,7 @@ public sealed class PaymentService : IPaymentService
 
             // tell the applicant (the e-mail used to sign up) that the package is active
             var owner = (await db.Database.SqlQueryRaw<string>("SELECT OwnerEmail AS Value FROM Tenant WHERE TenantID = {0}", req.TenantId).ToListAsync(ct)).FirstOrDefault();
-            var e = System.Net.WebUtility.HtmlEncode;
+            Func<string?, string> e = s => System.Net.WebUtility.HtmlEncode(s ?? "");
             _email.Send(owner, "[Sellflow] อนุมัติแพ็กเกจเรียบร้อยแล้ว",
                 $"<p>เรียน {e(req.TenantName ?? "ลูกค้า")}</p><p>ผู้ดูแลระบบอนุมัติการชำระเงินของคุณแล้ว แพ็กเกจ <b>{e(req.PlanName ?? "")}</b> ระยะเวลา {req.Months} เดือน เปิดใช้งานแล้ว</p><ul><li>เริ่มใช้งาน: {today:dd/MM/yyyy}</li><li>หมดอายุ: {end:dd/MM/yyyy}</li></ul><p>ขอบคุณที่ใช้ Sellflow</p>");
         }

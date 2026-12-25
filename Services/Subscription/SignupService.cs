@@ -155,7 +155,7 @@ public sealed class SignupService : ISignupService
             await tr.CommitAsync(ct);
 
             // tell the program owner about the new member (never blocks the sign-up)
-            var enc = System.Net.WebUtility.HtmlEncode;
+            Func<string?, string> enc = s => System.Net.WebUtility.HtmlEncode(s ?? "");
             _email.Send(_email.AdminEmail, "[Sellflow] มีผู้สมัครใหม่: " + company,
                 $"<p>มีผู้สมัครใช้งาน Sellflow ใหม่</p><ul><li>บริษัท/ร้านค้า: {enc(company)}</li><li>ชื่อผู้ใช้งาน: {enc(name)}</li><li>อีเมล: {enc(email)}</li><li>รหัสสมาชิก: {tenantId}</li><li>เวลา: {now:dd/MM/yyyy HH:mm}</li></ul><p>แพ็กเกจเริ่มต้น: ทดลองใช้ฟรี</p>");
 
